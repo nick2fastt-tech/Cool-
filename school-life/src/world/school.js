@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { boxGeo, cylGeo } from '../engine/builder.js';
 import * as L from './layout.js';
 import { ROOMS } from '../config.js';
+import { buildWing } from './wing.js';
+import { buildUpstairs } from './upstairs.js';
 
 const H1 = L.CEIL;
 
@@ -69,12 +71,13 @@ export class SchoolBuilder {
   }
 
   /** Lower wall band + chair rail + baseboard along a straight wall face. */
-  trim(zone, axis, fixed, a0, a1, facing, openings = [], { wainscot = true, h = 0.92 } = {}) {
+  trim(zone, axis, fixed, a0, a1, facing, openings = [], { wainscot = true, h = 0.92, y = 0 } = {}) {
     const { b, M } = this;
-    const runs = segments(a0, a1, 0, 1, openings.map((o) => ({ ...o, y0: o.y0 > 0.5 ? 2 : 0, y1: 2 })));
+    const runs = segments(a0, a1, 0, 1, openings.map((o) => ({ ...o, y0: o.y0 - y > 0.5 ? 2 : 0, y1: 2 })));
     for (const [a, bb] of runs) {
       if (bb - a < 0.05) continue;
-      const box = (mat, y0, y1, d0, d1, cast = false) => {
+      const box = (mat, ya, yb, d0, d1, cast = false) => {
+        const y0 = ya + y, y1 = yb + y;
         if (axis === 'x') {
           const z0 = fixed + facing * d0, z1 = fixed + facing * d1;
           b.box(mat, a, y0, Math.min(z0, z1), bb, y1, Math.max(z0, z1), { zone, cast });
@@ -165,7 +168,7 @@ export class SchoolBuilder {
     }
   }
 
-  windowZ(zone, z0, z1, xWall, y0, y1, inward, { blinds = true, outerZone = 'exterior', t = 0.3 } = {}) {
+  windowZ(zone, z0, z1, xWall, y0, y1, inward, { blinds = true, outerZone = 'exterior', t = 0.3, frosted = false } = {}) {
     const { b, M } = this;
     const xIn = xWall;
     const xOut = xWall - inward * t;
@@ -178,7 +181,7 @@ export class SchoolBuilder {
     const mz = (z0 + z1) / 2;
     b.box(M.frame, fx0 + 0.06, y0, mz - 0.03, fx1 - 0.06, y1, mz + 0.03, { zone });
     const gx = xWall - inward * t * 0.5;
-    b.box(M.glass, gx - 0.006, y0 + f, z0 + f, gx + 0.006, y1 - f, z1 - f, { zone, cast: false, receive: false });
+    b.box(frosted ? M.glassFrosted : M.glass, gx - 0.006, y0 + f, z0 + f, gx + 0.006, y1 - f, z1 - f, { zone, cast: false, receive: false });
     b.box(M.plasticWhite, Math.min(xIn, xIn + inward * 0.16), y0 - 0.04, z0 - 0.06, Math.max(xIn, xIn + inward * 0.16), y0 + 0.01, z1 + 0.06, { zone });
     b.box(M.concrete, Math.min(xOut, xOut - inward * 0.06), y0 - 0.08, z0 - 0.05, Math.max(xOut, xOut - inward * 0.06), y0, z1 + 0.05, { zone: outerZone });
     if (blinds) {
@@ -201,17 +204,17 @@ export class SchoolBuilder {
   /** Door frame (both faces) for an opening. */
   doorFrame(d, t = 0.2) {
     const { b, M } = this;
-    const hw = d.w / 2, ft = 0.06, H = L.DOOR_H;
+    const hw = d.w / 2, ft = 0.06, y = d.y || 0, H = y + L.DOOR_H;
     const mat = d.glass ? M.frameDark : M.frame;
     if (d.axis === 'x') {
       const z0 = d.z - t / 2 - 0.02, z1 = d.z + t / 2 + 0.02;
-      b.box(mat, d.x - hw - ft, 0, z0, d.x - hw, H + ft, z1, { zone: 'global' });
-      b.box(mat, d.x + hw, 0, z0, d.x + hw + ft, H + ft, z1, { zone: 'global' });
+      b.box(mat, d.x - hw - ft, y, z0, d.x - hw, H + ft, z1, { zone: 'global' });
+      b.box(mat, d.x + hw, y, z0, d.x + hw + ft, H + ft, z1, { zone: 'global' });
       b.box(mat, d.x - hw - ft, H, z0, d.x + hw + ft, H + ft, z1, { zone: 'global' });
     } else {
       const x0 = d.x - t / 2 - 0.02, x1 = d.x + t / 2 + 0.02;
-      b.box(mat, x0, 0, d.z - hw - ft, x1, H + ft, d.z - hw, { zone: 'global' });
-      b.box(mat, x0, 0, d.z + hw, x1, H + ft, d.z + hw + ft, { zone: 'global' });
+      b.box(mat, x0, y, d.z - hw - ft, x1, H + ft, d.z - hw, { zone: 'global' });
+      b.box(mat, x0, y, d.z + hw, x1, H + ft, d.z + hw + ft, { zone: 'global' });
       b.box(mat, x0, H, d.z - hw - ft, x1, H + ft, d.z + hw + ft, { zone: 'global' });
     }
   }
@@ -224,7 +227,8 @@ export class SchoolBuilder {
     this.southShell();
     this.exteriorWalls();
     this.lobby();
-    this.secondFloor();
+    buildWing(this);
+    buildUpstairs(this);
     this.corridorProps();
     this.roof();
     this.groundRegions();
@@ -255,22 +259,25 @@ export class SchoolBuilder {
     for (const lx of [36.4, 39, 41.6]) for (const lz of [4.4, 8.6]) sl.push([lx, lz, 0.6, 1.2]);
     this.ceiling('r104', L.SCI.x0, 2, L.SCI.x1, 11, H1, { lights: sl });
     // library
-    this.floor('r106', M.carpetBlue, L.LIB.x0, 2, L.LIB.x1, 20);
-    const ll = [];
-    for (const lx of [48.5, 52, 55.5, 58.5]) for (const lz of [4.5, 8.5, 12.5]) ll.push([lx, lz, 1.2, 0.6]);
+    this.floor('r106', M.carpetBlue, L.LIB.x0, 2, L.BATH.x0, L.BATH.z1);
+    this.floor('r106', M.carpetBlue, L.LIB.x0, L.BATH.z1, L.LIB.x1, 20);
+    const ll = [[48.5, 4.5, 1.2, 0.6]];
+    for (const lx of [48.5, 52, 55.5, 58.5]) for (const lz of [9.0, 12.6]) ll.push([lx, lz, 1.2, 0.6]);
     for (const lx of [48.5, 52]) ll.push([lx, 17.5, 1.2, 0.6]);
     ll.push([57, 17.5, 1.2, 0.6]);
-    this.ceiling('r106', L.LIB.x0, 2, L.LIB.x1, 20, L.LIB.ceil, { lights: ll });
+    this.ceiling('r106', L.LIB.x0, 2, L.BATH.x0, L.BATH.z1, L.LIB.ceil, { lights: ll.slice(0, 1) });
+    this.ceiling('r106', L.LIB.x0, L.BATH.z1, L.LIB.x1, 20, L.LIB.ceil, { lights: ll.slice(1) });
   }
 
   corridorWalls() {
     const { M } = this;
-    const doorOps = (z) => L.DOORS.filter((d) => d.axis === 'x' && d.z === z).map((d) => ({ a: d.x - d.w / 2, b: d.x + d.w / 2, y0: 0, y1: L.DOOR_H }));
-    // north corridor wall (z=-2)
+    const doorOps = (z) => L.DOORS.filter((d) => d.axis === 'x' && d.z === z && !d.y).map((d) => ({ a: d.x - d.w / 2, b: d.x + d.w / 2, y0: 0, y1: L.DOOR_H }));
+    // north corridor wall (z=-2) with the elevator doors at the east end
     const nOps = doorOps(-2);
-    this.wallX(0, 60, -2, 0.2, 0, H1 + 0.1, nOps, {
-      pos: [{ a: 0, b: 60, zone: 'corridor', mat: M.wall }],
-      neg: L.NORTH_ROOMS.map((r) => ({ a: r.x0, b: r.x1, zone: 'r' + r.id, mat: M.wall })),
+    nOps.push({ a: L.ELEV.doorX - L.ELEV.doorW / 2, b: L.ELEV.doorX + L.ELEV.doorW / 2, y0: 0, y1: L.DOOR_H });
+    this.wallX(0, 60, -2, 0.2, 0, H1 + 0.2, nOps, {
+      pos: [{ a: 0, b: 60, zone: 'corridor', mat: M.wall, y1: H1 + 0.1 }],
+      neg: L.NORTH_ROOMS.map((r) => ({ a: r.x0, b: r.x1, zone: 'r' + r.id, mat: M.wall, y1: H1 + 0.1 })),
     });
     // south corridor wall (z=2) with the lobby opening (20..32)
     const sOps = doorOps(2);
@@ -278,11 +285,13 @@ export class SchoolBuilder {
       neg: [{ a: 0, b: 20, zone: 'corridor', mat: M.wall, y1: H1 + 0.1 }],
       pos: [{ a: 0, b: 18, zone: 'r102', mat: M.plasterDark, y0: -1.1 }],
     });
-    this.wallX(32, 60, 2, 0.2, 0, H1 + 0.7, sOps, {
+    this.wallX(32, 60, 2, 0.2, 0, H1 + 0.2, sOps, {
       neg: [{ a: 32, b: 60, zone: 'corridor', mat: M.wall, y1: H1 + 0.1 }],
       pos: [
         { a: 34, b: 44, zone: 'r104', mat: M.wall, y1: H1 + 0.1 },
-        { a: 46, b: 60, zone: 'r106', mat: M.wallWarm, y1: L.LIB.ceil + 0.1 },
+        { a: 46, b: L.BATH.x0, zone: 'r106', mat: M.wallWarm, y1: L.LIB.ceil + 0.1 },
+        { a: L.BATH.x0, b: L.BATH.mid, zone: 'bathB', mat: M.tileWall, y1: H1 + 0.1 },
+        { a: L.BATH.mid, b: L.BATH.x1, zone: 'bathG', mat: M.tileWall, y1: H1 + 0.1 },
       ],
     });
     // lobby-side returns of the corridor wall at the opening edges
@@ -292,6 +301,8 @@ export class SchoolBuilder {
     this.trim('corridor', 'x', -1.9, 0, 60, 1, nOps, { wainscot: false });
     this.trim('corridor', 'x', 1.9, 0, 20, -1, sOps, { wainscot: false });
     this.trim('corridor', 'x', 1.9, 32, 60, -1, sOps, { wainscot: false });
+    // corridor wall top band up to the 2nd floor slab (hidden above the ceiling)
+    this.b.physics.addCollider(0, -2.1, 60, -1.9, H1, L.FLOOR2_Y - 0.4, 'wall');
   }
 
   northRoomsShell() {
@@ -324,7 +335,7 @@ export class SchoolBuilder {
     this.trim('r104', 'x', 2.1, 34.1, 43.9, 1, [{ a: L.SCI.door - L.DOOR_W / 2, b: L.SCI.door + L.DOOR_W / 2, y0: 0, y1: 2 }]);
     // Science south wall (to courtyard) with windows
     const sciWin = [36.5, 39, 41.5].map((c) => ({ a: c - 0.9, b: c + 0.9, y0: 1.0, y1: 2.6 }));
-    this.wallX(34, 44, 11.15, 0.3, 0, L.ROOF + 1.0, sciWin, {
+    this.wallX(34, 44, 11.15, 0.3, 0, L.FLOOR2_Y - 0.4, sciWin, {
       neg: [{ a: 34.1, b: 43.9, zone: 'r104', mat: M.wall, y1: H1 + 0.1 }],
       pos: [{ a: 33.7, b: 44.3, zone: 'exterior', mat: M.brick }],
     });
@@ -333,7 +344,7 @@ export class SchoolBuilder {
     // Library west wall
     this.wallZ(2, 20, 46, 0.2, 0, L.LIB.ceil + 0.1, [], { pos: [{ a: 2, b: 20, zone: 'r106', mat: M.wallWarm }] });
     this.trim('r106', 'z', 46.1, 2.1, 20, 1, [], { wainscot: true });
-    this.trim('r106', 'x', 2.1, 46.1, 60, 1, [{ a: L.LIB.door - 0.95, b: L.LIB.door + 0.95, y0: 0, y1: 2 }]);
+    this.trim('r106', 'x', 2.1, 46.1, L.BATH.x0 - 0.1, 1, [{ a: L.LIB.door - 0.95, b: L.LIB.door + 0.95, y0: 0, y1: 2 }]);
     // Principal's office walls (inside library)
     const O = L.OFFICE;
     const offDoor = { a: O.doorZ - L.DOOR_W / 2, b: O.doorZ + L.DOOR_W / 2, y0: 0, y1: L.DOOR_H };
@@ -363,70 +374,100 @@ export class SchoolBuilder {
   exteriorWalls() {
     const { M } = this;
     const top = L.ROOF + 1.0; // parapet top
-    // ---- north facade z=-11 (wall z -11.3..-11)
+    const Y2 = L.FLOOR2_Y;
+    // ---- north facade z=-11 (wall z -11.3..-11): real windows for every room on both floors
     const nWin = [];
-    for (const r of L.NORTH_ROOMS) for (const c of [r.x0 + 2.5, r.x0 + 5, r.x0 + 7.5]) nWin.push({ a: c - 0.9, b: c + 0.9, y0: 1.0, y1: 2.6, c, room: r.id });
+    for (const r of L.NORTH_ROOMS) for (const c of [r.x0 + 2.5, r.x0 + 5, r.x0 + 7.5]) nWin.push({ a: c - 0.9, b: c + 0.9, y0: 1.0, y1: 2.6, zone: 'r' + r.id });
+    const up = [{ id: 220, x0: L.CAF.x0, x1: L.CAF.x1 }, ...L.UP_ROOMS];
+    for (const r of up) {
+      const n = Math.round((r.x1 - r.x0) / 2.5) - 1;
+      for (let k = 1; k <= n; k++) {
+        const c = r.x0 + k * ((r.x1 - r.x0) / (n + 1));
+        nWin.push({ a: c - 0.9, b: c + 0.9, y0: Y2 + 1.0, y1: Y2 + 2.6, zone: 'r' + r.id });
+      }
+    }
     this.wallX(-0.3, 60.3, -11.15, 0.3, 0, top, nWin, {
-      pos: L.NORTH_ROOMS.map((r) => ({ a: r.x0 + 0.1, b: r.x1 - 0.1, zone: 'r' + r.id, mat: M.wall, y1: H1 + 0.1 })),
+      pos: [
+        ...L.NORTH_ROOMS.map((r) => ({ a: r.x0 + 0.1, b: r.x1 - 0.1, zone: 'r' + r.id, mat: M.wall, y1: H1 + 0.1 })),
+        ...up.map((r) => ({ a: r.x0 + 0.1, b: r.x1 - 0.1, zone: 'r' + r.id, mat: r.id === 220 ? M.wallWarm : M.wall, y0: Y2, y1: L.CEIL2 + 0.1 })),
+      ],
       neg: [{ a: -0.3, b: 60.3, zone: 'exterior', mat: M.brick }],
     });
-    for (const w of nWin) this.windowX('r' + w.room, w.a, w.b, -11, 1.0, 2.6, 1);
-    for (const x of [26, 29, 32.5, 49, 52.5, 56]) this.fakeWindow('blinds', x, 1.8, -11.3, 'nz');
-    for (let x = 4; x <= 57; x += 3.8) this.fakeWindow('plastic', x, 5.6, -11.3, 'nz');
+    for (const w of nWin) this.windowX(w.zone, w.a, w.b, -11, w.y0, w.y1, 1);
+    for (const x of [26, 29, 32.5]) this.fakeWindow('blinds', x, 1.8, -11.3, 'nz');
+    for (const x of [48.5, 51, 53.5]) this.fakeWindow('blinds', x, Y2 + 1.8, -11.3, 'nz');
 
     // ---- west facade x=0 (wall x -0.3..0)
     const west = L.DOORS.find((d) => d.id === 'dWest');
-    const wOps = [{ a: west.z - west.w / 2, b: west.z + west.w / 2, y0: 0, y1: L.DOOR_H }, { a: -0.9, b: 0.9, y0: 2.45, y1: 3.15 }];
+    const wOps = [
+      { a: west.z - west.w / 2, b: west.z + west.w / 2, y0: 0, y1: L.DOOR_H },
+      { a: -0.9, b: 0.9, y0: 2.45, y1: 3.15 },
+      { a: -0.9, b: 0.9, y0: Y2 + 1.0, y1: Y2 + 2.6 },
+    ];
     this.wallZ(-11.3, 20.3, -0.15, 0.3, -1.1, top, wOps, {
       pos: [
         { a: -1.9, b: 1.9, zone: 'corridor', mat: M.wall, y0: 0, y1: H1 + 0.1 },
+        { a: -1.9, b: 1.9, zone: 'floor2', mat: M.wall, y0: Y2, y1: L.CEIL2 + 0.1 },
         { a: 2.1, b: 20, zone: 'r102', mat: M.plasterDark, y1: L.AUD.ceil + 0.05 },
       ],
       neg: [{ a: -11.3, b: 20.3, zone: 'exterior', mat: M.brick, y0: 0 }],
     });
     this.windowZ('corridor', -0.9, 0.9, 0, 2.45, 3.15, 1, { blinds: false });
-    for (let z = -8; z <= 18; z += 4) this.fakeWindow('plastic', -0.3, 5.6, z, 'nx');
+    this.windowZ('floor2', -0.9, 0.9, 0, Y2 + 1.0, Y2 + 2.6, 1, { blinds: false });
+    for (const z of [-8, -4.5]) this.fakeWindow('blinds', -0.3, Y2 + 1.8, z, 'nx');
 
-    // ---- east facade x=60 (wall 60..60.3)
+    // ---- east facade x=60 (wall 60..60.3). The gym builds its own walls above the library.
     const east = L.DOORS.find((d) => d.id === 'dEast');
-    const libE = [{ a: 4.0, b: 6.4 }, { a: 9.6, b: 12.0 }];
+    const libE = [{ a: 9.6, b: 12.0 }];
+    const bathE = { a: 4.0, b: 6.0 };
     const eOps = [
       { a: east.z - east.w / 2, b: east.z + east.w / 2, y0: 0, y1: L.DOOR_H },
       { a: -0.9, b: 0.9, y0: 2.45, y1: 3.15 },
+      { a: -0.9, b: 0.9, y0: Y2 + 1.0, y1: Y2 + 2.6 },
       ...libE.map((w) => ({ ...w, y0: 1.0, y1: 2.8 })),
+      { ...bathE, y0: 1.5, y1: 2.6 },
     ];
-    this.wallZ(-11.3, 20.3, 60.15, 0.3, 0, top, eOps, {
+    this.wallZ(-11.3, 1.9, 60.15, 0.3, 0, top, eOps, {
       neg: [
         { a: -1.9, b: 1.9, zone: 'corridor', mat: M.wall, y1: H1 + 0.1 },
-        { a: 2.1, b: 20, zone: 'r106', mat: M.wallWarm, y1: L.LIB.ceil + 0.1 },
+        { a: -1.9, b: 1.9, zone: 'floor2', mat: M.wall, y0: Y2, y1: L.CEIL2 + 0.1 },
       ],
-      pos: [{ a: -11.3, b: 20.3, zone: 'exterior', mat: M.brick }],
+      pos: [{ a: -11.3, b: 1.9, zone: 'exterior', mat: M.brick }],
+    });
+    this.wallZ(1.9, 20.3, 60.15, 0.3, 0, Y2 - 0.4, eOps, {
+      neg: [
+        { a: 2.1, b: L.BATH.z1, zone: 'bathG', mat: M.tileWall, y1: H1 + 0.1 },
+        { a: L.BATH.z1, b: 20, zone: 'r106', mat: M.wallWarm, y1: L.LIB.ceil + 0.1 },
+      ],
+      pos: [{ a: 1.9, b: 20.3, zone: 'exterior', mat: M.brick }],
     });
     this.windowZ('corridor', -0.9, 0.9, 60, 2.45, 3.15, -1, { blinds: false });
+    this.windowZ('floor2', -0.9, 0.9, 60, Y2 + 1.0, Y2 + 2.6, -1, { blinds: false });
     for (const w of libE) this.windowZ('r106', w.a, w.b, 60, 1.0, 2.8, -1);
-    for (let z = -8; z <= 18; z += 4) if (Math.abs(z) > 1.5) this.fakeWindow('plastic', 60.3, 5.6, z, 'px');
-    this.fakeWindow('blinds', 60.3, 1.8, -6.5, 'px');
+    this.windowZ('bathG', bathE.a, bathE.b, 60, 1.5, 2.6, -1, { blinds: false, frosted: true });
+    for (const z of [-8, -4.5]) this.fakeWindow('blinds', 60.3, Y2 + 1.8, z, 'px');
+    this.fakeWindow('blinds', 60.3, 1.8, -7.5, 'px');
 
     // ---- south facade z=20 (wall 20..20.3), lobby is a glass curtain wall
     const libS = [{ a: 47.4, b: 49.8 }, { a: 50.6, b: 53.0 }, { a: 55.8, b: 58.2 }];
     const sOps = [
       { a: 20, b: 32, y0: 0, y1: 7.2 },
-      { a: 34, b: 44, y0: 1.0, y1: top + 1 },
+      { a: 34, b: 44, y0: 1.0, y1: Y2 },
       ...libS.map((w) => ({ ...w, y0: 1.0, y1: 2.8 })),
     ];
-    this.wallX(-0.3, 60.3, 20.15, 0.3, -1.1, top, sOps, {
-      neg: [
-        { a: 0, b: 17.9, zone: 'r102', mat: M.plasterDark, y1: L.AUD.ceil + 0.05 },
-        { a: 46.1, b: 60, zone: 'r106', mat: M.wallWarm, y0: 0, y1: L.LIB.ceil + 0.1 },
-      ],
-      pos: [{ a: -0.3, b: 60.3, zone: 'exterior', mat: M.brick, y0: 0 }],
+    this.wallX(-0.3, 33.85, 20.15, 0.3, -1.1, top, sOps, {
+      neg: [{ a: 0, b: 17.9, zone: 'r102', mat: M.plasterDark, y1: L.AUD.ceil + 0.05 }],
+      pos: [{ a: -0.3, b: 33.85, zone: 'exterior', mat: M.brick, y0: 0 }],
+    });
+    this.wallX(33.85, 60.3, 20.15, 0.3, 0, Y2 - 0.4, sOps, {
+      neg: [{ a: 46.1, b: 60, zone: 'r106', mat: M.wallWarm, y1: L.LIB.ceil + 0.1 }],
+      pos: [{ a: 33.85, b: 60.3, zone: 'exterior', mat: M.brick }],
     });
     for (const w of libS) this.windowX('r106', w.a, w.b, 20, 1.0, 2.8, -1);
-    for (const x of [48.6, 51.8, 57]) this.fakeWindow('plastic', x, 5.6, 20.3, 'pz');
-    // courtyard: brick side walls + low wall + fence
+    // courtyard (covered by the gym now): brick side walls + low wall + fence + columns
     const b = this.b;
-    b.box(M.brick, 33.7, 0, 11.3, 34.0, top, 20.3, { zone: 'exterior', collide: true });
-    b.box(M.brick, 44.0, 0, 11.3, 44.3, top, 20.3, { zone: 'exterior', collide: true });
+    b.box(M.brick, 33.7, 0, 11.3, 34.0, Y2 - 0.4, 20.3, { zone: 'exterior', collide: true });
+    b.box(M.brick, 44.0, 0, 11.3, 44.3, Y2 - 0.4, 20.3, { zone: 'exterior', collide: true });
     for (let z = 13; z <= 19; z += 3) {
       this.fakeWindow('blinds', 34.0, 1.8, z, 'px', 1.4, 1.3);
       this.fakeWindow('blinds', 44.0, 1.8, z, 'nx', 1.4, 1.3);
@@ -434,6 +475,8 @@ export class SchoolBuilder {
     for (let x = 34.5; x <= 43.6; x += 0.9) b.box(M.frameDark, x - 0.03, 1.0, 20.12, x + 0.03, 2.1, 20.18, { zone: 'exterior' });
     b.box(M.frameDark, 34, 2.05, 20.11, 44, 2.11, 20.19, { zone: 'exterior' });
     b.box(M.frameDark, 34, 1.5, 20.12, 44, 1.54, 20.18, { zone: 'exterior' });
+    for (const x of [36.5, 39, 41.5]) b.box(M.concrete, x - 0.15, 0, 19.75, x + 0.15, Y2 - 0.4, 20.05, { zone: 'exterior', collide: true });
+    for (const [lx, lz] of [[36.5, 15.5], [41.5, 15.5]]) b.geom(M.outdoorGlow, new THREE.CircleGeometry(0.2, 16).rotateX(Math.PI / 2), new THREE.Matrix4().makeTranslation(lx, Y2 - 0.41, lz), { zone: 'exterior', cast: false });
     // big mural on the auditorium facade
     this.picture(this.T.facadeSignTex, 'exterior', 9, 4.4, 20.3, 13, 1.6, 'pz', { rough: 0.6, transparent: true });
     this.picture(this.T.auditoriumWordTex, 'exterior', 9, 2.4, 20.3, 9, 1.1, 'pz', { rough: 0.6, transparent: true });
@@ -539,10 +582,10 @@ export class SchoolBuilder {
     b.physics.addCollider(x - 0.27, z0, x + 0.27, z0 + len, 0, 0.5, 'bench');
   }
 
-  planter(zone, x, z, r, h) {
+  planter(zone, x, z, r, h, y = 0) {
     const { b, M } = this;
-    b.geom(M.ceramic, cylGeo(r, r * 0.8, 0.6, 16), new THREE.Matrix4().makeTranslation(x, 0.3, z), { zone, collide: true });
-    b.geom(M.soil, new THREE.CircleGeometry(r * 0.92, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(x, 0.58, z), { zone, cast: false });
+    b.geom(M.ceramic, cylGeo(r, r * 0.8, 0.6, 16), new THREE.Matrix4().makeTranslation(x, y + 0.3, z), { zone, collide: true });
+    b.geom(M.soil, new THREE.CircleGeometry(r * 0.92, 16).rotateX(-Math.PI / 2), new THREE.Matrix4().makeTranslation(x, y + 0.58, z), { zone, cast: false });
     const leaf = new THREE.IcosahedronGeometry(1, 1);
     const rand = (k) => Math.abs(Math.sin(x * 12.9898 + z * 78.233 + k * 37.719)) % 1;
     for (let k = 0; k < 7; k++) {
@@ -550,13 +593,13 @@ export class SchoolBuilder {
       const rr = k === 0 ? 0 : r * 0.55;
       const s = 0.22 + rand(k) * 0.12;
       const m = new THREE.Matrix4().compose(
-        new THREE.Vector3(x + Math.cos(a) * rr, 0.6 + h * (0.45 + rand(k + 9) * 0.45), z + Math.sin(a) * rr),
+        new THREE.Vector3(x + Math.cos(a) * rr, y + 0.6 + h * (0.45 + rand(k + 9) * 0.45), z + Math.sin(a) * rr),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(k + 3), rand(k + 5) * 3, 0)),
         new THREE.Vector3(s, s * 1.5, s),
       );
       b.geom(k % 2 ? M.plantDark : M.plantGreen, leaf, m, { zone });
     }
-    b.box(M.woodDark, x - 0.03, 0.55, z - 0.03, x + 0.03, 0.6 + h * 0.6, z + 0.03, { zone });
+    b.box(M.woodDark, x - 0.03, y + 0.55, z - 0.03, x + 0.03, y + 0.6 + h * 0.6, z + 0.03, { zone });
   }
 
   trophyCase(x0, x1) {
@@ -582,65 +625,6 @@ export class SchoolBuilder {
       cup(x + 0.35, 1.47, -1.66, 1.0 + (k % 2) * 0.3, k % 3 === 0 ? M.silver : M.gold);
       k++;
     }
-  }
-
-  secondFloor() {
-    const { b, M, T } = this;
-    const F = L.FLOOR2, y = L.FLOOR2_Y, zone = 'floor2';
-    b.box(M.concrete, F.x0, y - 0.4, -2.1, F.x1, y, 2.1, { zone, cast: true });
-    // ceiling: exposed roof deck, joists, duct
-    b.box(M.concrete, F.x0, L.ROOF - 0.02, -2.1, F.x1, L.ROOF + 0.1, 2.1, { zone });
-    for (let x = F.x0 + 0.6; x < F.x1; x += 1.2) b.box(M.metalGrey, x - 0.04, L.ROOF - 0.35, -2.1, x + 0.04, L.ROOF - 0.02, 2.1, { zone, cast: false });
-    const duct = new THREE.Matrix4().compose(new THREE.Vector3((F.x0 + F.x1) / 2, L.ROOF - 0.7, -1.0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1));
-    b.geom(M.steel, cylGeo(0.28, 0.28, F.x1 - F.x0, 16), duct, { zone, cast: false });
-    // work lights
-    for (let x = F.x0 + 2; x < F.x1; x += 5) {
-      b.box(M.metalDark, x - 0.005, L.ROOF - 1.3, 0.6 - 0.005, x + 0.005, L.ROOF - 0.35, 0.6 + 0.005, { zone, cast: false });
-      b.geom(M.lampGlow, new THREE.SphereGeometry(0.09, 12, 8), new THREE.Matrix4().makeTranslation(x, L.ROOF - 1.38, 0.6), { zone, cast: false });
-      b.geom(M.metalDark, cylGeo(0.04, 0.16, 0.16, 12, true), new THREE.Matrix4().makeTranslation(x, L.ROOF - 1.3, 0.6), { zone, cast: false });
-      this.lights.push({ x, y: L.ROOF - 1.4, z: 0.6, zone, warm: true });
-    }
-    // stud walls (unfinished) along z=-2 and z=+2
-    const studWall = (zc, x0, x1, drywallFrom = null, drywallTo = null) => {
-      b.box(M.studs, x0, y, zc - 0.05, x1, y + 0.05, zc + 0.05, { zone, cast: false });
-      b.box(M.studs, x0, L.ROOF - 0.05, zc - 0.05, x1, L.ROOF, zc + 0.05, { zone, cast: false });
-      for (let x = x0; x <= x1 + 0.001; x += 0.41) b.box(M.studs, x - 0.02, y, zc - 0.045, x + 0.02, L.ROOF, zc + 0.045, { zone, cast: false });
-      if (drywallFrom !== null) b.box(M.drywall, drywallFrom, y, zc - 0.07, drywallTo, y + 2.4, zc - 0.055, { zone, cast: false });
-      b.box(M.plastic, x0, y, zc + 0.08, x1, L.ROOF, zc + 0.081, { zone, cast: false, receive: false });
-    };
-    studWall(-2.0, F.x0, F.x1, 24, 29.6);
-    studWall(2.0, F.x0, 20.0);
-    studWall(2.0, 32.0, F.x1);
-    b.physics.addCollider(F.x0, -2.15, F.x1, -1.9, y - 0.4, L.ROOF, 'studs');
-    b.physics.addCollider(F.x0, 1.9, 20.0, 2.15, y - 0.4, L.ROOF, 'studs');
-    b.physics.addCollider(32.0, 1.9, F.x1, 2.15, y - 0.4, L.ROOF, 'studs');
-    // plastic sheeting end walls
-    for (const x of [F.x0 + 0.05, F.x1 - 0.05]) b.box(M.plastic, x - 0.005, y, -2.0, x + 0.005, L.ROOF, 2.0, { zone, cast: false, receive: false });
-    // barriers at both ends of the walkable part
-    for (const [x, dir] of [[F.walkX0, -1], [F.walkX1, 1]]) {
-      this.barrier(x, -1.95, 1.95, zone);
-      b.physics.addCollider(x - 0.15, -2.1, x + 0.15, 2.1, y - 0.4, y + 3, 'barrier');
-      this.picture(T.constructionSignTex, zone, x - dir * 0.13, y + 1.6, 0, 1.1, 1.1, dir < 0 ? 'px' : 'nx', { rough: 0.6 });
-      this.interactables.push({ type: 'info', x: x - dir * 0.3, y: y + 1.2, z: 0, radius: 1.3, reach: 2.6, label: 'Read sign', msg: 'The 2nd floor is still under construction &mdash; it\'s coming in a future update!', icon: 'info' });
-      // construction clutter beyond
-      const cx = x + dir * 2.5;
-      this.ladder(cx, -1.2, zone);
-      this.bucket(cx + dir * 1.2, 1.2, zone);
-      this.bucket(cx + dir * 1.5, 0.8, zone);
-      b.box(M.drywall, cx + dir * 3 - 0.6, y, -0.4, cx + dir * 3 + 0.6, y + 0.25, 0.8, { zone });
-      b.box(M.osb, cx + dir * 3 - 0.62, y + 0.25, -0.42, cx + dir * 3 + 0.62, y + 0.28, 0.82, { zone });
-      this.barrierSawhorse(cx + dir * 5, 0.6, zone);
-    }
-    // caution tape across walkable ends
-    for (const x of [F.walkX0 + 0.08, F.walkX1 - 0.08]) {
-      b.box(M.hazard, x - 0.005, y + 0.95, -1.9, x + 0.005, y + 1.03, 1.9, { zone, cast: false });
-    }
-    // floor-2 ground regions
-    b.physics.addGroundFlat(F.walkX0 - 0.2, -1.95, F.walkX1 + 0.2, 1.95, y, 'floor2');
-    b.physics.addGroundFlat(L.LOBBY.x0 + 0.1, 1.9, L.LOBBY.x1 - 0.1, L.LOBBY.balconyZ, y, 'floor2');
-    // walls for the floor-2 walkable area above lobby side walls (keep player in)
-    b.physics.addCollider(L.LOBBY.x0 - 0.1, 2.0, L.LOBBY.x0 + 0.1, L.LOBBY.balconyZ, y, L.ROOF, 'wall');
-    b.physics.addCollider(L.LOBBY.x1 - 0.1, 2.0, L.LOBBY.x1 + 0.1, L.LOBBY.balconyZ, y, L.ROOF, 'wall');
   }
 
   barrier(x, z0, z1, zone) {
@@ -688,8 +672,8 @@ export class SchoolBuilder {
     const { b, M, T } = this;
     const zone = 'corridor';
     // lockers
-    const runsN = [[0.6, 9.5], [11.6, 21.5], [31.6, 32.8], [33.6, 43.5], [45.6, 59.4]];
-    const runsS = [[0.6, 7.3], [10.6, 19.6], [32.4, 34.9], [36.7, 47.8], [51.1, 59.4]];
+    const runsN = [[0.6, 9.5], [11.6, 21.5], [31.6, 32.8], [33.6, 43.5], [45.6, 53.6]];
+    const runsS = [[0.6, 7.3], [10.6, 19.6], [32.4, 34.9], [36.7, 47.8], [53.7, 58.3]];
     const lockerRun = (x0, x1, zWall, dir) => {
       const n = Math.floor((x1 - x0) / 0.3);
       if (n < 2) return;
@@ -724,7 +708,7 @@ export class SchoolBuilder {
     this.poster('showcase', zone, 4.0, 2.45, 1.9, 'nz', 0.5, 0.68);
     this.poster('read', zone, 47.2, 2.45, 1.9, 'nz', 0.5, 0.68);
     this.poster('cell', zone, 37.2, 2.45, 1.9, 'nz', 0.5, 0.68);
-    this.poster('kind', zone, 58.4, 2.45, -1.9, 'pz', 0.5, 0.68);
+    this.poster('kind', zone, 56.25, 2.45, -1.9, 'pz', 0.5, 0.68);
     this.poster('periodic', zone, 47.0, 2.45, -1.9, 'pz', 0.5, 0.68);
     // clocks
     this.clock(zone, 12.7, 2.55, -1.9, 'pz');
@@ -757,39 +741,54 @@ export class SchoolBuilder {
     }
     // fire extinguisher cabinet
     b.box(M.red, 31.86, 1.1, 16.5, 31.9, 1.8, 17.0, { zone: 'lobby', cast: false });
-    // room plates + projecting flag signs
+    // room plates + projecting flag signs (both floors)
     for (const d of L.DOORS) {
       const room = ROOMS[d.room];
-      if (!room || d.axis !== 'x') continue;
+      if (!room || d.axis !== 'x' || d.alt) continue;
+      const y = d.y || 0;
+      const zn = y ? 'floor2' : zone;
       const s = Math.sign(d.z); // -1 north wall, +1 south wall
       const facing = s < 0 ? 'pz' : 'nz';
       const latchX = d.x + (d.double ? -d.w / 2 - 0.42 : d.hinge === 'max' ? -0.85 : 0.85);
       const zf = d.z - s * 0.1;
-      b.box(M.navy, latchX - 0.17, 1.38, zf, latchX + 0.17, 1.62, zf - s * 0.012, { zone, cast: false });
-      this.picture(T.roomPlateTex(room.id), zone, latchX, 1.5, zf - s * 0.013, 0.32, 0.16, facing);
+      b.box(M.navy, latchX - 0.17, y + 1.38, zf, latchX + 0.17, y + 1.62, zf - s * 0.012, { zone: zn, cast: false });
+      this.picture(T.roomPlateTex(room.id), zn, latchX, y + 1.5, zf - s * 0.013, 0.32, 0.16, facing);
       // projecting sign
       const fxs = d.x + (d.double ? d.w / 2 + 0.35 : d.hinge === 'max' ? 0.75 : -0.75);
       const zc = d.z - s * 0.42;
-      b.box(M.metalDark, fxs - 0.015, 2.62, d.z - s * 0.1, fxs + 0.015, 2.66, d.z - s * 0.74, { zone, cast: false });
-      b.box(M.navy, fxs - 0.012, 2.38, zc - 0.31, fxs + 0.012, 2.62, zc + 0.31, { zone, cast: false });
-      this.picture(T.flagSignTex(room.id), zone, fxs + 0.013, 2.5, zc, 0.6, 0.19, 'px', { rough: 0.5 });
-      this.picture(T.flagSignTex(room.id), zone, fxs - 0.013, 2.5, zc, 0.6, 0.19, 'nx', { rough: 0.5 });
+      b.box(M.metalDark, fxs - 0.015, y + 2.62, d.z - s * 0.1, fxs + 0.015, y + 2.66, d.z - s * 0.74, { zone: zn, cast: false });
+      b.box(M.navy, fxs - 0.012, y + 2.38, zc - 0.31, fxs + 0.012, y + 2.62, zc + 0.31, { zone: zn, cast: false });
+      this.picture(T.flagSignTex(room.id), zn, fxs + 0.013, y + 2.5, zc, 0.6, 0.19, 'px', { rough: 0.5 });
+      this.picture(T.flagSignTex(room.id), zn, fxs - 0.013, y + 2.5, zc, 0.6, 0.19, 'nx', { rough: 0.5 });
+    }
+    // restroom signs + projecting sign
+    for (const d of L.DOORS.filter((x) => x.sign)) {
+      const tex = d.sign === 'boys' ? T.boysSignTex : T.girlsSignTex;
+      const sx = d.x + (d.hinge === 'max' ? -0.88 : 0.88);
+      b.box(M.navy, sx - 0.22, 1.33, 1.88, sx + 0.22, 1.57, 1.9, { zone, cast: false });
+      this.picture(tex, zone, sx, 1.45, 1.879, 0.42, 0.21, 'nz');
+    }
+    {
+      const fxs = (L.BATH.boysDoor + L.BATH.girlsDoor) / 2, zc = 1.48;
+      b.box(M.metalDark, fxs - 0.015, 2.62, 1.9, fxs + 0.015, 2.66, 1.06, { zone, cast: false });
+      b.box(M.navy, fxs - 0.012, 2.36, zc - 0.36, fxs + 0.012, 2.62, zc + 0.36, { zone, cast: false });
+      this.picture(T.restroomFlagTex, zone, fxs + 0.013, 2.49, zc, 0.7, 0.22, 'px', { rough: 0.5 });
+      this.picture(T.restroomFlagTex, zone, fxs - 0.013, 2.49, zc, 0.7, 0.22, 'nx', { rough: 0.5 });
     }
   }
 
   roof() {
     const { b, M } = this;
-    b.box(M.concrete, -0.3, L.ROOF, -11.3, 60.3, L.ROOF + 0.4, 11.3, { zone: 'exterior' });
-    b.box(M.concrete, -0.3, L.ROOF, 11.3, 33.7, L.ROOF + 0.4, 20.3, { zone: 'exterior' });
-    b.box(M.concrete, 44.3, L.ROOF, 11.3, 60.3, L.ROOF + 0.4, 20.3, { zone: 'exterior' });
+    b.box(M.concrete, -0.3, L.ROOF, -11.3, 60.3, L.ROOF + 0.4, 1.85, { zone: 'exterior' });
+    b.box(M.concrete, -0.3, L.ROOF, 1.85, 33.85, L.ROOF + 0.4, 20.3, { zone: 'exterior' });
     const top = L.ROOF + 1.0;
     const cap = (x0, z0, x1, z1) => b.box(M.concrete, x0, top, z0, x1, top + 0.12, z1, { zone: 'exterior', cast: false });
     cap(-0.4, -11.4, 60.4, -11.0);
-    cap(-0.4, 20.0, 60.4, 20.4);
+    cap(-0.4, 20.0, 33.85, 20.4);
     cap(-0.4, -11.4, 0.0, 20.4);
-    cap(60.0, -11.4, 60.4, 20.4);
+    cap(60.0, -11.4, 60.4, 1.85);
     // rooftop units
-    for (const [x, z] of [[10, -5], [30, -6], [50, -4]]) {
+    for (const [x, z] of [[10, -5], [30, -6], [50, -6.5]]) {
       b.box(M.metalGrey, x - 1.2, L.ROOF + 0.4, z - 0.9, x + 1.2, L.ROOF + 1.6, z + 0.9, { zone: 'exterior' });
       b.geom(M.metalDark, cylGeo(0.5, 0.5, 0.1, 18), new THREE.Matrix4().makeTranslation(x + 0.4, L.ROOF + 1.65, z), { zone: 'exterior', cast: false });
     }

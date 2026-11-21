@@ -1,8 +1,9 @@
-// Menus: loading, tap-to-start, account (Student ID card), main menu, grade select,
-// settings, welcome letter, fades and toasts.
+// Menus: account (Student ID card), main menu, grade select (+ Continue), settings,
+// welcome letter, "thanks for playing", pick-one dialogs, fades and toasts.
+// There is no loading screen: the menu shows right away while the 3D school builds.
 import { icon } from './icons.js';
-import { GAME, GRADES, GRADE_SCHEDULES, BODY, WELCOME } from '../config.js';
-import { ordinal } from '../core/schedule.js';
+import { GAME, GRADES, GRADE_SCHEDULES, BODY, WELCOME, STUDENTS_MIN, STUDENTS_MAX, SETTINGS_DEFAULT } from '../config.js';
+import { ordinal, formatTime, minutesToDate } from '../core/schedule.js';
 import { storage } from '../core/storage.js';
 import { validateEmail, validatePassword } from '../core/account.js';
 
@@ -18,8 +19,10 @@ export class UI {
     this.account = account;
     this.root = document.getElementById('ui');
     this.handlers = {};
-    this.settings = Object.assign({ graphics: 'max' }, storage.get('sl.settings', {}));
+    this.settings = Object.assign({}, SETTINGS_DEFAULT, storage.get('sl.settings', {}));
     this._titleTimers = [];
+    this.worldProgress = 0;
+    this.isWorldReady = false;
   }
 
   on(name, fn) {
@@ -35,22 +38,11 @@ export class UI {
     this.root.innerHTML = `
       <div id="menuShade" class="shade hidden"></div>
 
-      <section id="screen-loading" class="screen" aria-live="polite">
-        <div class="holes"><i></i><i></i><i></i></div>
-        <div class="doodle d1">A+ &#9733;</div>
-        <div class="doodle d2">2x + 3 = 11</div>
-        <div class="doodle d3">CO&#8322; &#8594; O&#8322;</div>
-        <div class="doodle d4">${icon('plane')}</div>
-        <div class="loading-box">
-          <div class="logo-small">SCHOOL <span class="life">LIFE</span></div>
-          <div class="logo-sub">${esc(GAME.versionLabel.toUpperCase())}</div>
-          <div class="pencil-bar"><div class="guide"></div><div class="ink"></div><div class="pencil">${icon('pencil')}</div></div>
-          <div class="loading-text">Sharpening pencils&hellip;</div>
-          <div class="loading-pct">0%</div>
-          <button class="tap-start hidden" id="tapStart">TAP TO START</button>
-          <div class="loading-error hidden"></div>
-        </div>
-      </section>
+      <div id="bootBg" aria-hidden="true">
+        <div class="boot-sky"></div>
+        <svg class="boot-school" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice"><path d="M0 300V170h120v-40h160v40h120V120l70-50 70 50v50h140v-60h220v60h300v130z" fill="#b5523b"/><path d="M0 300V250h1200v50z" fill="#4c8a3b"/><g fill="#cfe3f2">${Array.from({ length: 14 }, (_, i) => `<rect x="${40 + i * 82}" y="196" width="40" height="30" rx="3"/>`).join('')}</g><rect x="520" y="150" width="120" height="100" fill="#cfe3f2"/></svg>
+        <div class="boot-pill"><span class="spinner"></span><span id="bootText">Building your school&hellip;</span></div>
+      </div>
 
       <section id="screen-auth" class="screen hidden"></section>
 
@@ -65,7 +57,7 @@ export class UI {
           <div class="title-badge">${esc(GAME.versionLabel.toUpperCase())}</div>
         </div>
         <div class="menu-buttons">
-          <button class="btn btn-grey btn-locked" id="btnCharacter" aria-label="Character (locked)">${icon('user')}<span>Character</span><span class="lock-badge">${icon('lock')}</span></button>
+          <button class="btn btn-orange" id="btnCharacter" aria-label="Character">${icon('user')}<span>Character</span></button>
           <button class="btn btn-green btn-play" id="btnPlay">${icon('play')}<span>Play</span></button>
           <button class="btn btn-blue" id="btnSettings">${icon('gear')}<span>Settings</span></button>
         </div>
@@ -75,6 +67,7 @@ export class UI {
       <section id="screen-grade" class="screen hidden">
         <button class="round-btn back" id="gradeBack" aria-label="Back">${icon('back')}</button>
         <div class="screen-title">Pick Your Grade</div>
+        <div class="continue-slot"></div>
         <div class="grade-cards">
           ${GRADES.map((g, i) => `
             <button class="grade-card" data-grade="${g}" style="--c:${GRADE_COLORS[g]};--i:${i}">
@@ -87,6 +80,8 @@ export class UI {
       </section>
 
       <div id="modal-settings" class="modal hidden"></div>
+      <div id="modal-choose" class="modal hidden"></div>
+      <div id="modal-thanks" class="modal hidden"></div>
       <div id="modal-letter" class="modal hidden"></div>
       <div id="toasts" class="toasts-global"></div>
       <div id="fader"><div class="msg"></div></div>
@@ -105,50 +100,40 @@ export class UI {
       .join('');
   }
 
-  // ------------------------------------------------------------ loading
-  setProgress(p, text) {
-    const pct = Math.max(0, Math.min(1, p));
-    const ink = $('#screen-loading .ink');
-    const pencil = $('#screen-loading .pencil');
-    if (ink) ink.style.width = (pct * 100).toFixed(1) + '%';
-    if (pencil) pencil.style.left = (pct * 100).toFixed(1) + '%';
-    const pctEl = $('#screen-loading .loading-pct');
-    if (pctEl) pctEl.textContent = Math.round(pct * 100) + '%';
-    if (text) $('#screen-loading .loading-text').textContent = text;
+  // ------------------------------------------------------------ world loading (no loading screen)
+  setWorldProgress(p, text) {
+    this.worldProgress = Math.max(this.worldProgress, Math.min(1, p));
+    const el = $('#bootText');
+    if (el) el.textContent = (text || 'Building your school…') + ' ' + Math.round(this.worldProgress * 100) + '%';
+    const fm = $('#fader .msg small');
+    if (fm && this._waitingWorld) fm.textContent = Math.round(this.worldProgress * 100) + '%';
+  }
+
+  worldReady() {
+    this.isWorldReady = true;
+    const bg = $('#bootBg');
+    if (bg) {
+      bg.classList.add('fade');
+      setTimeout(() => bg.classList.add('hidden'), 900);
+    }
   }
 
   loadingError(msg) {
-    const el = $('#screen-loading .loading-error');
-    el.textContent = msg;
-    el.classList.remove('hidden');
+    const el = $('#bootText');
+    if (el) el.textContent = msg;
+    const sp = $('#bootBg .spinner');
+    if (sp) sp.remove();
   }
 
-  waitForTap() {
-    const btn = $('#tapStart');
-    $('#screen-loading .loading-pct').classList.add('hidden');
-    $('#screen-loading .loading-text').textContent = 'Ready for class!';
-    btn.classList.remove('hidden');
-    return new Promise((resolve) => {
-      const screen = $('#screen-loading');
-      const go = (e) => {
-        if (e) e.preventDefault();
-        screen.removeEventListener('pointerup', go);
-        window.removeEventListener('keydown', onKey);
-        resolve();
-      };
-      const onKey = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') go(e);
-      };
-      screen.addEventListener('pointerup', go);
-      window.addEventListener('keydown', onKey);
-    });
-  }
-
-  async hideLoading() {
-    const s = $('#screen-loading');
-    s.classList.add('fade');
-    await wait(620);
-    s.classList.add('hidden');
+  /** Run fn on the first tap / click / key anywhere (unlocks sound on phones). */
+  onFirstGesture(fn) {
+    const go = () => {
+      window.removeEventListener('pointerdown', go, true);
+      window.removeEventListener('keydown', go, true);
+      fn();
+    };
+    window.addEventListener('pointerdown', go, true);
+    window.addEventListener('keydown', go, true);
   }
 
   // ------------------------------------------------------------ auth
@@ -199,7 +184,7 @@ export class UI {
             <div class="gender" data-field="gender">
               ${['male', 'female'].map((g) => `
                 <button type="button" class="gender-opt ${this.authGender === g ? 'selected' : ''}" data-gender="${g}">
-                  <span class="fig">${icon(g)}</span><span><b>${BODY[g].label}</b><small>${BODY[g].heightLabel} tall</small></span>
+                  <span class="fig">${icon(g)}</span><span><b>${BODY[g].label}</b><small>Change your look anytime</small></span>
                 </button>`).join('')}
             </div>
             <div class="note">${icon('info')}<span>Make a <b>new password just for School Life</b> &mdash; never use your real Gmail password. Your account locks in to this Gmail.</span></div>
@@ -431,19 +416,17 @@ export class UI {
   }
 
   onCharacter() {
-    const b = $('#btnCharacter');
-    b.classList.remove('shake');
-    void b.offsetWidth;
-    b.classList.add('shake');
-    this.audio.locked();
-    this.toast('Character is locked for now &mdash; customization is coming in a future update!', 'lock');
+    this.audio.click();
+    this.emit('character');
   }
 
   // ------------------------------------------------------------ grade select
-  showGrade() {
+  showGrade(save = null) {
     const s = $('#screen-grade');
     s.classList.remove('hidden');
     $('#screen-menu').classList.add('behind');
+    const slot = s.querySelector('.continue-slot');
+    slot.innerHTML = save ? `<button class="continue-card" id="btnContinue">${icon('play')}<span><b>Continue</b><small>${ordinal(save.grade)} grade &middot; Day ${save.day} &middot; ${formatTime(minutesToDate(save.minutes))}${save.where ? ' &middot; ' + esc(save.where) : ''}</small></span></button>` : '';
     s.querySelectorAll('.grade-card').forEach((c) => {
       c.classList.remove('chosen');
       c.style.animation = 'none';
@@ -470,6 +453,12 @@ export class UI {
         s.classList.add('hidden');
         done(null);
       };
+      const cont = $('#btnContinue');
+      if (cont) cont.addEventListener('click', () => {
+        this.audio.success();
+        cont.classList.add('chosen');
+        setTimeout(() => done('continue'), 300);
+      }, { once: true });
       s.querySelectorAll('.grade-card').forEach((c) => c.addEventListener('click', onCard));
       $('#gradeBack').addEventListener('click', onBack);
     });
@@ -484,18 +473,27 @@ export class UI {
     this.audio.click();
     const m = $('#modal-settings');
     const user = this.account.user;
-    const levels = ['low', 'medium', 'high', 'max'];
-    const where = this.account.mode === 'server' ? (this.account.offline ? 'Server account (offline)' : 'Server account') : 'Saved on this device';
+    const st = this.settings;
+    const where = this.account.mode === 'server' ? (this.account.offline ? 'Server account (offline)' : 'Server account &middot; progress saved online') : 'Saved on this device';
     m.innerHTML = `
       <div class="chalkboard pop-in" role="dialog" aria-label="Settings">
         <button class="modal-close" id="setClose" aria-label="Close">${icon('close')}</button>
         <div class="chalk-title">Settings</div>
         <div class="set-section">
-          <div class="set-label"><span>Graphics</span><small>more options soon</small></div>
+          <div class="set-label"><span>Graphics</span></div>
           <div class="seg">
-            ${levels.map((l) => `<button class="seg-opt ${l === 'max' ? 'active' : 'locked'}" data-level="${l}">${l === 'max' ? icon('check') : icon('lock')}<span>${l.toUpperCase()}</span></button>`).join('')}
+            ${['high', 'max'].map((l) => `<button class="seg-opt ${st.graphics === l ? 'active' : ''}" data-level="${l}">${st.graphics === l ? icon('check') : ''}<span>${l.toUpperCase()}</span></button>`).join('')}
           </div>
-          <div class="set-desc">MAX graphics: full resolution, real-time sun shadows, sharp textures and reflections. Dynamic resolution keeps the game smooth so there's no lag.</div>
+          <div class="set-desc" id="gfxDesc">${st.graphics === 'max' ? 'MAX: full resolution, sharp sun shadows and every detail. Dynamic resolution keeps it smooth, so there\'s no lag.' : 'HIGH: almost everything MAX has, a little lighter for older phones.'}</div>
+        </div>
+        <div class="set-section">
+          <div class="set-label"><span>Students in your class</span><b id="stuVal">${st.students}</b></div>
+          <input type="range" id="stuRange" min="${STUDENTS_MIN}" max="${STUDENTS_MAX}" step="1" value="${st.students}" aria-label="Students in your class">
+          <div class="set-desc">${STUDENTS_MIN} to ${STUDENTS_MAX} classmates. Changes start the next time you press Play.</div>
+        </div>
+        <div class="set-section set-toggles">
+          <label class="toggle"><input type="checkbox" id="setMusic" ${st.music ? 'checked' : ''}><span></span>Menu music</label>
+          <label class="toggle"><input type="checkbox" id="setVoice" ${st.voice ? 'checked' : ''}><span></span>Announcement voice</label>
         </div>
         ${user ? `
         <div class="set-section">
@@ -512,15 +510,38 @@ export class UI {
       m.innerHTML = '';
     };
     $('#setClose').addEventListener('click', close);
-    m.addEventListener('click', (e) => {
+    m.onclick = (e) => {
       if (e.target === m) close();
-    });
-    m.querySelectorAll('.seg-opt.locked').forEach((b) =>
+    };
+    const save = (patch) => {
+      Object.assign(this.settings, patch);
+      storage.set('sl.settings', this.settings);
+      this.emit('settings', { ...this.settings });
+    };
+    m.querySelectorAll('.seg-opt').forEach((b) =>
       b.addEventListener('click', () => {
-        this.audio.locked();
-        this.toast('Only MAX graphics in the demo &mdash; and it runs with no lag!', 'lock');
+        const level = b.dataset.level;
+        if (level === this.settings.graphics) return;
+        this.audio.pop();
+        save({ graphics: level });
+        m.querySelectorAll('.seg-opt').forEach((o) => {
+          const on = o.dataset.level === level;
+          o.classList.toggle('active', on);
+          o.innerHTML = (on ? icon('check') : '') + `<span>${o.dataset.level.toUpperCase()}</span>`;
+        });
+        $('#gfxDesc').textContent = level === 'max' ? 'MAX: full resolution, sharp sun shadows and every detail. Dynamic resolution keeps it smooth, so there\'s no lag.' : 'HIGH: almost everything MAX has, a little lighter for older phones.';
       }),
     );
+    const range = $('#stuRange');
+    range.addEventListener('input', () => {
+      $('#stuVal').textContent = range.value;
+    });
+    range.addEventListener('change', () => {
+      this.audio.pop(0.9 + (range.value - STUDENTS_MIN) / 60);
+      save({ students: Number(range.value) });
+    });
+    $('#setMusic').addEventListener('change', (e) => save({ music: e.target.checked }));
+    $('#setVoice').addEventListener('change', (e) => save({ voice: e.target.checked }));
     const so = $('#setSignOut');
     if (so)
       so.addEventListener('click', async () => {
@@ -529,6 +550,79 @@ export class UI {
         this.audio.click();
         this.emit('signout');
       });
+  }
+
+  // ------------------------------------------------------------ pick one (duffel bag, stalls...)
+  choose(title, options) {
+    const m = $('#modal-choose');
+    m.innerHTML = `
+      <div class="choose pop-in" role="dialog" aria-label="${esc(title)}">
+        <div class="choose-title">${esc(title)}</div>
+        <div class="choose-list">
+          ${options.map((o) => `<button class="choose-opt ${o.disabled ? 'disabled' : ''}" data-id="${o.id}" ${o.disabled ? 'aria-disabled="true"' : ''}>${o.icon ? icon(o.icon) : ''}<span><b>${esc(o.label)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</span></button>`).join('')}
+        </div>
+        <button class="btn btn-grey btn-small choose-cancel">${icon('back')}<span>Cancel</span></button>
+      </div>`;
+    m.classList.remove('hidden');
+    this.audio.pop();
+    return new Promise((resolve) => {
+      const done = (v) => {
+        m.classList.add('hidden');
+        m.innerHTML = '';
+        resolve(v);
+      };
+      m.querySelectorAll('.choose-opt').forEach((b) =>
+        b.addEventListener('click', () => {
+          if (b.classList.contains('disabled')) {
+            this.audio.locked();
+            b.classList.remove('shake');
+            void b.offsetWidth;
+            b.classList.add('shake');
+            return;
+          }
+          this.audio.click();
+          done(b.dataset.id);
+        }),
+      );
+      m.querySelector('.choose-cancel').addEventListener('click', () => { this.audio.click(); done(null); });
+      m.onclick = (e) => { if (e.target === m) done(null); };
+    });
+  }
+
+  get chooseOpen() {
+    return !$('#modal-choose').classList.contains('hidden');
+  }
+
+  // ------------------------------------------------------------ end of the demo
+  showThanks(stats) {
+    const m = $('#modal-thanks');
+    const rows = [
+      ['Classes attended', stats.classes],
+      ['Worksheets checked', stats.checks],
+      ['Perfect papers', stats.perfect],
+      ['Baskets made', stats.baskets],
+      ['Volleyball wins', stats.volleyWins],
+      ['Books read', (stats.booksRead || []).length],
+    ];
+    m.innerHTML = `
+      <div class="thanks pop-in" role="dialog" aria-label="Thanks for playing">
+        <div class="thanks-bell">${icon('bell')}</div>
+        <h2>Thanks for playing the Demo!</h2>
+        <p>The 8th period bell just rang &mdash; that's the end of the school day in ${esc(GAME.title)} ${esc(GAME.versionLabel)}.</p>
+        <div class="thanks-stats">${rows.map(([k, v]) => `<div><b>${v || 0}</b><span>${esc(k)}</span></div>`).join('')}</div>
+        <p class="small">Your progress is saved to your account. Press Play to start a new school day!</p>
+        <button class="btn btn-green" id="thanksOk">${icon('play')}<span>Main Menu</span></button>
+      </div>`;
+    m.classList.remove('hidden');
+    this.audio.success();
+    return new Promise((resolve) => {
+      $('#thanksOk').addEventListener('click', () => {
+        this.audio.click();
+        m.classList.add('hidden');
+        m.innerHTML = '';
+        resolve();
+      });
+    });
   }
 
   // ------------------------------------------------------------ fader + toasts

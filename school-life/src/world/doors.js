@@ -63,6 +63,8 @@ export class Doors {
     const d = { spec, id: spec.id, room: spec.room, locked: spec.locked || null, leaves: [], t: 0, target: 0, idle: 0, rattle: 0, openedBy: null };
     const kind = spec.glass ? 'glass' : spec.locked === 'exit' ? 'metal' : 'wood';
     const hw = spec.w / 2;
+    const y0 = spec.y || 0;
+    d.y = y0;
     const defs = [];
     if (spec.double) {
       defs.push({ hingeSide: 'min', w: hw });
@@ -83,7 +85,7 @@ export class Doors {
       if (spec.axis === 'x') s = -spec.into * Math.sign(Math.cos(closed));
       else s = -spec.into * Math.sign(Math.sin(closed));
       const pivot = new THREE.Group();
-      pivot.position.set(hx, 0, hz);
+      pivot.position.set(hx, y0, hz);
       pivot.rotation.y = closed;
       const leaf = leafGroup(this.M, def.w, kind);
       pivot.add(leaf);
@@ -91,13 +93,13 @@ export class Doors {
       const L = { pivot, closed, open: closed + s * OPEN, w: def.w, hx, hz };
       // colliders: closed (across the opening) and open (along the swung leaf)
       const tipC = { x: hx + Math.cos(closed) * def.w, z: hz - Math.sin(closed) * def.w };
-      L.colClosed = this.physics.addCollider(Math.min(hx, tipC.x) - 0.03, Math.min(hz, tipC.z) - 0.03, Math.max(hx, tipC.x) + 0.03, Math.max(hz, tipC.z) + 0.03, 0, DOOR_H, 'door');
+      L.colClosed = this.physics.addCollider(Math.min(hx, tipC.x) - 0.03, Math.min(hz, tipC.z) - 0.03, Math.max(hx, tipC.x) + 0.03, Math.max(hz, tipC.z) + 0.03, y0, y0 + DOOR_H, 'door');
       const tipO = { x: hx + Math.cos(L.open) * def.w, z: hz - Math.sin(L.open) * def.w };
-      L.colOpen = this.physics.addCollider(Math.min(hx, tipO.x) - 0.04, Math.min(hz, tipO.z) - 0.04, Math.max(hx, tipO.x) + 0.04, Math.max(hz, tipO.z) + 0.04, 0, DOOR_H, 'door');
+      L.colOpen = this.physics.addCollider(Math.min(hx, tipO.x) - 0.04, Math.min(hz, tipO.z) - 0.04, Math.max(hx, tipO.x) + 0.04, Math.max(hz, tipO.z) + 0.04, y0, y0 + DOOR_H, 'door');
       L.colOpen.enabled = false;
       d.leaves.push(L);
     }
-    d.center = { x: spec.x, y: 1.1, z: spec.z };
+    d.center = { x: spec.x, y: y0 + 1.1, z: spec.z };
     this.list.push(d);
     return d;
   }
@@ -107,7 +109,11 @@ export class Doors {
   }
 
   forRoom(room) {
-    return this.list.find((d) => d.room === room);
+    return this.list.find((d) => d.room === room && !d.spec.alt);
+  }
+
+  allForRoom(room) {
+    return this.list.filter((d) => d.room === room);
   }
 
   isOpen(d) {
@@ -171,7 +177,7 @@ export class Doors {
         for (let i = 0; i < actors.length; i++) {
           const a = actors[i];
           const dx = a.x - d.center.x, dz = a.z - d.center.z;
-          if (dx * dx + dz * dz < 2.4 * 2.4) { near = true; break; }
+          if (dx * dx + dz * dz < 2.4 * 2.4 && Math.abs((a.y || 0) - d.y) < 2) { near = true; break; }
         }
         d.idle = near ? 0 : d.idle + dt;
         if (d.idle > (d.openedBy === 'player' ? 12 : 5)) this.close(d);
@@ -183,7 +189,7 @@ export class Doors {
   clearToClose(d, actors) {
     for (const a of actors) {
       const dx = a.x - d.center.x, dz = a.z - d.center.z;
-      if (dx * dx + dz * dz < 1.2 * 1.2) return false;
+      if (dx * dx + dz * dz < 1.2 * 1.2 && Math.abs((a.y || 0) - d.y) < 2) return false;
     }
     return true;
   }

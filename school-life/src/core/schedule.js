@@ -1,6 +1,6 @@
 // Bell schedule on the game clock. Pure functions (no DOM) so they can be unit tested.
 // Times are "game minutes": minutes since midnight (8:00 AM = 480).
-import { SCHEDULE, GRADE_SCHEDULES, ROOMS } from '../config.js';
+import { SCHEDULE, GRADE_SCHEDULES, ROOMS, roomLabel } from '../config.js';
 
 export const SCHOOL_START = SCHEDULE.startHour * 60 + SCHEDULE.startMinute;
 
@@ -10,12 +10,16 @@ export function dayPeriods(grade) {
   const rows = [];
   let t = SCHOOL_START;
   list.forEach(([cls, room], i) => {
-    const len = i === list.length - 1 ? SCHEDULE.lastClassMinutes : SCHEDULE.classMinutes;
+    const len = SCHEDULE.periodMinutes[i] || 30;
+    const lunch = i + 1 === SCHEDULE.lunchPeriod;
     rows.push({
       period: i + 1,
       cls,
       room,
       roomName: ROOMS[room] ? ROOMS[room].name : '',
+      where: roomLabel(room),
+      lunch,
+      noLate: lunch, // nobody is "late" for lunch
       startMin: t,
       endMin: t + len,
       lateMin: t + SCHEDULE.lateAfterMinutes,
@@ -85,7 +89,10 @@ export function getScheduleState(gameMin, grade = 6, day = 1) {
     start: minutesToDate(cur.startMin),
     end: minutesToDate(cur.endMin),
     lateAt: minutesToDate(cur.lateMin),
-    late: phase === 'class' && gameMin >= cur.lateMin,
+    where: cur.where,
+    lunch: cur.lunch,
+    noLate: cur.noLate,
+    late: phase === 'class' && !cur.noLate && gameMin >= cur.lateMin,
     msLeft: Math.max(0, leftMin * 60000),
     msToBell: bellMin === null ? 0 : Math.max(0, (bellMin - gameMin) * 60000),
     progress: phase === 'class' ? 1 - leftMin / total : 0,
@@ -102,11 +109,8 @@ export function getScheduleState(gameMin, grade = 6, day = 1) {
   };
 }
 
-/** Which room an NPC student is in for a period (balanced Latin square over the 6 rooms). */
-export function npcRoomForPeriod(npcIndex, periodIndex) {
-  const rooms = [101, 102, 103, 104, 105, 106];
-  return rooms[(npcIndex + periodIndex * 5) % rooms.length];
-}
+/** Game minute of the morning announcements (8:45 AM). */
+export const ANNOUNCEMENTS_MIN = SCHEDULE.announcementsAt.hour * 60 + SCHEDULE.announcementsAt.minute;
 
 export function formatTime(date, withSeconds = false) {
   let h = date.getHours();

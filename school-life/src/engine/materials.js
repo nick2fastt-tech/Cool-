@@ -134,5 +134,47 @@ export function createMaterials(T) {
     picCache.set(key, m);
     return m;
   };
+
+  // ---- V1.01: gym, bathrooms, cafeteria, elevator
+  // (wb = wallBlock maps, declared above)
+  M.court = std('court', { map: T.courtTex, roughness: 0.32, metalness: 0, envMapIntensity: 1.1 });
+  M.apron = std('apron', { map: t('apron').map, roughness: 0.38, metalness: 0 });
+  M.cafGreen = std('cafGreen', { map: wb.map, normalMap: wb.normalMap, normalScale: v2(0.8), color: 0x3f9a6a, roughness: 0.7 });
+  M.artYellow = std('artYellow', { map: wb.map, normalMap: wb.normalMap, normalScale: v2(0.8), color: 0xf2b84b, roughness: 0.7 });
+  M.gymWall = std('gymWall', { map: wb.map, normalMap: wb.normalMap, normalScale: v2(0.8), color: 0xeef1f6, roughness: 0.8 });
+  M.gymStripe = std('gymStripe', { map: wb.map, normalMap: wb.normalMap, normalScale: v2(0.8), color: 0x1c2d66, roughness: 0.7 });
+  M.gymGold = std('gymGold', { map: wb.map, normalMap: wb.normalMap, normalScale: v2(0.8), color: 0xf1b82d, roughness: 0.7 });
+  M.bleacher = std('bleacher', { color: 0x1a2a63, roughness: 0.42, metalness: 0.15 });
+  M.bleacherSeat = std('bleacherSeat', { color: 0x223680, roughness: 0.35, metalness: 0.1 });
+  M.matBlue = std('matBlue', { color: 0x1f4e9c, roughness: 0.75 });
+  M.rim = std('rim', { color: 0xe2531d, roughness: 0.35, metalness: 0.6 });
+  M.hoopNet = std('hoopNet', { map: T.hoopNetTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+  M.volleyNet = std('volleyNet', { map: T.volleyNetTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
+  M.tileWall = std('tileWall', { map: t('tileWall').map, normalMap: t('tileWall').normalMap, normalScale: v2(0.6), color: 0xffffff, roughness: 0.25 });
+  M.tileAccent = std('tileAccent', { map: t('tileWall').map, normalMap: t('tileWall').normalMap, normalScale: v2(0.6), color: 0x5d8fc9, roughness: 0.25 });
+  M.tileAccentPink = std('tileAccentPink', { map: t('tileWall').map, normalMap: t('tileWall').normalMap, normalScale: v2(0.6), color: 0xd9799f, roughness: 0.25 });
+  M.mosaic = std('mosaic', { map: t('mosaic').map, roughness: 0.4 });
+  M.stallBlue = std('stallBlue', { color: 0x2f62a8, roughness: 0.3, metalness: 0.1 });
+  M.stallPink = std('stallPink', { color: 0xb84d7e, roughness: 0.3, metalness: 0.1 });
+  M.porcelain = std('porcelain', { color: 0xf8f8f5, roughness: 0.12, metalness: 0 });
+  M.ledGlow = std('ledGlow', { color: 0xe8f6ff, emissive: 0xcfeeff, emissiveIntensity: 2.4, roughness: 0.4 });
+  M.ledPink = std('ledPink', { color: 0xffe8f4, emissive: 0xffc4e4, emissiveIntensity: 2.2, roughness: 0.4 });
+  M.cafFloor = std('cafFloor', { map: t('cafFloor').map, roughness: 0.35 });
+  M.cafTop = std('cafTop', { color: 0xf3f5f6, roughness: 0.3 });
+  M.cafBlue = std('cafBlue', { color: 0x2d6cdf, roughness: 0.35 });
+  M.duffel = std('duffel', { map: t('fabric').map, color: 0x1f4fb4, roughness: 0.75 });
+  M.food = {
+    pizza: std('foodPizza', { color: 0xe39b3b, roughness: 0.7 }),
+    sauce: std('foodSauce', { color: 0xb8321f, roughness: 0.6 }),
+    corn: std('foodCorn', { color: 0xf3cf3a, roughness: 0.6 }),
+    green: std('foodGreen', { color: 0x4f9a3a, roughness: 0.6 }),
+    nugget: std('foodNugget', { color: 0xc98a3a, roughness: 0.7 }),
+    fries: std('foodFries', { color: 0xf0c050, roughness: 0.6 }),
+    apple: std('foodApple', { color: 0xd6332a, roughness: 0.45 }),
+    milk: std('foodMilk', { color: 0xf7f7f2, roughness: 0.5 }),
+    choc: std('foodChoc', { color: 0x6b3d1f, roughness: 0.5 }),
+    pasta: std('foodPasta', { color: 0xf0d58a, roughness: 0.6 }),
+    tray: std('foodTray', { color: 0x3a8f5f, roughness: 0.45 }),
+  };
   return M;
 }

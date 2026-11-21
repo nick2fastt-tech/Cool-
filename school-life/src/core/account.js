@@ -91,6 +91,14 @@ export class AccountService {
     }
   }
 
+  /** Call the School Life server's API with your session. */
+  async api(path, { method = 'GET', body = null } = {}) {
+    if (this.mode !== 'server' || !this.token) return null;
+    const headers = { Authorization: 'Bearer ' + this.token };
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetchJson(apiUrl(path), { method, headers, body: body ? JSON.stringify(body) : undefined }, 8000);
+  }
+
   hasAccounts() {
     if (this.mode === 'server') return false;
     return Object.keys(storage.get(KEY_ACCOUNTS, {})).length > 0;

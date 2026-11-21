@@ -211,7 +211,7 @@ const BOOK_COLORS = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf39c12, 0x8e44ad, 0x16a085,
 /**
  * Bookshelf: x,z = centre of the front face on the floor; facing direction yaw (front = -Z local).
  */
-export function bookshelf(b, M, zone, x, z, yaw, w, h, d, rows, seed = 1, { back = true, doubleSided = false } = {}) {
+export function bookshelf(b, M, zone, x, z, yaw, w, h, d, rows, seed = 1, { back = true, doubleSided = false, y = 0 } = {}) {
   const rand = mulberry32(seed);
   const p = new Proto();
   const t = 0.025;
@@ -222,7 +222,7 @@ export function bookshelf(b, M, zone, x, z, yaw, w, h, d, rows, seed = 1, { back
   if (back) p.box(M.woodDark, 0, h / 2, d - 0.006, w - 2 * t, h - 0.02, 0.012);
   const shelfH = (h - 0.12) / rows;
   for (let r = 1; r < rows; r++) p.box(M.woodMid, 0, 0.1 + r * shelfH, d / 2, w - 2 * t, 0.022, d);
-  p.place(b, zone, x, 0, z, yaw);
+  p.place(b, zone, x, y, z, yaw);
   const g = bookGeo();
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const m = new THREE.Matrix4();
@@ -231,7 +231,7 @@ export function bookshelf(b, M, zone, x, z, yaw, w, h, d, rows, seed = 1, { back
   const sides = doubleSided ? [1, -1] : [1];
   for (const side of sides) {
     for (let r = 0; r < rows; r++) {
-      const yb = 0.1 + r * shelfH + 0.011;
+      const yb = y + 0.1 + r * shelfH + 0.011;
       let lx = -w / 2 + t + 0.01;
       while (lx < w / 2 - t - 0.05) {
         const bw = 0.022 + rand() * 0.03;

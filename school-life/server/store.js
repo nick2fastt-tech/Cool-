@@ -6,7 +6,7 @@ import path from 'node:path';
 export class Store {
   constructor(file) {
     this.file = file;
-    this.data = { users: {}, sessions: {} };
+    this.data = { users: {}, sessions: {}, progress: {} };
     this.queue = Promise.resolve();
   }
 
@@ -14,7 +14,7 @@ export class Store {
     try {
       const raw = fsSync.readFileSync(this.file, 'utf8');
       const d = JSON.parse(raw);
-      this.data = { users: d.users || {}, sessions: d.sessions || {} };
+      this.data = { users: d.users || {}, sessions: d.sessions || {}, progress: d.progress || {} };
     } catch (e) {
       if (e.code !== 'ENOENT') console.error('[store] could not read', this.file, e.message);
     }

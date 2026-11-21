@@ -1,6 +1,5 @@
 // Use-button targets: doors, seats and fun objects. Picks what you're looking at.
 import * as L from '../world/layout.js';
-import { BOOK_TITLES } from './lessons.js';
 
 export class Interactions {
   constructor(world) {
@@ -9,8 +8,14 @@ export class Interactions {
     this.cell = 3;
     for (const d of world.doors.list) {
       const r = d.room;
-      const zones = typeof r === 'number' ? ['corridor', 'r' + r] : r === 'office' ? ['r106'] : r === 'front' ? ['lobby'] : ['corridor'];
-      this.add({ type: 'door', door: d, x: d.center.x, y: 1.1, z: d.center.z, radius: d.spec.w > 1.2 ? 0.95 : 0.55, reach: 2.4, zones });
+      const rz = L.doorZone(d);
+      const hall = d.y ? 'floor2' : 'corridor';
+      let zones;
+      if (r === 'office') zones = ['r106'];
+      else if (r === 'front') zones = ['lobby'];
+      else if (rz) zones = [hall, rz];
+      else zones = [hall];
+      this.add({ type: 'door', door: d, x: d.center.x, y: d.center.y, z: d.center.z, radius: d.spec.w > 1.2 ? 0.95 : 0.55, reach: 2.4, zones });
     }
     for (const s of world.seats) {
       this.add({ type: 'seat', seat: s, x: s.x, y: s.y + s.seatH + 0.15, z: s.z, radius: s.type === 'sofa' ? 0.3 : 0.27, reach: s.type === 'aud' ? 3.8 : 2.5, zones: ['r' + s.room] });
@@ -29,11 +34,24 @@ export class Interactions {
     a.push(it);
   }
 
-  /** Best target in front of the camera. cam: {x,y,z}, dir: unit vector. */
-  pick(cam, dir, zone, maxAngle = 0.36) {
+  /** Best target in front of the camera. cam: {x,y,z}, dir: unit vector. dynamic: extra items. */
+  pick(cam, dir, zone, maxAngle = 0.36, dynamic = null) {
     const z = zone === 'office' ? 'r106' : zone;
     let best = null;
     let bestScore = Infinity;
+    if (dynamic) {
+      for (const it of dynamic) {
+        if (it.zones && !it.zones.includes(z)) continue;
+        const dx = it.x - cam.x, dy = it.y - cam.y, dz = it.z - cam.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (Math.hypot(dx, dz) - it.radius > it.reach) continue;
+        const dot = (dx * dir.x + dy * dir.y + dz * dir.z) / Math.max(dist, 1e-4);
+        const ang = Math.acos(Math.max(-1, Math.min(1, dot)));
+        if (ang > Math.atan2(it.radius, Math.max(dist, 0.3)) + maxAngle * 0.8) continue;
+        const score = ang + dist * 0.04 - (it.type === 'teacher' ? 0.05 : 0);
+        if (score < bestScore) { bestScore = score; best = it; }
+      }
+    }
     const cx = Math.floor(cam.x / this.cell), cz = Math.floor(cam.z / this.cell);
     for (let i = cx - 2; i <= cx + 2; i++) {
       for (let j = cz - 2; j <= cz + 2; j++) {
@@ -76,9 +94,5 @@ export class Interactions {
   ready(it) {
     if (it.type === 'seat') return !it.seat.occupant;
     return true;
-  }
-
-  bookTitle() {
-    return BOOK_TITLES[(Math.random() * BOOK_TITLES.length) | 0];
   }
 }

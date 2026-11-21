@@ -50,13 +50,13 @@ export function createServer({ distDir = path.join(__dirname, '..', 'dist'), dat
     res.end(json);
   }
 
-  function readBody(req) {
+  function readBody(req, limit = 16 * 1024) {
     return new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
       req.on('data', (c) => {
         size += c.length;
-        if (size > 16 * 1024) {
+        if (size > limit) {
           reject(Object.assign(new Error('Body too large'), { status: 413 }));
           req.destroy();
           return;
@@ -101,6 +101,26 @@ export function createServer({ distDir = path.join(__dirname, '..', 'dist'), dat
       const email = sessionEmail(req);
       if (!email) return send(res, 200, { ok: false, error: 'Please log in again.', code: 'auth' });
       return send(res, 200, { ok: true, user: publicUser(email) });
+    }
+    if (route === 'progress' && req.method === 'GET') {
+      const email = sessionEmail(req);
+      if (!email) return send(res, 200, { ok: false, error: 'Please log in again.', code: 'auth' });
+      return send(res, 200, { ok: true, progress: store.data.progress[email] || null });
+    }
+    if (route === 'progress' && req.method === 'POST') {
+      const email = sessionEmail(req);
+      if (!email) return send(res, 200, { ok: false, error: 'Please log in again.', code: 'auth' });
+      let pbody;
+      try {
+        pbody = await readBody(req, 512 * 1024);
+      } catch (e) {
+        return send(res, e.status || 400, { error: e.message });
+      }
+      const p = pbody && pbody.progress;
+      if (!p || typeof p !== 'object' || Array.isArray(p)) return send(res, 200, { ok: false, error: 'Bad progress data.', code: 'bad' });
+      store.data.progress[email] = { ...p, savedAt: Date.now() };
+      await store.save();
+      return send(res, 200, { ok: true });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     if (rateLimited(ip)) return send(res, 200, { ok: false, error: 'Too many tries. Wait a minute and try again.', code: 'rate' });

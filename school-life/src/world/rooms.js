@@ -25,6 +25,7 @@ export class RoomsBuilder {
     this.teachers = [];
     this.interactables = sb.interactables;
     this.wander = [];
+    this.spots = {};
   }
 
   seat(room, type, x, z, y, seatH, yaw, ax, az, path, extra = {}) {
@@ -39,69 +40,87 @@ export class RoomsBuilder {
 
   build() {
     for (const r of L.NORTH_ROOMS) this.classroom(r);
+    for (const r of L.UP_ROOMS) {
+      if (r.kind === 'art') this.art(r);
+      else this.classroom(r, L.FLOOR2_Y);
+    }
     this.science();
     this.library();
     this.office();
     this.auditorium();
-    return { seats: this.seats, teachers: this.teachers };
+    this.cafeteria();
+    this.gymSeats();
+    return { seats: this.seats, teachers: this.teachers, spots: this.spots };
   }
 
-  // ------------------------------------------------------------------ classrooms
-  classroom(r) {
+  // ------------------------------------------------------------------ classrooms (36 desks)
+  classroom(r, y = 0) {
     const { b, M, P, sb, T } = this;
     const zone = 'r' + r.id;
     const x0 = r.x0, zc = -6.55;
-    const cols = [-2, -1, 0, 1, 2].map((k) => zc + k * 1.6);
-    const rows = [3.4, 4.8, 6.2, 7.6].map((d) => x0 + d);
-    const backX = x0 + 8.9;
+    const cols = [-10.0, -8.75, -7.5, -6.25, -5.0, -3.75];
+    const rows = [3.0, 4.1, 5.2, 6.3, 7.4, 8.5].map((d) => x0 + d);
+    const backX = x0 + 9.15;
     const doorIn = L.doorPoints(r.id).in;
+    let pri = 0;
     for (let ri = 0; ri < rows.length; ri++) {
       for (let ci = 0; ci < cols.length; ci++) {
         const x = rows[ri], z = cols[ci];
-        P.deskSet.place(b, zone, x, 0, z, FACE_NX);
+        P.deskSet.place(b, zone, x, y, z, FACE_NX);
         const fp = footprint(x, z, FACE_NX, -0.33, -0.72, 0.33, 0.24);
-        this.collide(fp[0], fp[1], fp[2], fp[3], 0, 0.85);
-        const az = ci < 4 ? z + 0.8 : z - 0.8;
-        this.seat(r.id, 'desk', x, z, 0, 0.47, FACE_NX, x, az, [doorIn, { x: backX, z: doorIn.z - 0.6 }, { x: backX, z: az }, { x, z: az }]);
+        this.collide(fp[0], fp[1], fp[2], fp[3], y, y + 0.85);
+        const az = z + 0.625;
+        const s = this.seat(r.id, 'desk', x, z, y, 0.47, FACE_NX, x, az, [doorIn, { x: backX, z: doorIn.z - 0.6 }, { x: backX, z: az }, { x, z: az }]);
+        s.priority = ri * 2 + Math.abs(ci - 2.5) * 0.4 + (pri++ % 3) * 0.01;
       }
     }
     // teacher desk + chair
-    P.teacherDesk.place(b, zone, x0 + 1.65, 0, -9.35, FACE_PX);
-    this.collide(x0 + 1.25, -10.1, x0 + 2.05, -8.6, 0, 0.8);
-    P.officeChair.place(b, zone, x0 + 0.85, 0, -9.35, FACE_PX + 0.3);
+    P.teacherDesk.place(b, zone, x0 + 1.65, y, -9.35, FACE_PX);
+    this.collide(x0 + 1.25, -10.1, x0 + 2.05, -8.6, y, y + 0.8);
+    P.officeChair.place(b, zone, x0 + 0.85, y, -9.35, FACE_PX + 0.3);
     // board on the west wall
     const wx = x0 + 0.1;
     const tex = T.boardTex(r.id);
-    b.box(r.board === 'white' ? M.frame : M.woodDark, wx, 0.86, zc - 1.9, wx + 0.04, 2.24, zc + 1.9, { zone, cast: false });
-    sb.picture(tex, zone, wx + 0.041, 1.55, zc, 3.6, 1.2, 'px', { rough: r.board === 'white' ? 0.18 : 0.92 });
-    b.box(r.board === 'white' ? M.frame : M.woodDark, wx, 0.88, zc - 1.9, wx + 0.1, 0.92, zc + 1.9, { zone, cast: false });
-    for (let k = 0; k < 4; k++) b.box(r.board === 'white' ? [M.plasticBlue, M.plasticRed, M.plasticBlack, M.plasticGreen][k] : M.white, wx + 0.05, 0.92, zc - 1.2 + k * 0.12, wx + 0.075, 0.935, zc - 1.12 + k * 0.12, { zone, cast: false });
-    sb.clock(zone, wx, 2.78, zc, 'px');
+    const white = r.board === 'white';
+    b.box(white ? M.frame : M.woodDark, wx, y + 0.86, zc - 1.9, wx + 0.04, y + 2.24, zc + 1.9, { zone, cast: false });
+    sb.picture(tex, zone, wx + 0.041, y + 1.55, zc, 3.6, 1.2, 'px', { rough: white ? 0.18 : 0.92 });
+    b.box(white ? M.frame : M.woodDark, wx, y + 0.88, zc - 1.9, wx + 0.1, y + 0.92, zc + 1.9, { zone, cast: false });
+    for (let k = 0; k < 4; k++) b.box(white ? [M.plasticBlue, M.plasticRed, M.plasticBlack, M.plasticGreen][k] : M.white, wx + 0.05, y + 0.92, zc - 1.2 + k * 0.12, wx + 0.075, y + 0.935, zc - 1.12 + k * 0.12, { zone, cast: false });
+    sb.clock(zone, wx, y + 2.78, zc, 'px');
     // low cabinets under the windows
-    b.box(M.woodMid, x0 + 1.4, 0, -10.98, x0 + 8.6, 0.85, -10.55, { zone });
-    b.box(M.labTop, x0 + 1.38, 0.85, -11.0, x0 + 8.62, 0.88, -10.52, { zone, cast: false });
-    this.collide(x0 + 1.4, -11, x0 + 8.6, -10.5, 0, 0.9);
+    b.box(M.woodMid, x0 + 1.4, y, -10.98, x0 + 8.6, y + 0.85, -10.55, { zone });
+    b.box(M.labTop, x0 + 1.38, y + 0.85, -11.0, x0 + 8.62, y + 0.88, -10.52, { zone, cast: false });
+    this.collide(x0 + 1.4, -11, x0 + 8.6, -10.5, y, y + 0.9);
     for (let k = 0; k < 6; k++) {
       const cx = x0 + 2.0 + k * 1.2;
-      b.box(M.woodDark, cx - 0.5, 0.1, -10.552, cx + 0.5, 0.8, -10.548, { zone, cast: false });
-      b.box(M.chrome, cx + 0.38, 0.6, -10.56, cx + 0.42, 0.7, -10.54, { zone, cast: false });
+      b.box(M.woodDark, cx - 0.5, y + 0.1, -10.552, cx + 0.5, y + 0.8, -10.548, { zone, cast: false });
+      b.box(M.chrome, cx + 0.38, y + 0.6, -10.56, cx + 0.42, y + 0.7, -10.54, { zone, cast: false });
     }
-    // back wall cubbies / bookcase
-    bookshelf(b, M, zone, r.x1 - 0.47, -8.6, FACE_NX, 2.0, 1.4, 0.36, 3, r.id);
-    this.collide(r.x1 - 0.48, -9.6, r.x1 - 0.1, -7.6, 0, 1.4);
+    // back wall bookcase
+    bookshelf(b, M, zone, r.x1 - 0.47, -8.6, FACE_NX, 2.0, 1.4, 0.36, 3, r.id, { y });
+    this.collide(r.x1 - 0.48, -9.6, r.x1 - 0.1, -7.6, y, y + 1.4);
     // posters
-    const posters = { 101: ['shapes', 'times', 'kind'], 103: ['graph', 'times', 'shapes'], 105: ['parts', 'read', 'kind'] }[r.id];
-    sb.poster(posters[0], zone, x0 + 3.6, 1.95, -2.1, 'nz');
-    sb.poster(posters[1], zone, x0 + 6.0, 1.95, -2.1, 'nz');
-    sb.poster(posters[2], zone, r.x1 - 0.1, 1.95, -5.2, 'nx');
-    if (r.id === 105) {
-      P.globe.place(b, zone, r.x1 - 0.55, 0, -10.0, 0);
-      this.collide(r.x1 - 0.8, -10.3, r.x1 - 0.3, -9.7, 0, 1.2);
+    const E = T.extraPosters;
+    const posters = { 101: ['shapes', 'times', 'kind'], 103: ['graph', 'times', 'shapes'], 105: ['parts', 'read', 'kind'], 107: ['@worldmap', '@timeline', 'kind'], 202: ['@spanish', '@numeros', 'kind'] }[r.id];
+    const post = (k, x, py, z, f) => (k[0] === '@' ? sb.picture(E[k.slice(1)], zone, x, py, z, 0.62, 0.85, f) : sb.poster(k, zone, x, py, z, f));
+    const frame = (x, py, z, f) => {
+      if (f === 'nz') b.box(M.black, x - 0.33, py - 0.445, z - 0.015, x + 0.33, py + 0.445, z, { zone, cast: false });
+      else b.box(M.black, x - 0.015, py - 0.445, z - 0.33, x, py + 0.445, z + 0.33, { zone, cast: false });
+    };
+    for (const [k, x, z, f] of [[posters[0], x0 + 3.6, -2.1, 'nz'], [posters[1], x0 + 6.0, -2.1, 'nz'], [posters[2], r.x1 - 0.1, -5.2, 'nx']]) {
+      if (k[0] === '@') {
+        frame(x, y + 1.95, z, f);
+        post(k, x + (f === 'nx' ? -0.016 : 0), y + 1.95, z + (f === 'nz' ? -0.016 : 0), f);
+      } else post(k, x, y + 1.95, z, f);
+    }
+    if (r.id === 105 || r.id === 107) {
+      P.globe.place(b, zone, r.x1 - 0.55, y, -10.0, 0);
+      this.collide(r.x1 - 0.8, -10.3, r.x1 - 0.3, -9.7, y, y + 1.2);
     } else {
-      sb.planter(zone, r.x1 - 0.55, -10.15, 0.3, 1.1);
+      sb.planter(zone, r.x1 - 0.55, -10.15, 0.3, 1.1, y);
     }
     // teacher
-    this.teachers.push({ room: r.id, x: x0 + 1.25, z: zc, yaw: FACE_PX, pace: [{ x: x0 + 1.25, z: zc - 1.4 }, { x: x0 + 1.25, z: zc + 1.4 }] });
+    this.teachers.push({ room: r.id, x: x0 + 1.25, z: zc, y, yaw: FACE_PX, pace: [{ x: x0 + 1.25, z: zc - 1.4 }, { x: x0 + 1.25, z: zc + 1.4 }], desk: { x: x0 + 2.35, z: zc } });
   }
 
   // ------------------------------------------------------------------ science
@@ -110,19 +129,20 @@ export class RoomsBuilder {
     const zone = 'r104';
     const S = L.SCI;
     const doorIn = L.doorPoints(104).in;
-    const rowsX = [40.2, 38.5, 36.8];
-    const tables = [3.85, 6.55, 9.25];
-    for (const sx of rowsX) {
+    const rowsX = [35.6, 37.2, 38.8, 40.4];
+    const tables = [3.95, 6.55, 9.15];
+    rowsX.forEach((sx, ri) => {
       for (const tz of tables) {
         P.labTable.place(b, zone, sx + 0.55, 0, tz, FACE_NX);
         this.collide(sx + 0.24, tz - 0.66, sx + 0.86, tz + 0.66, 0, 0.95);
-        for (const dz of [-0.33, 0.33]) {
+        for (const dz of [-0.6, 0, 0.6]) {
           P.stool.place(b, zone, sx, 0, tz + dz, 0);
-          const az = tz + (dz > 0 ? 1.0 : -1.0);
-          this.seat(104, 'stool', sx, tz + dz, 0, 0.67, FACE_PX, sx, az, [doorIn, { x: 35.2, z: Math.max(doorIn.z, 2.85) }, { x: 35.2, z: az }, { x: sx, z: az }]);
+          const ax = sx - 0.45;
+          const st = this.seat(104, 'stool', sx, tz + dz, 0, 0.67, FACE_PX, ax, tz + dz, [doorIn, { x: Math.max(ax, 35.2), z: 2.55 }, { x: ax, z: 2.55 }, { x: ax, z: tz + dz }]);
+          st.priority = (3 - ri) * 2 + Math.abs(dz) * 0.5;
         }
       }
-    }
+    });
     // demo bench with sink + plant + sun lamp
     b.box(M.white, 41.75, 0, 4.7, 42.45, 0.88, 8.4, { zone });
     b.box(M.labTop, 41.7, 0.88, 4.65, 42.5, 0.92, 8.45, { zone });
@@ -171,11 +191,11 @@ export class RoomsBuilder {
     const zone = 'r106';
     const doorIn = L.doorPoints(106).in;
     const hub = { x: 50.1, z: 5.0 };
-    // reading tables
-    for (const [cx, cz] of [[48.6, 8.5], [51.6, 8.5], [48.6, 12.0], [51.6, 12.0]]) {
+    // reading tables (6 tables x 6 chairs)
+    for (const [cx, cz] of [[48.6, 8.3], [51.6, 8.3], [48.6, 11.0], [51.6, 11.0], [48.6, 13.7], [51.6, 13.7]]) {
       P.libTable.place(b, zone, cx, 0, cz, 0);
       this.collide(cx - 0.9, cz - 0.45, cx + 0.9, cz + 0.45, 0, 0.8);
-      for (const dx of [-0.45, 0.45]) {
+      for (const dx of [-0.6, 0, 0.6]) {
         for (const side of [-1, 1]) {
           const x = cx + dx, z = cz + side * 0.72;
           const yaw = side < 0 ? FACE_PZ : FACE_NZ;
@@ -199,25 +219,25 @@ export class RoomsBuilder {
     P.armchair.place(b, zone, 52.15, 0, 17.4, FACE_NX);
     this.collide(51.7, 16.85, 52.6, 17.95, 0, 0.9);
     this.seat(106, 'armchair', 52.08, 17.4, 0, 0.44, FACE_NX, 51.4, 16.6, [doorIn, hub, lp, { x: 51.4, z: 15.6 }, { x: 51.4, z: 16.6 }]);
-    for (const [bx, bz] of [[48.5, 15.75], [51.5, 15.75]]) {
+    for (const [bx, bz] of [[48.5, 15.75], [50.0, 15.85], [51.5, 15.75]]) {
       P.beanbag.place(b, zone, bx, 0, bz, 0);
       this.seat(106, 'beanbag', bx, bz, 0, 0.34, FACE_PZ, bx, bz - 0.8, [doorIn, hub, { x: hub.x, z: 14.2 }, { x: bx, z: 14.2 }, { x: bx, z: bz - 0.8 }]);
     }
     P.floorLamp.place(b, zone, 47.6, 0, 19.3, 0);
     sb.planter(zone, 53.2, 19.3, 0.3, 1.2);
     sb.planter(zone, 53.2, 15.4, 0.26, 1.0);
-    // shelves along the corridor wall, west wall (lounge) and the stacks
-    bookshelf(b, M, zone, 55.5, 2.47, FACE_PZ, 8.2, 2.2, 0.36, 6, 3, { back: false });
-    this.collide(51.4, 2.1, 59.6, 2.5, 0, 2.2);
+    // shelves along the bathroom wall, west wall (lounge) and the stacks
+    bookshelf(b, M, zone, 56.0, L.BATH.z1 + 0.47, FACE_PZ, 7.6, 2.2, 0.36, 6, 3, { back: false });
+    this.collide(52.2, L.BATH.z1 + 0.1, 59.8, L.BATH.z1 + 0.5, 0, 2.2);
     bookshelf(b, M, zone, 46.47, 17.0, FACE_PX, 4.4, 2.0, 0.36, 5, 5, { back: false });
     this.collide(46.1, 14.8, 46.5, 19.2, 0, 2.0);
     let seed = 9;
-    for (const sz of [4.9, 7.7, 10.5, 13.3]) {
+    for (const sz of [9.3, 11.9, 14.5]) {
       bookshelf(b, M, zone, 56.3, sz - 0.3, FACE_NZ, 4.2, 1.9, 0.6, 5, seed++, { back: false, doubleSided: true });
       this.collide(54.2, sz - 0.3, 58.4, sz + 0.3, 0, 1.9);
-      this.interactables.push({ type: 'books', x: 54.2, y: 1.1, z: sz, radius: 0.5, reach: 2.2, label: 'Browse books' });
+      this.interactables.push({ type: 'books', x: 54.2, y: 1.1, z: sz, radius: 0.5, reach: 2.2, label: 'Find a book to read' });
     }
-    this.interactables.push({ type: 'books', x: 55.5, y: 1.3, z: 2.4, radius: 1.5, reach: 2.2, label: 'Browse books' });
+    this.interactables.push({ type: 'books', x: 56.0, y: 1.3, z: L.BATH.z1 + 0.4, radius: 1.5, reach: 2.2, label: 'Find a book to read' });
     // circulation desk
     b.box(M.woodMid, 46.2, 0, 3.0, 47.95, 1.02, 3.45, { zone });
     b.box(M.woodMid, 47.5, 0, 3.45, 47.95, 1.02, 5.7, { zone });
@@ -235,7 +255,7 @@ export class RoomsBuilder {
       P.officeChair.place(b, zone, 47.25, 0, mz, FACE_PX);
       this.interactables.push({ type: 'computer', x: 46.5, y: 1.0, z: mz, radius: 0.35, reach: 2.0, label: 'Use computer' });
     }
-    sb.picture(T.libraryWordTex, zone, 55.5, 3.12, 2.13, 4.2, 0.7, 'pz', { rough: 0.5, transparent: true });
+    sb.picture(T.libraryWordTex, zone, 56.0, 2.84, L.BATH.z1 + 0.11, 3.4, 0.56, 'pz', { rough: 0.5, transparent: true });
     sb.poster('read', zone, 46.12, 2.75, 15.6, 'px', 0.5, 0.68);
     sb.clock(zone, 46.1, 2.8, 4.4, 'px');
     this.teachers.push({ room: 106, x: 46.9, z: 4.3, yaw: FACE_PX, pace: [{ x: 46.9, z: 3.9 }, { x: 46.9, z: 5.1 }], librarian: true });
@@ -253,6 +273,10 @@ export class RoomsBuilder {
     b.box(M.gold, 56.97, 0.8, 17.3, 57.12, 0.86, 17.9, { zone, cast: false });
     P.officeChair.place(b, zone, 58.6, 0, 17.6, FACE_NX);
     P.monitor.place(b, zone, 57.6, 0.8, 18.1, FACE_NX + 0.5);
+    // PA microphone for the morning announcements
+    b.geom(M.metalDark, cylGeo(0.07, 0.08, 0.02, 14), new THREE.Matrix4().makeTranslation(57.35, 0.81, 17.45), { zone });
+    b.boxT(M.chrome, 57.35, 0.95, 17.45, 0.012, 0.28, 0.012, 0, { zone, rx: 0, rz: -0.35 });
+    b.geom(M.black, new THREE.SphereGeometry(0.03, 12, 8), new THREE.Matrix4().compose(new THREE.Vector3(57.41, 1.09, 17.45), new THREE.Quaternion(), new THREE.Vector3(1, 1.5, 1)), { zone });
     P.woodChair.place(b, zone, 56.1, 0, 17.1, FACE_PX);
     P.woodChair.place(b, zone, 56.1, 0, 18.2, FACE_PX);
     bookshelf(b, M, zone, 59.62, 17.8, FACE_NX, 2.6, 2.2, 0.36, 5, 21, { back: false });
@@ -370,6 +394,172 @@ export class RoomsBuilder {
       b.box(M.lampGlow, aisleX + 0.52, fy + 0.005, z + 0.5, aisleX + 0.6, fy + 0.02, z + 0.54, { zone, cast: false, receive: false });
     }
     this.teachers.push({ room: 102, x: 9, z: 17.0, yaw: FACE_NZ, pace: [{ x: 7.2, z: 17.0 }, { x: 10.8, z: 17.0 }], stage: true });
+  }
+
+  // ------------------------------------------------------------------ 201 Art
+  art(r) {
+    const { b, M, P, sb, T } = this;
+    const y = L.FLOOR2_Y;
+    const zone = 'r' + r.id;
+    const doorIn = L.doorPoints(r.id).in;
+    const tableX = [r.x0 + 3.4, r.x0 + 6.4];
+    const rowsZ = [-9.2, -6.6, -4.0];
+    const aisle = (z) => (z < -7.9 ? -10.45 : z < -5.3 ? -7.9 : z < -2.7 ? -5.3 : -2.75);
+    const paint = [M.plasticRed, M.plasticBlue, M.yellow, M.plasticGreen, M.plasticOrange];
+    let k = 0;
+    for (const cz of rowsZ) {
+      for (const cx of tableX) {
+        b.box(M.woodLight, cx - 0.9, y + 0.72, cz - 0.5, cx + 0.9, y + 0.76, cz + 0.5, { zone });
+        for (const [dx, dz] of [[-0.82, -0.42], [0.82, -0.42], [0.82, 0.42], [-0.82, 0.42]]) b.box(M.metalGrey, cx + dx - 0.025, y, cz + dz - 0.025, cx + dx + 0.025, y + 0.72, cz + dz + 0.025, { zone });
+        this.collide(cx - 0.9, cz - 0.5, cx + 0.9, cz + 0.5, y, y + 0.8);
+        // paint splats + supplies on the table
+        for (let i = 0; i < 4; i++) {
+          const px = cx - 0.6 + ((k * 7 + i * 5) % 12) * 0.1, pz = cz - 0.3 + ((k * 3 + i * 7) % 6) * 0.1;
+          b.box(paint[(k + i) % paint.length], px - 0.05, y + 0.76, pz - 0.04, px + 0.05, y + 0.763, pz + 0.04, { zone, cast: false });
+        }
+        b.box(M.paper, cx - 0.25, y + 0.76, cz - 0.18, cx + 0.15, y + 0.764, cz + 0.12, { zone, cast: false });
+        b.geom(M.plasticBlue, cylGeo(0.05, 0.045, 0.1, 10), new THREE.Matrix4().makeTranslation(cx + 0.55, y + 0.81, cz), { zone });
+        for (const side of [-1, 1]) {
+          for (const dx of [-0.6, 0, 0.6]) {
+            const sx = cx + dx, sz = cz + side * 0.85;
+            P.stool.place(b, zone, sx, y, sz, 0);
+            const az = aisle(sz + side * 0.3);
+            const st = this.seat(r.id, 'stool', sx, sz, y, 0.67, side < 0 ? FACE_PZ : FACE_NZ, sx, az, [doorIn, { x: doorIn.x, z: az }, { x: sx, z: az }]);
+            st.priority = (cx > r.x0 + 5 ? 0 : 1) + Math.abs(cz + 6.6) * 0.2;
+          }
+        }
+        k++;
+      }
+    }
+    // board + teacher desk at the west wall
+    const wx = r.x0 + 0.1, zc = -6.55;
+    b.box(M.frame, wx, y + 0.86, zc - 1.9, wx + 0.04, y + 2.24, zc + 1.9, { zone, cast: false });
+    sb.picture(T.boardTex(201), zone, wx + 0.041, y + 1.55, zc, 3.6, 1.2, 'px', { rough: 0.2 });
+    sb.clock(zone, wx, y + 2.78, zc, 'px');
+    P.teacherDesk.place(b, zone, r.x0 + 1.65, y, -9.35, FACE_PX);
+    this.collide(r.x0 + 1.25, -10.1, r.x0 + 2.05, -8.6, y, y + 0.8);
+    // sink counter on the east wall + drying rack + easels
+    b.box(M.white, r.x1 - 0.65, y, -10.6, r.x1 - 0.1, y + 0.88, -7.4, { zone });
+    b.box(M.labTop, r.x1 - 0.7, y + 0.88, -10.65, r.x1 - 0.1, y + 0.92, -7.35, { zone });
+    b.box(M.steel, r.x1 - 0.55, y + 0.86, -9.4, r.x1 - 0.2, y + 0.921, -8.6, { zone, cast: false });
+    b.box(M.chrome, r.x1 - 0.18, y + 0.92, -9.03, r.x1 - 0.14, y + 1.2, -8.97, { zone });
+    this.collide(r.x1 - 0.7, -10.65, r.x1 - 0.1, -7.35, y, y + 0.95);
+    for (let i = 0; i < 6; i++) b.box(M.metalGrey, r.x1 - 0.6, y + 1.2 + i * 0.16, -6.8, r.x1 - 0.12, y + 1.215 + i * 0.16, -5.2, { zone, cast: false });
+    for (const [ex, ez] of [[r.x0 + 3.0, -10.4], [r.x0 + 5.0, -10.45], [r.x0 + 7.0, -10.4]]) {
+      b.boxT(M.woodMid, ex, y + 0.8, ez + 0.12, 0.04, 1.6, 0.04, 0, { zone, rx: -0.2 });
+      b.boxT(M.woodMid, ex - 0.3, y + 0.8, ez, 0.04, 1.6, 0.04, 0, { zone, rx: 0.15, rz: 0.12 });
+      b.boxT(M.woodMid, ex + 0.3, y + 0.8, ez, 0.04, 1.6, 0.04, 0, { zone, rx: 0.15, rz: -0.12 });
+      b.box(M.paper, ex - 0.32, y + 1.0, ez - 0.06, ex + 0.32, y + 1.5, ez - 0.03, { zone });
+      b.box(paint[(ex * 3) % 5 | 0], ex - 0.22, y + 1.12, ez - 0.065, ex + 0.12, y + 1.36, ez - 0.06, { zone, cast: false });
+    }
+    // student artwork on the walls + posters
+    const arts = [M.plasticRed, M.yellow, M.plasticBlue, M.plasticGreen, M.plasticOrange, M.fabricPurple];
+    for (let i = 0; i < 6; i++) {
+      const ax = r.x0 + 1.4 + i * 1.3;
+      b.box(M.paper, ax - 0.4, y + 1.55, -2.13, ax + 0.4, y + 2.15, -2.11, { zone, cast: false });
+      b.box(arts[i], ax - 0.28, y + 1.66, -2.135, ax + 0.22, y + 2.0, -2.13, { zone, cast: false });
+    }
+    sb.picture(T.extraPosters.colorwheel, zone, r.x1 - 0.11, y + 1.95, -3.6, 0.62, 0.85, 'nx');
+    sb.picture(T.extraPosters.artists, zone, r.x1 - 0.11, y + 1.95, -4.6 + 0.0, 0.62, 0.85, 'nx');
+    sb.planter(zone, r.x0 + 0.6, -3.0, 0.28, 1.0, y);
+    this.teachers.push({ room: r.id, x: r.x0 + 1.25, z: zc, y, yaw: FACE_PX, pace: [{ x: r.x0 + 1.25, z: zc - 1.4 }, { x: r.x0 + 1.25, z: zc + 1.4 }], desk: { x: r.x0 + 2.35, z: zc } });
+  }
+
+  // ------------------------------------------------------------------ cafeteria
+  cafeteria() {
+    const { b, M, sb, T } = this;
+    const y = L.FLOOR2_Y;
+    const C = L.CAF;
+    const zone = 'r220';
+    const doorIn = L.doorPoints(220).in;
+    // serving counter along the west wall (kitchen behind it)
+    const cx0 = C.x0 + 1.15, cx1 = C.x0 + 1.95;
+    b.box(M.steel, cx0, y, -9.9, cx1, y + 0.9, -4.1, { zone });
+    b.box(M.steel, cx0 - 0.02, y + 0.9, -9.92, cx1 + 0.05, y + 0.94, -4.08, { zone });
+    b.box(M.chrome, cx1 + 0.05, y + 0.78, -9.9, cx1 + 0.32, y + 0.81, -4.1, { zone, cast: false });
+    for (const z of [-9.7, -7.0, -4.3]) b.box(M.chrome, cx1 + 0.28, y + 0.6, z - 0.015, cx1 + 0.31, y + 0.8, z + 0.015, { zone, cast: false });
+    b.box(M.glass, cx0 + 0.25, y + 1.32, -9.9, cx1 + 0.05, y + 1.34, -4.1, { zone, cast: false, receive: false });
+    b.box(M.glass, cx1 + 0.03, y + 0.94, -9.9, cx1 + 0.05, y + 1.34, -4.1, { zone, cast: false, receive: false });
+    for (const z of [-9.9, -7.0, -4.1]) b.box(M.chrome, cx0 + 0.25, y + 0.94, z - 0.015, cx0 + 0.27, y + 1.34, z + 0.015, { zone, cast: false });
+    this.collide(cx0, -9.95, cx1 + 0.32, -4.05, y, y + 1.4);
+    // food pans
+    const F = M.food;
+    const pans = [F.pizza, F.sauce, F.corn, F.green, F.nugget, F.fries, F.apple, F.pasta, F.milk];
+    pans.forEach((mat, i) => {
+      const z = -9.5 + i * 0.62;
+      b.box(M.metalDark, cx0 + 0.1, y + 0.9, z - 0.26, cx1 - 0.05, y + 0.95, z + 0.26, { zone, cast: false });
+      b.box(mat, cx0 + 0.14, y + 0.94, z - 0.22, cx1 - 0.09, y + 0.965, z + 0.22, { zone, cast: false });
+    });
+    // tray stack + milk cooler at the end of the line
+    for (let i = 0; i < 8; i++) b.box(F.tray, cx1 + 0.06, y + 0.94 + i * 0.022, -10.0, cx1 + 0.42, y + 0.955 + i * 0.022, -9.5, { zone, cast: false });
+    b.box(M.white, cx0 - 0.05, y, -3.95, cx1 + 0.2, y + 0.95, -2.6, { zone });
+    b.box(M.glass, cx0 - 0.03, y + 0.95, -3.93, cx1 + 0.18, y + 1.25, -2.62, { zone, cast: false, receive: false });
+    for (let i = 0; i < 6; i++) b.box(i % 2 ? F.choc : F.milk, cx0 + 0.05 + (i % 3) * 0.22, y + 0.95, -3.7 + Math.floor(i / 3) * 0.3, cx0 + 0.2 + (i % 3) * 0.22, y + 1.15, -3.55 + Math.floor(i / 3) * 0.3, { zone, cast: false });
+    this.collide(cx0 - 0.05, -3.95, cx1 + 0.2, -2.6, y, y + 1.0);
+    // kitchen back wall details
+    for (let i = 0; i < 3; i++) b.box(M.steel, C.x0 + 0.12, y + 1.3 + i * 0.5, -9.8, C.x0 + 0.5, y + 1.33 + i * 0.5, -4.2, { zone, cast: false });
+    b.box(M.steel, C.x0 + 0.12, y, -9.8, C.x0 + 0.8, y + 0.9, -7.4, { zone });
+    b.box(M.woodDark, C.x0 + 0.11, y + 1.88, -8.3, C.x0 + 0.14, y + 3.27, -5.7, { zone, cast: false });
+    sb.picture(T.cafeMenuTex, zone, C.x0 + 0.145, y + 2.575, -7.0, 2.5, 1.36, 'px', { rough: 0.85 });
+    this.spots.lunchLady = { x: C.x0 + 0.75, z: -7.0, y };
+    this.spots.lunchLine = { x: cx1 + 0.75, z0: -2.9, z1: -9.6, y };
+    this.interactables.push({ type: 'lunch', x: cx1 + 0.2, y: y + 1.1, z: -6.8, radius: 1.3, reach: 2.2, label: 'Get lunch' });
+    // tables with attached benches: 5 columns x 2 rows, 8 seats each
+    const colsX = [7.0, 10.2, 13.4, 16.6, 19.8];
+    const rowsZ = [-8.6, -4.8];
+    const aisleX = (x) => x;
+    for (const tx of colsX) {
+      for (const tz of rowsZ) {
+        b.box(M.cafTop, tx - 0.4, y + 0.72, tz - 1.2, tx + 0.4, y + 0.76, tz + 1.2, { zone });
+        b.box(M.cafBlue, tx - 0.36, y + 0.66, tz - 1.15, tx + 0.36, y + 0.72, tz + 1.15, { zone, cast: false });
+        for (const side of [-1, 1]) {
+          b.box(M.cafBlue, tx + side * 0.72 - 0.15, y + 0.42, tz - 1.15, tx + side * 0.72 + 0.15, y + 0.46, tz + 1.15, { zone });
+          b.box(M.metalGrey, tx + side * 0.36, y + 0.2, tz - 0.03, tx + side * 0.87, y + 0.24, tz + 0.03, { zone, cast: false });
+        }
+        for (const dz of [-0.9, 0.9]) b.box(M.metalGrey, tx - 0.03, y, tz + dz - 0.03, tx + 0.03, y + 0.72, tz + dz + 0.03, { zone, cast: false });
+        this.collide(tx - 0.88, tz - 1.2, tx + 0.88, tz + 1.2, y, y + 0.8);
+        for (const side of [-1, 1]) {
+          for (const dz of [-0.9, -0.3, 0.3, 0.9]) {
+            const sx = tx + side * 0.72, sz = tz + dz;
+            const ax = aisleX(tx + side * 1.35);
+            const st = this.seat(220, 'bench', sx, sz, y, 0.46, side < 0 ? FACE_PX : FACE_NX, ax, sz, [doorIn, { x: ax, z: -2.9 }, { x: ax, z: sz }]);
+            st.priority = Math.abs(tx - 13.4) * 0.3 + (tz < -6 ? 0.4 : 0) + Math.abs(dz) * 0.1;
+            st.table = { x: tx, z: sz, y: y + 0.76 };
+          }
+        }
+      }
+    }
+    // vending machines + trash/tray return
+    for (const [vz, mat] of [[-9.6, M.plasticRed], [-8.5, M.plasticBlue]]) {
+      b.box(mat, C.x1 - 0.85, y, vz - 0.48, C.x1 - 0.12, y + 1.85, vz + 0.48, { zone });
+      b.box(M.screen, C.x1 - 0.86, y + 0.7, vz - 0.38, C.x1 - 0.855, y + 1.7, vz + 0.2, { zone, cast: false });
+      this.collide(C.x1 - 0.86, vz - 0.48, C.x1 - 0.1, vz + 0.48, y, y + 1.85);
+    }
+    b.geom(M.metalGrey, cylGeo(0.26, 0.24, 0.9, 16), new THREE.Matrix4().makeTranslation(C.x1 - 0.5, y + 0.45, -3.0), { zone, collide: true });
+    b.box(M.steel, C.x1 - 0.7, y + 0.95, -4.4, C.x1 - 0.12, y + 0.98, -3.6, { zone });
+    b.box(M.steel, C.x1 - 0.65, y, -4.35, C.x1 - 0.17, y + 0.95, -3.65, { zone });
+    this.collide(C.x1 - 0.7, -4.4, C.x1 - 0.12, -3.6, y, y + 1.0);
+    this.interactables.push({ type: 'trash', x: C.x1 - 0.5, y: y + 0.95, z: -3.0, radius: 0.5, reach: 2.0, label: 'Throw away your tray' });
+    sb.picture(T.extraPosters.myplate, zone, C.x1 - 0.11, y + 1.9, -6.2, 0.62, 0.85, 'nx');
+    sb.poster('kind', zone, C.x1 - 0.11, y + 1.9, -5.2, 'nx');
+    sb.clock(zone, C.x1 - 0.1, y + 2.7, -7.0, 'nx');
+    this.teachers.push({ room: 220, x: C.x0 + 0.75, z: -7.0, y, yaw: FACE_PX, pace: [{ x: C.x0 + 0.75, z: -8.6 }, { x: C.x0 + 0.75, z: -5.4 }], lunchLady: true });
+  }
+
+  // ------------------------------------------------------------------ gym seats (bleachers + bench) and the coach
+  gymSeats() {
+    const sb = this.sb;
+    const G = L.GYM;
+    const doorIn = L.doorPoints(210).in;
+    for (const s of sb.bleacherSeats || []) {
+      const fz = G.bleachers.z0 - 0.4;
+      const st = this.seat(210, 'bleacher', s.x, s.z, s.y, s.seatH, FACE_NZ, s.x, fz, [doorIn, { x: doorIn.x, z: fz }, { x: s.x, z: fz }, { x: s.x, z: s.z - 0.35 }]);
+      st.priority = s.tier * 0.5 + Math.abs(s.x - 47) * 0.05;
+    }
+    for (const s of sb.gymBench || []) this.seat(210, 'bench', s.x, s.z, s.y, s.seatH, FACE_PZ, s.x, s.z + 0.6, [doorIn, { x: s.x, z: s.z + 0.6 }]);
+    this.teachers.push({ room: 210, x: 45.2, z: 4.6, y: L.FLOOR2_Y, yaw: FACE_PZ, pace: [{ x: 44.0, z: 4.6 }, { x: 46.0, z: 4.6 }], coach: true });
+    this.spots.huddle = { x: 44.0, z: 7.6, y: L.FLOOR2_Y };
+    this.spots.coach = { x: 44.0, z: 5.6, y: L.FLOOR2_Y };
   }
 
   /** Velvet curtain with folds between x0..x1 at z, from y0 to y1. */

@@ -1,15 +1,35 @@
-// Students + teachers. Everyone is male (5'9") or female (5'3") with brown hair, a white
-// t-shirt, jeans and black shoes. Body parts are instanced (one draw call per part type
-// for everybody) and animated procedurally: walking, sitting, writing, talking.
+// Your classmates and the school staff. Classmates follow YOUR grade's schedule as one
+// class: they walk to each room (stairs included), sit, write, raise hands, line up for
+// lunch, huddle up in gym... Teachers stay in their rooms. Everyone is a detailed human
+// from humans.js (instanced: one draw call per body part type).
 import * as THREE from 'three';
-import { BODY, COLORS } from '../config.js';
 import * as L from '../world/layout.js';
-import { npcRoomForPeriod } from '../core/schedule.js';
+import { NavGraph } from '../world/nav.js';
+import { HumanRenderer, randomLook, poseHuman } from './humans.js';
 import { mulberry32 } from '../engine/textures.js';
 
 const PI = Math.PI;
-const SKIN = [0xf1c7a0, 0xe8b88f, 0xd6a073, 0xb57d55, 0x8e5c3c, 0x6b432b, 0xf5d3b6];
-const STUDENTS = 48;
+const CAPACITY = 56;
+
+export const STUDENT_NAMES = {
+  male: ['Jayden', 'Marcus', 'Ethan', 'Malik', 'Carlos', 'Liam', 'Darius', 'Noah', 'Andre', 'Kevin', 'Mateo', 'Isaiah', 'Tyler', 'Jamal', 'Aiden', 'Omar', 'Lucas', 'DeShawn', 'Elijah', 'Ryan'],
+  female: ['Aaliyah', 'Sofia', 'Emma', 'Jasmine', 'Mia', 'Zoe', 'Imani', 'Chloe', 'Maya', 'Destiny', 'Ava', 'Nia', 'Isabella', 'Kayla', 'Layla', 'Grace', 'Amara', 'Lily', 'Brianna', 'Hannah'],
+};
+
+export const STAFF = {
+  101: { name: 'Mr. Rivera', gender: 'male', subject: 'Math' },
+  102: { name: 'Ms. Brooks', gender: 'female', subject: 'Drama' },
+  103: { name: 'Mrs. Chen', gender: 'female', subject: 'Algebra I' },
+  104: { name: 'Dr. Patel', gender: 'male', subject: 'Science' },
+  105: { name: 'Ms. Johnson', gender: 'female', subject: 'English' },
+  106: { name: 'Mrs. Lee', gender: 'female', subject: 'Library' },
+  107: { name: 'Mr. Carter', gender: 'male', subject: 'Social Studies' },
+  201: { name: 'Ms. Okafor', gender: 'female', subject: 'Art' },
+  202: { name: 'Señora Morales', gender: 'female', subject: 'Spanish' },
+  210: { name: 'Coach Davis', gender: 'male', subject: 'Gym', staff: 'coach' },
+  220: { name: 'Ms. Rosa', gender: 'female', subject: 'Lunch', staff: 'lunch' },
+  office: { name: 'Principal Harris', gender: 'male', subject: 'Principal' },
+};
 
 function angDiff(a, b) {
   return ((b - a + PI * 3) % (PI * 2)) - PI;
@@ -19,262 +39,143 @@ function smooth(t) {
   return t * t * (3 - 2 * t);
 }
 
-// ------------------------------------------------------------------ rig
-class Rig {
-  constructor() {
-    const o = () => new THREE.Object3D();
-    this.root = o();
-    this.hips = o(); this.spine = o(); this.chest = o(); this.neck = o(); this.head = o();
-    this.shL = o(); this.elL = o(); this.wrL = o();
-    this.shR = o(); this.elR = o(); this.wrR = o();
-    this.hipL = o(); this.knL = o(); this.anL = o();
-    this.hipR = o(); this.knR = o(); this.anR = o();
-    this.root.add(this.hips);
-    this.hips.position.y = 0.95;
-    this.hips.add(this.spine); this.spine.position.y = 0.06;
-    this.spine.add(this.chest); this.chest.position.y = 0.2;
-    this.chest.add(this.neck); this.neck.position.y = 0.24;
-    this.neck.add(this.head); this.head.position.y = 0.07;
-    this.chest.add(this.shL); this.shL.position.set(0.19, 0.2, 0);
-    this.chest.add(this.shR); this.shR.position.set(-0.19, 0.2, 0);
-    this.shL.add(this.elL); this.elL.position.y = -0.28;
-    this.shR.add(this.elR); this.elR.position.y = -0.28;
-    this.elL.add(this.wrL); this.wrL.position.y = -0.25;
-    this.elR.add(this.wrR); this.wrR.position.y = -0.25;
-    this.hips.add(this.hipL); this.hipL.position.set(0.095, -0.03, 0);
-    this.hips.add(this.hipR); this.hipR.position.set(-0.095, -0.03, 0);
-    this.hipL.add(this.knL); this.knL.position.y = -0.43;
-    this.hipR.add(this.knR); this.knR.position.y = -0.43;
-    this.knL.add(this.anL); this.anL.position.y = -0.41;
-    this.knR.add(this.anR); this.anR.position.y = -0.41;
-  }
-}
-
-// part: [name, node, offset[x,y,z]]
-const PART_LIST = [
-  ['head', 'head', [0, 0.11, 0]],
-  ['hairM', 'head', [0, 0.112, 0]],
-  ['hairF', 'head', [0, 0.112, 0]],
-  ['neck', 'neck', [0, 0.03, 0]],
-  ['torso', 'spine', [0, 0.26, 0]],
-  ['pelvis', 'hips', [0, -0.03, 0]],
-  ['sleeve', 'shL', [-0.006, -0.05, 0]],
-  ['sleeve', 'shR', [0.006, -0.05, 0]],
-  ['uarm', 'shL', [0, -0.15, 0]],
-  ['uarm', 'shR', [0, -0.15, 0]],
-  ['farm', 'elL', [0, -0.12, 0]],
-  ['farm', 'elR', [0, -0.12, 0]],
-  ['hand', 'wrL', [0, -0.055, 0.005]],
-  ['hand', 'wrR', [0, -0.055, 0.005]],
-  ['thigh', 'hipL', [0, -0.205, 0]],
-  ['thigh', 'hipR', [0, -0.205, 0]],
-  ['shin', 'knL', [0, -0.195, 0]],
-  ['shin', 'knR', [0, -0.195, 0]],
-  ['shoe', 'anL', [0, -0.04, 0.045]],
-  ['shoe', 'anR', [0, -0.04, 0.045]],
-];
-
-function capsule(r, len, sx = 1, sz = 1) {
-  const g = new THREE.CapsuleGeometry(r, len, 3, 8);
-  g.scale(sx, 1, sz);
-  return g;
-}
-
-function makeGeometries() {
-  const G = {};
-  G.head = new THREE.SphereGeometry(0.1, 20, 14);
-  G.head.scale(0.94, 1.17, 1.04);
-  // hair: a cap over the top (hairline at the forehead) + the back of the head down to the nape
-  const hairCap = (r, front) => {
-    const top = new THREE.SphereGeometry(r, 18, 8, 0, PI * 2, 0, PI * front);
-    const back = new THREE.SphereGeometry(r * 0.995, 12, 10, PI, PI, 0, PI * 0.7);
-    const g = mergeGeo([top, back]);
-    g.scale(0.98, 1.12, 1.08);
-    return g;
-  };
-  G.hairM = hairCap(0.107, 0.36);
-  // long hair (female): same cap + hair falling down the back past the shoulders
-  const back = new THREE.CapsuleGeometry(0.09, 0.22, 3, 10);
-  back.scale(1.1, 1, 0.55);
-  back.translate(0, -0.16, -0.06);
-  const fcap = hairCap(0.109, 0.4);
-  G.hairF = mergeGeo([fcap, back]);
-  G.neck = new THREE.CylinderGeometry(0.048, 0.052, 0.12, 10);
-  // torso: rounded tee shape, wider at the shoulders
-  const torso = new THREE.CapsuleGeometry(0.15, 0.26, 4, 14);
-  const tp = torso.attributes.position;
-  for (let i = 0; i < tp.count; i++) {
-    const y = tp.getY(i);
-    const k = 1.18 + Math.max(0, y) * 0.55; // shoulders wider
-    tp.setX(i, tp.getX(i) * k);
-    tp.setZ(i, tp.getZ(i) * 0.72);
-  }
-  torso.computeVertexNormals();
-  G.torso = torso;
-  const pelvis = new THREE.CapsuleGeometry(0.135, 0.07, 3, 12);
-  pelvis.scale(1.25, 1, 0.82);
-  G.pelvis = pelvis;
-  G.sleeve = new THREE.CylinderGeometry(0.058, 0.054, 0.13, 10);
-  G.uarm = capsule(0.046, 0.19);
-  G.farm = capsule(0.041, 0.17);
-  const hand = new THREE.SphereGeometry(0.05, 10, 8);
-  hand.scale(0.85, 1.15, 0.5);
-  G.hand = hand;
-  G.thigh = capsule(0.073, 0.3, 1, 1.05);
-  G.shin = capsule(0.058, 0.3, 1, 1.05);
-  const shoe = new THREE.CapsuleGeometry(0.05, 0.16, 3, 8);
-  shoe.rotateX(PI / 2);
-  shoe.scale(1.05, 0.82, 1);
-  G.shoe = shoe;
-  return G;
-}
-
-function mergeGeo(list) {
-  let total = 0;
-  for (const g of list) total += g.attributes.position.count;
-  const pos = new Float32Array(total * 3);
-  const nor = new Float32Array(total * 3);
-  const uv = new Float32Array(total * 2);
-  const idx = [];
-  let off = 0;
-  for (const g of list) {
-    pos.set(g.attributes.position.array, off * 3);
-    nor.set(g.attributes.normal.array, off * 3);
-    uv.set(g.attributes.uv.array, off * 2);
-    const I = g.index.array;
-    for (let i = 0; i < I.length; i++) idx.push(I[i] + off);
-    off += g.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  out.setIndex(idx);
-  return out;
-}
-
-// ------------------------------------------------------------------ npc
-class NPC {
-  constructor(i, gender, teacher, rand) {
-    this.i = i;
+let uid = 0;
+class Person {
+  constructor({ name, gender, look, teacher = false, room = null, rand }) {
+    this.id = uid++;
+    this.name = name;
     this.gender = gender;
+    this.look = look;
     this.teacher = teacher;
-    this.scale = gender === 'female' ? BODY.female.height / BODY.male.height : 1;
-    this.rig = new Rig();
-    this.rig.root.scale.setScalar(this.scale);
-    this.skin = SKIN[(rand() * SKIN.length) | 0];
-    this.x = 0; this.y = 0; this.z = 0;
-    this.yaw = 0;
-    this.speed = 1.15 + rand() * 0.3;
-    this.lane = 0.3 + rand() * 0.6;
+    this.room = room;
+    this.rand = rand;
+    this.x = 0; this.y = 0; this.z = 0; this.yaw = 0;
+    this.speed = 1.2 + rand() * 0.3;
+    this.lane = 0.35 + rand() * 0.55;
     this.state = 'idle';
     this.path = [];
     this.pi = 0;
     this.seat = null;
+    this.spot = null;
     this.walkPhase = rand() * PI * 2;
     this.walk = 0;
     this.sit = 0;
     this.t = rand() * 100;
-    this.wait = 0;
     this.blockT = 0;
     this.ghost = 0;
     this.lookYaw = 0;
     this.lookTarget = 0;
     this.lookTimer = rand() * 4;
     this.gesture = 0;
-    this.write = rand() < 0.6;
+    this.raise = 0;
+    this.raiseTarget = 0;
+    this.wave = 0;
+    this.eat = 0;
+    this.carry = 0;
+    this.carryTarget = 0;
+    this.write = false;
     this.visible = true;
     this.zone = 'corridor';
-    this.sitFrom = null;
-    this.sitT = 0;
-    this.room = null;
-    this.wanderT = 0;
-    this.rand = rand;
+    this.pending = null;
+    this.arrive = null;
+    this.tray = false;
+    this.paper = false;
   }
 }
 
 export class NPCs {
-  constructor(world, scene) {
+  constructor(world, scene, T) {
     this.world = world;
     this.scene = scene;
     this.physics = world.physics;
     this.doors = world.doors;
-    const rand = mulberry32(777);
-    this.rand = rand;
-    this.list = [];
-    for (let i = 0; i < STUDENTS; i++) this.list.push(new NPC(i, rand() < 0.5 ? 'male' : 'female', false, rand));
-    this.teachers = world.teachers.map((t, k) => {
-      const n = new NPC(STUDENTS + k, k % 2 ? 'female' : 'male', true, rand);
-      n.spot = t;
-      n.room = t.room;
-      n.speed = 0.85;
-      return n;
-    });
-    this.all = this.list.concat(this.teachers);
+    this.nav = new NavGraph(world.doors);
+    this.renderer = new HumanRenderer(scene, T, CAPACITY, { name: 'npc' });
+    this.students = [];
+    this.staff = [];
+    this.all = [];
     this.seatsByRoom = {};
     for (const s of world.seats) (this.seatsByRoom[s.room] = this.seatsByRoom[s.room] || []).push(s);
     this._m = new THREE.Matrix4();
-    this._zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    this._q = new THREE.Quaternion();
+    this._v = new THREE.Vector3();
+    this._v2 = new THREE.Vector3();
+    this._one = new THREE.Vector3(1, 1, 1);
+    this._e = new THREE.Euler();
     this._pos = [];
-    this.buildMeshes();
-    this.period = -1;
-  }
-
-  buildMeshes() {
-    const T = this.world.T;
-    const G = makeGeometries();
-    const std = (p) => new THREE.MeshStandardMaterial(p);
-    const skin = std({ color: 0xffffff, roughness: 0.62 });
-    const face = std({ color: 0xffffff, roughness: 0.6, map: T.face() });
-    const hair = std({ color: COLORS.hair, roughness: 0.75, map: T.get('hair').map });
-    const shirt = std({ color: COLORS.shirt, roughness: 0.85 });
-    const jeans = std({ color: COLORS.jeans, roughness: 0.9, map: T.get('denim').map });
-    const shoes = std({ color: COLORS.shoes, roughness: 0.38 });
-    const mats = { head: face, hairM: hair, hairF: hair, neck: skin, torso: shirt, pelvis: jeans, sleeve: shirt, uarm: skin, farm: skin, hand: skin, thigh: jeans, shin: jeans, shoe: shoes };
-    for (const k of Object.keys(mats)) mats[k].name = 'npc_' + k;
-    const counts = {};
-    for (const [name] of PART_LIST) counts[name] = (counts[name] || 0) + 1;
-    const N = this.all.length;
-    this.meshes = {};
-    this.slots = []; // per part entry: {mesh, perNpc, k}
-    const used = {};
-    for (const [name, node, off] of PART_LIST) {
-      if (!this.meshes[name]) {
-        const im = new THREE.InstancedMesh(G[name], mats[name], counts[name] * N);
-        im.frustumCulled = false;
-        im.castShadow = false;
-        im.receiveShadow = true;
-        im.name = 'npc:' + name;
-        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.scene.add(im);
-        this.meshes[name] = im;
-        used[name] = 0;
-      }
-      this.slots.push({ name, node, mesh: this.meshes[name], k: used[name]++, per: counts[name], off: new THREE.Matrix4().makeTranslation(off[0], off[1], off[2]) });
-    }
-    // skin tones (written per visible slot, see update())
-    this._col = new THREE.Color(0xffffff);
-    for (const s of this.slots) {
-      s.skin = ['head', 'neck', 'uarm', 'farm', 'hand'].includes(s.name);
-      if (s.skin) for (let i = 0; i < s.mesh.count; i++) s.mesh.setColorAt(i, this._col);
-    }
-    this.skinMeshes = ['head', 'neck', 'uarm', 'farm', 'hand'].map((n) => this.meshes[n]);
-    this.visKey = '';
-    // blob shadows
+    this.trayColor = new THREE.Color(0x3a8f5f);
+    this.foodColor = new THREE.Color(0xe39b3b);
     const blobGeo = new THREE.PlaneGeometry(0.75, 0.75).rotateX(-PI / 2);
-    this.blobs = new THREE.InstancedMesh(blobGeo, this.world.M.shadowBlob, N);
+    this.blobs = new THREE.InstancedMesh(blobGeo, world.M.shadowBlob, CAPACITY);
     this.blobs.frustumCulled = false;
     this.blobs.renderOrder = 1;
     this.blobs.name = 'npc:blobs';
-    this.scene.add(this.blobs);
+    this.blobs.count = 0;
+    scene.add(this.blobs);
+    this.lineQueue = [];
+    this.lineTimer = 0;
+    this.mode = null;
+    this.makeStaff();
+    this.all = this.staff.slice();
     this.hideAll();
+  }
+
+  makeStaff() {
+    const rand = mulberry32(4242);
+    for (const t of this.world.teachers) {
+      const info = STAFF[t.room];
+      if (!info) continue;
+      const look = randomLook(rand, info.gender, { staff: info.staff || 'teacher' });
+      if (info.staff === 'lunch') look.hair = 'bun';
+      const p = new Person({ name: info.name, gender: info.gender, look, teacher: true, room: t.room, rand });
+      p.spotDef = t;
+      p.speed = 0.85;
+      this.renderer.prepare(p);
+      this.staff.push(p);
+    }
+    const look = { ...randomLook(rand, 'male', { staff: 'teacher' }), hair: 'buzz', hairColor: 0, body: 'broad', height: 2 };
+    const pr = new Person({ name: STAFF.office.name, gender: 'male', look, teacher: true, room: 'office', rand });
+    pr.principal = true;
+    pr.officeSeat = { x: 58.62, z: 17.6, y: 0, seatH: 0.47, yaw: PI / 2, type: 'chair' };
+    this.renderer.prepare(pr);
+    this.staff.push(pr);
+    this.principal = pr;
+  }
+
+  /** Create your class: `count` classmates (the same faces every time for the same seed). */
+  setup(count, seed) {
+    const key = count + ':' + seed;
+    if (this.classKey === key) return;
+    this.classKey = key;
+    for (const s of this.world.seats) if (s.occupant && s.occupant !== 'player') s.occupant = null;
+    const rand = mulberry32(seed >>> 0);
+    const names = { male: STUDENT_NAMES.male.slice(), female: STUDENT_NAMES.female.slice() };
+    for (const g of ['male', 'female']) {
+      for (let i = names[g].length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [names[g][i], names[g][j]] = [names[g][j], names[g][i]];
+      }
+    }
+    const used = { male: 0, female: 0 };
+    this.students = [];
+    for (let i = 0; i < count; i++) {
+      let gender = rand() < 0.5 ? 'male' : 'female';
+      if (used[gender] >= names[gender].length) gender = gender === 'male' ? 'female' : 'male';
+      const name = names[gender][used[gender]++ % names[gender].length];
+      const look = randomLook(rand, gender);
+      const p = new Person({ name, gender, look, rand });
+      p.persona = Math.floor(rand() * 6);
+      this.renderer.prepare(p);
+      this.students.push(p);
+    }
+    this.all = this.students.concat(this.staff);
   }
 
   hideAll() {
     for (const n of this.all) n.visible = false;
-    for (const m of Object.values(this.meshes)) m.count = 0;
+    this.renderer.begin();
+    this.renderer.end();
     this.blobs.count = 0;
-    this.visKey = '';
   }
 
   actorPositions() {
@@ -284,258 +185,445 @@ export class NPCs {
     return a;
   }
 
-  // ---------------------------------------------------------------- routing
-  doorPts(room) {
-    const d = this.doors.forRoom(room);
-    const p = L.doorPoints(room);
-    return { door: d, out: { x: p.out.x, z: p.out.z, door: d }, in: { x: p.in.x, z: p.in.z, door: d } };
+  teacherOf(room) {
+    return this.staff.find((t) => t.room === room);
   }
 
-  /** Points from a seat back out to the room's door (outside), reversed seat path. */
-  leaveSeatPath(seat) {
-    const pts = [{ x: seat.ax, z: seat.az }];
-    for (let i = seat.path.length - 2; i >= 1; i--) pts.push({ x: seat.path[i].x, z: seat.path[i].z });
-    const dp = this.doorPts(seat.room);
-    pts.push(dp.in, dp.out);
-    return pts;
+  byName(name) {
+    const n = name.toLowerCase();
+    return this.all.find((p) => {
+      const pn = p.name.toLowerCase();
+      return pn === n || pn.split(' ').pop() === n || pn.split(' ')[0] === n;
+    });
   }
 
-  corridorPath(from, to, lane) {
-    const east = to.x > from.x;
-    const z = east ? lane : -lane;
-    return [{ x: from.x + (east ? 0.6 : -0.6), z }, { x: to.x + (east ? -0.6 : 0.6), z }];
+  studentsIn(room) {
+    return this.students.filter((s) => (s.seat && s.seat.room === room) || (s.spot && s.spot.room === room));
   }
 
-  enterSeatPath(seat) {
-    const dp = this.doorPts(seat.room);
-    const pts = [dp.out, dp.in];
-    for (let i = 1; i < seat.path.length; i++) pts.push({ x: seat.path[i].x, z: seat.path[i].z });
-    return pts;
-  }
-
-  pickSeat(room, n) {
-    const free = (this.seatsByRoom[room] || []).filter((s) => !s.occupant);
+  // ---------------------------------------------------------------- seats + routes
+  pickSeat(room, n, type = null) {
+    const free = (this.seatsByRoom[room] || []).filter((s) => !s.occupant && (!type || s.type === type));
     if (!free.length) return null;
-    // classrooms: fill from the front rows first, a little randomness
     free.sort((a, b) => (a.priority || 0) - (b.priority || 0));
     const idx = Math.floor(Math.pow(n.rand(), 1.6) * Math.min(free.length, 14));
     return free[Math.min(idx, free.length - 1)];
   }
 
-  wanderTarget(n) {
-    const r = n.rand();
-    if (r < 0.55) {
-      const x = 2 + n.rand() * 56;
-      return { x, z: n.rand() < 0.5 ? -1.0 : 1.0, idle: 3 + n.rand() * 6, face: n.rand() < 0.5 ? 0 : PI };
-    }
-    if (r < 0.8) return { x: 24 + n.rand() * 6, z: 7 + n.rand() * 10, idle: 4 + n.rand() * 6, face: n.rand() * PI * 2, lobby: true };
-    return { x: 33.2 + (n.rand() - 0.5) * 0.3, z: -1.0, idle: 3, face: 0 };
-  }
-
-  pathToHall(n) {
-    // from wherever n is to the corridor lane
-    if (n.seat) return this.leaveSeatPath(n.seat);
-    const z = L.zoneAt(n.x, n.y + 0.5, n.z);
-    if (z === 'lobby') return [{ x: Math.min(Math.max(n.x, 23.2), 30.8), z: Math.min(n.z, 15) }, { x: 26, z: 2.6 }, { x: 26, z: 0.6 }];
-    return [];
-  }
-
-  routeTo(n, dest, seat = null) {
-    const pts = this.pathToHall(n);
-    const start = pts.length ? pts[pts.length - 1] : { x: n.x, z: n.z };
-    let tail;
-    if (seat) tail = this.enterSeatPath(seat);
-    else if (dest.lobby) tail = [{ x: 26, z: 0.6 }, { x: 26, z: 2.8 }, { x: dest.x, z: dest.z }];
-    else tail = [{ x: dest.x, z: dest.z }];
-    const first = tail[0];
-    const hall = this.corridorPath(start, first, n.lane);
-    return pts.concat(hall, tail);
-  }
-
-  // ---------------------------------------------------------------- lifecycle
-  reset(now, periodIndex) {
-    for (const s of this.world.seats) if (s.occupant && s.occupant !== 'player') s.occupant = null;
-    this.period = periodIndex;
-    for (const n of this.list) {
-      n.seat = null;
-      n.path = [];
-      n.sit = 0;
-      n.walk = 0;
-      n.pending = null;
-      n.sitFrom = null;
-      n.curSpeed = 0;
-      const role = this.roleFor(n, periodIndex);
-      if (role.wander) {
-        const t = this.wanderTarget(n);
-        this.place(n, t.x, t.z, t.face);
-        n.state = 'idle';
-        n.wait = n.rand() * 5;
-      } else {
-        const seat = this.pickSeat(role.room, n);
-        if (!seat) {
-          const t = this.wanderTarget(n);
-          this.place(n, t.x, t.z, t.face);
-          n.state = 'idle';
-          continue;
-        }
-        seat.occupant = n;
-        n.seat = seat;
-        this.place(n, seat.x, seat.z, seat.yaw + PI, seat.y);
-        n.state = 'seated';
-        n.sit = 1;
-      }
-    }
-    for (const t of this.teachers) {
-      t.state = 'pace';
-      t.pi = 0;
-      this.place(t, t.spot.x, t.spot.z, t.spot.yaw + PI);
-      t.wait = 1 + t.rand() * 3;
-      t.paceIdx = 0;
-    }
-  }
-
-  roleFor(n, periodIndex) {
-    // after school (periodIndex < 0) everyone hangs out in the halls and the lobby
-    if (periodIndex < 0) return { wander: true };
-    // 4 students per period roam the halls instead of going to class, each from a different room
-    if (this.wanderSet(periodIndex).has(n.i)) return { wander: true };
-    return { room: npcRoomForPeriod(n.i, periodIndex) };
-  }
-
-  wanderSet(p) {
-    this._wander = this._wander || new Map();
-    if (!this._wander.has(p)) {
-      const set = new Set();
-      for (let r = 0; r < 4; r++) {
-        const t = (r + p) % 6;
-        for (let i = r * 12; i < r * 12 + 12; i++) {
-          if ((i + p * 5) % 6 === t) { set.add(i); break; }
-        }
-      }
-      this._wander.set(p, set);
-    }
-    return this._wander.get(p);
-  }
-
   place(n, x, z, yaw, y = null) {
     n.x = x;
     n.z = z;
-    n.y = y !== null ? y : this.physics.groundAt(x, z, 0.5) || 0;
+    n.y = y !== null ? y : this.physics.groundAt(x, z, 0.5) ?? 0;
     n.yaw = yaw;
   }
 
-  /** School's out: students leave their classes and roam the halls and lobby. */
-  dismissAll() {
-    this.onPeriodChange(null, -1);
-  }
-
-  onPeriodChange(now, periodIndex) {
-    this.period = periodIndex;
-    let k = 0;
-    for (const n of this.list) {
-      const role = this.roleFor(n, periodIndex);
-      const delay = 0.3 + (k++ % 9) * 0.35 + n.rand() * 1.5;
-      n.pending = { role, delay };
-    }
-  }
-
-  startTrip(n, role) {
+  seatNow(n, seat) {
     if (n.seat && n.seat.occupant === n) n.seat.occupant = null;
-    const prevSeat = n.seat;
-    let seat = null;
-    let dest = null;
-    if (!role.wander) {
-      seat = this.pickSeat(role.room, n);
-      if (seat) seat.occupant = n;
-    }
-    if (!seat) dest = this.wanderTarget(n);
-    n.seat = prevSeat;
-    const path = this.routeTo(n, dest, seat);
+    seat.occupant = n;
     n.seat = seat;
-    n.target = dest;
+    n.spot = null;
+    this.place(n, seat.x, seat.z, seat.yaw + PI, seat.y);
+    n.state = 'seated';
+    n.sit = 1;
+    n.walk = 0;
+    n.path = [];
+  }
+
+  /** Where n starts from: walk points back to a graph node. */
+  exitFrom(n) {
+    if (n.seat) {
+      const s = n.seat;
+      const pts = [{ x: s.ax, z: s.az, y: s.y }];
+      for (let i = s.path.length - 2; i >= 0; i--) pts.push({ x: s.path[i].x, z: s.path[i].z, y: s.y });
+      return { pts, node: this.nav.doorIn[s.room], room: s.room };
+    }
+    if (n.spot && n.spot.room) {
+      return { pts: [], node: this.nav.doorIn[n.spot.room], room: n.spot.room };
+    }
+    return { pts: [], node: this.nav.nearest(n.x, n.z, n.y), room: null };
+  }
+
+  /** Path to {seat} | {room, spot:{x,z,y,face?,path?}} | {hall:{x,z,y}}. */
+  pathTo(n, dest) {
+    const ex = this.exitFrom(n);
+    const targetRoom = dest.seat ? dest.seat.room : dest.room !== undefined ? dest.room : null;
+    if (targetRoom !== null && ex.room === targetRoom) {
+      const pts = n.seat ? [{ x: n.seat.ax, z: n.seat.az, y: n.seat.y }] : [];
+      if (dest.seat) {
+        const sp = dest.seat.path;
+        for (let i = 1; i < sp.length; i++) pts.push({ x: sp[i].x, z: sp[i].z, y: dest.seat.y });
+      } else {
+        if (dest.spot.path) pts.push(...dest.spot.path);
+        pts.push({ x: dest.spot.x, z: dest.spot.z, y: dest.spot.y });
+      }
+      return pts;
+    }
+    const goal = targetRoom !== null ? this.nav.doorIn[targetRoom] : this.nav.nearest(dest.hall.x, dest.hall.z, dest.hall.y);
+    const ids = this.nav.route(ex.node, goal);
+    const gpts = this.nav.points(ids, n.lane);
+    if (!ex.pts.length && gpts.length > 1) {
+      const g0 = gpts[0];
+      if ((g0.x - n.x) ** 2 + (g0.z - n.z) ** 2 < 0.25) gpts.shift();
+    }
+    const pts = ex.pts.concat(gpts);
+    if (dest.seat) {
+      const sp = dest.seat.path;
+      for (let i = 1; i < sp.length; i++) pts.push({ x: sp[i].x, z: sp[i].z, y: dest.seat.y });
+    } else if (dest.spot) {
+      if (dest.spot.path) pts.push(...dest.spot.path);
+      pts.push({ x: dest.spot.x, z: dest.spot.z, y: dest.spot.y });
+    } else {
+      pts.push({ x: dest.hall.x, z: dest.hall.z, y: dest.hall.y });
+    }
+    return pts;
+  }
+
+  /** Send n somewhere. onArrive(n) runs when they get there (after sitting down for seats). */
+  send(n, dest, onArrive = null, delay = 0) {
+    if (delay > 0) {
+      if (dest.seat) dest.seat.occupant = n;
+      n.pending = { dest, onArrive, delay };
+      return;
+    }
+    const path = this.pathTo(n, dest);
+    if (n.seat && n.seat.occupant === n) n.seat.occupant = null;
+    n.arrive = onArrive;
     n.path = path;
     n.pi = 0;
+    if (dest.seat) dest.seat.occupant = n;
+    n.seatGoal = dest.seat || null;
+    n.spotGoal = dest.spot ? { ...dest.spot, room: dest.room } : dest.hall ? { ...dest.hall, room: null } : null;
+    n.faceTo = null;
+    n.chatty = false;
     if (n.sit > 0.01) {
       n.state = 'standing';
       n.sitT = 0;
       n.sitFrom = { x: n.x, z: n.z, y: n.y };
     } else n.state = 'walk';
+    n.seat = null;
+    n.spot = null;
   }
 
-  /** The player sat in a seat this NPC wanted: pick another one. */
+  /** The player sat in a seat a classmate was heading to: pick another one. */
   seatTaken(seat) {
-    for (const n of this.list) {
-      if (n.seat === seat && n.state !== 'seated') {
-        const s2 = this.pickSeat(seat.room, n);
-        n.seat = s2;
+    for (const n of this.students) {
+      if (n.pending && n.pending.dest.seat === seat) {
+        const s2 = this.pickSeat(seat.room, n, seat.type);
+        if (s2) { s2.occupant = n; n.pending.dest = { seat: s2 }; }
+      }
+      if (n.seatGoal === seat && n.state !== 'seated') {
+        const s2 = this.pickSeat(seat.room, n, seat.type);
         if (s2) {
           s2.occupant = n;
-          n.path = this.enterSeatPath(s2).slice(1);
-          n.pi = 0;
-          n.state = 'walk';
-        } else {
-          n.target = this.wanderTarget(n);
-          n.path = this.routeTo(n, n.target, null);
-          n.pi = 0;
-          n.state = 'walk';
+          n.seatGoal = s2;
+          const pts = [];
+          for (let i = 1; i < s2.path.length; i++) pts.push({ x: s2.path[i].x, z: s2.path[i].z, y: s2.y });
+          n.path = n.path.slice(0, n.pi).concat(pts);
+        } else n.seatGoal = null;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- class-wide moves
+  /** Put everyone where they'd be right now (start of play / continue). */
+  reset(state) {
+    for (const s of this.world.seats) if (s.occupant && s.occupant !== 'player') s.occupant = null;
+    this.lineQueue = [];
+    for (const n of this.students) {
+      n.seat = null; n.spot = null; n.path = []; n.sit = 0; n.walk = 0; n.pending = null; n.arrive = null;
+      n.tray = false; n.paper = false; n.carryTarget = 0; n.carry = 0; n.eat = 0; n.raiseTarget = 0; n.raise = 0;
+      n.curSpeed = 0; n.write = false; n.volley = null; n.faceTo = null; n.chatty = false; n.lookAt = null;
+      n.seatGoal = null; n.spotGoal = null;
+    }
+    for (const t of this.staff) this.resetStaff(t);
+    this.mode = null;
+    if (state.phase === 'after') {
+      this.students.forEach((n, i) => this.idleInHall(n, i));
+    } else if (state.phase === 'class') {
+      this.settleIn(state.room, state);
+    } else {
+      const dp = L.doorPoints(state.room);
+      this.students.forEach((n, i) => {
+        const ox = dp.out.x + ((i % 6) - 2.5) * 0.7, oz = dp.out.z * 0.3;
+        this.place(n, ox, oz, n.rand() * PI * 2, dp.out.y);
+        n.state = 'idle';
+      });
+      this.goToRoom(state.room, state, 0.2);
+    }
+  }
+
+  resetStaff(t) {
+    t.gesture = 0; t.raise = 0; t.wave = 0; t.override = null; t.path = []; t.pending = null; t.arrive = null;
+    if (t.principal) {
+      const s = t.officeSeat;
+      t.seat = s;
+      this.place(t, s.x, s.z, s.yaw + PI, s.y);
+      t.state = 'seated';
+      t.sit = 1;
+      return;
+    }
+    const sp = t.spotDef;
+    this.place(t, sp.x, sp.z, sp.yaw + PI, sp.y || 0);
+    t.state = 'pace';
+    t.paceIdx = 0;
+    t.wait = 1 + t.rand() * 3;
+  }
+
+  idleInHall(n, i) {
+    this.place(n, 6 + ((i * 7.3) % 48), i % 2 ? -1.0 : 1.0, i % 2 ? 0 : PI, 0);
+    n.state = 'idle';
+  }
+
+  /** Everyone is already in this room (class in progress). */
+  settleIn(room, state) {
+    if (state.lunch) {
+      for (const n of this.students) {
+        const seat = this.pickSeat(220, n);
+        if (!seat) continue;
+        this.seatNow(n, seat);
+        n.tray = true;
+        n.eat = 0.6 + n.rand() * 0.4;
+      }
+      this.mode = 'lunch';
+      return;
+    }
+    if (room === 210) {
+      this.gymFree(true);
+      return;
+    }
+    for (const n of this.students) {
+      const seat = this.pickSeat(room, n);
+      if (seat) this.seatNow(n, seat);
+      else this.spotInRoom(n, room);
+    }
+    this.mode = 'class';
+  }
+
+  spotInRoom(n, room) {
+    const node = this.nav.nodes[this.nav.doorIn[room]];
+    const x = node.x + (n.rand() - 0.5) * 1.2, z = node.z + (node.z < 0 ? -0.8 : 0.8);
+    this.place(n, x, z, n.rand() * PI * 2, node.y);
+    n.state = 'idle';
+    n.spot = { x, z, y: node.y, room };
+  }
+
+  /** The bell: everyone heads to the next room (staggered). */
+  goToRoom(room, state, baseDelay = 0.4) {
+    const kind = state.lunch ? 'lunch' : room === 210 ? 'gym' : 'class';
+    this.mode = kind === 'gym' ? 'gymArrive' : kind;
+    this.lineQueue = [];
+    let k = 0;
+    for (const n of this.students) {
+      n.tray = false; n.paper = false; n.carryTarget = 0; n.eat = 0; n.raiseTarget = 0; n.write = false; n.volley = null; n.lookAt = null;
+      const delay = baseDelay + (k % 9) * 0.35 + n.rand() * 1.4;
+      if (kind === 'lunch') {
+        this.send(n, { room: 220, spot: this.lineEntry(k) }, (p) => this.joinLine(p), delay);
+      } else if (kind === 'gym') {
+        this.send(n, { room: 210, spot: this.huddleSpot(k) }, (p) => { p.faceTo = this.world.spots.coach; }, delay);
+      } else {
+        const seat = this.pickSeat(room, n);
+        if (seat) this.send(n, { seat }, null, delay);
+        else {
+          const node = this.nav.nodes[this.nav.doorIn[room]];
+          this.send(n, { room, spot: { x: node.x + (n.rand() - 0.5), z: node.z + (node.z < 0 ? -0.8 : 0.8), y: node.y } }, null, delay);
         }
       }
+      k++;
     }
   }
 
-  teacherTalk(room) {
-    const t = this.teachers.find((x) => x.room === room);
-    if (t) t.gesture = 1.6;
+  // ---------------------------------------------------------------- lunch
+  lineEntry(k) {
+    const S = this.world.spots.lunchLine;
+    return { x: S.x + 1.2 + (k % 4) * 0.5, z: -3.3 - Math.floor(k / 4) * 0.5, y: S.y };
   }
 
-  /** Push a circle (the player) out of standing/walking NPCs. */
-  pushOut(pos, radius) {
-    for (const n of this.all) {
-      if (n.state === 'seated' || !n.visible) continue;
-      const dx = pos.x - n.x, dz = pos.z - n.z;
-      const r = radius + 0.22 * n.scale;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < r * r && d2 > 1e-6 && Math.abs(pos.y - n.y) < 1.2) {
-        const d = Math.sqrt(d2);
-        pos.x = n.x + (dx / d) * r;
-        pos.z = n.z + (dz / d) * r;
+  lineSpotFor(i) {
+    const S = this.world.spots.lunchLine;
+    const z = -9.35 + i * 0.6;
+    if (z < -3.3) return { x: S.x, z, y: S.y, face: PI };
+    return { x: S.x + 0.7 + (i - 10) * 0.6, z: -3.0, y: S.y, face: -PI / 2 };
+  }
+
+  joinLine(n) {
+    if (this.lineQueue.length >= 16) {
+      const seat = this.pickSeat(220, n);
+      if (seat) this.send(n, { seat }, (p) => { p.tray = true; p.eat = 0.7; });
+      return;
+    }
+    this.lineQueue.push(n);
+    this.updateLine();
+  }
+
+  updateLine() {
+    this.lineQueue.forEach((n, i) => {
+      const sp = this.lineSpotFor(i);
+      if ((n.x - sp.x) ** 2 + (n.z - sp.z) ** 2 < 0.01) return;
+      if (n.state === 'idle' || n.state === 'walk') {
+        n.path = [{ x: sp.x, z: sp.z, y: sp.y }];
+        n.pi = 0;
+        n.state = 'walk';
+        n.seatGoal = null;
+        n.spotGoal = { ...sp, room: 220 };
+        n.arrive = null;
       }
+    });
+  }
+
+  serveLine(dt) {
+    if (!this.lineQueue.length) return;
+    this.lineTimer += dt;
+    const front = this.lineQueue[0];
+    const sp = this.lineSpotFor(0);
+    const at = (front.x - sp.x) ** 2 + (front.z - sp.z) ** 2 < 0.2;
+    if (at && this.lineTimer > 2.4) {
+      this.lineTimer = 0;
+      this.lineQueue.shift();
+      front.tray = true;
+      front.carryTarget = 1;
+      const seat = this.pickSeat(220, front);
+      if (seat) {
+        seat.occupant = front;
+        front.path = [{ x: front.x + 0.7, z: -10.3, y: seat.y }, { x: seat.ax, z: -10.3, y: seat.y }, { x: seat.ax, z: seat.az, y: seat.y }];
+        front.pi = 0;
+        front.state = 'walk';
+        front.seatGoal = seat;
+        front.spotGoal = null;
+        front.arrive = (p) => { p.carryTarget = 0; p.eat = 0.6 + p.rand() * 0.4; };
+      } else front.state = 'idle';
+      this.updateLine();
+      const lady = this.teacherOf(220);
+      if (lady) lady.gesture = 1.2;
     }
   }
 
-  // ---------------------------------------------------------------- update
+  // ---------------------------------------------------------------- gym
+  huddleSpot(i) {
+    const c = this.world.spots.coach;
+    const row = i < 12 ? 0 : i < 26 ? 1 : 2;
+    const inRow = row === 0 ? i : row === 1 ? i - 12 : i - 26;
+    const count = row === 0 ? 12 : row === 1 ? 14 : 12;
+    const r = 1.9 + row * 0.75;
+    const a = PI * 0.12 + (PI * 0.76 * (inRow + 0.5)) / count;
+    return { x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, y: c.y };
+  }
+
+  /** Free play: bleachers, groups chatting on the sidelines. */
+  gymFree(instant = false) {
+    this.mode = 'gym';
+    const rand = mulberry32(99);
+    const groups = [{ x: 40.5, z: 14.6 }, { x: 53.5, z: 14.6 }, { x: 41.0, z: 4.6 }, { x: 52.5, z: 4.6 }, { x: 36.4, z: 15.6 }, { x: 57.6, z: 15.6 }];
+    this.students.forEach((n, i) => {
+      if (n.volley) return;
+      if ((i * 37 + 11) % 10 < 4) {
+        const seat = this.pickSeat(210, n, 'bleacher');
+        if (seat) {
+          if (instant) this.seatNow(n, seat);
+          else this.send(n, { seat }, null, 0.2 + rand() * 2);
+          return;
+        }
+      }
+      const g = groups[i % groups.length];
+      const a = (i * 2.4) % (PI * 2);
+      const spot = { x: g.x + Math.cos(a) * 0.8, z: g.z + Math.sin(a) * 0.8, y: L.FLOOR2_Y };
+      if (instant) {
+        this.place(n, spot.x, spot.z, Math.atan2(g.x - spot.x, g.z - spot.z), spot.y);
+        n.state = 'idle';
+        n.spot = { ...spot, room: 210 };
+        n.faceTo = g;
+        n.chatty = true;
+      } else this.send(n, { room: 210, spot }, (p) => { p.faceTo = g; p.chatty = true; }, 0.2 + rand() * 2);
+    });
+  }
+
+  // ---------------------------------------------------------------- per frame
   update(dt, now, player, vis) {
-    for (const n of this.list) this.think(n, dt, player);
-    for (const t of this.teachers) this.thinkTeacher(t, dt, player);
-    // render: pack the visible people into the first instance slots
+    for (const n of this.students) this.think(n, dt, player);
+    for (const t of this.staff) this.thinkStaff(t, dt, player);
+    if (this.mode === 'lunch') this.serveLine(dt);
+    const R = this.renderer;
+    R.begin();
     let j = 0;
-    let key = '';
     for (const n of this.all) {
       n.zone = L.zoneAt(n.x, n.y + 0.5, n.z);
-      const zn = n.zone === 'office' ? 'r106' : n.zone;
-      n.visible = vis ? !!vis[zn] : true;
+      const zn = n.zone === 'office' ? 'r106' : n.zone === 'elev' ? (n.y > 2 ? 'floor2' : 'corridor') : n.zone;
+      n.visible = vis ? !!vis[zn] || !!(this.forceVisible && this.forceVisible.has(n)) : true;
       if (!n.visible) continue;
-      this.pose(n, dt);
-      this.writeMatrices(n, j);
-      key += n.i + ',';
-      j++;
+      this.animateExtras(n, dt, player);
+      poseHuman(n, dt);
+      R.animate(n, dt);
+      R.draw(n);
+      this.drawProps(n);
+      const m = this._m;
+      const sc = (n.rig.scale || 1) * (1 - n.sit * 0.2);
+      m.makeScale(sc, 1, sc);
+      m.setPosition(n.x, n.y + 0.012, n.z);
+      if (j < CAPACITY) this.blobs.setMatrixAt(j++, m);
     }
-    if (key !== this.visKey) {
-      this.visKey = key;
-      let k = 0;
-      for (const n of this.all) {
-        if (!n.visible) continue;
-        this._col.setHex(n.skin);
-        for (const s of this.slots) if (s.skin) s.mesh.setColorAt(k * s.per + s.k, this._col);
-        k++;
-      }
-      for (const m of this.skinMeshes) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    const pt = this.playerTray;
+    if (pt) {
+      this._m.compose(this._v.set(pt.x, pt.y, pt.z), this._q.setFromAxisAngle(this._v2.set(0, 1, 0), pt.yaw), this._one);
+      R.drawProp('tray', this._m, this.trayColor, pt.empty ? this.trayColor : this.foodColor);
     }
-    for (const s of this.slots) s.mesh.count = j * s.per;
+    R.end();
     this.blobs.count = j;
-    for (const m of Object.values(this.meshes)) m.instanceMatrix.needsUpdate = true;
     this.blobs.instanceMatrix.needsUpdate = true;
     if (player) this.pushOut(player.pos, player.radius);
+  }
+
+  animateExtras(n, dt, player) {
+    n.raise += ((n.raiseTarget || 0) - n.raise) * Math.min(1, dt * 6);
+    n.carry += ((n.carryTarget || 0) - n.carry) * Math.min(1, dt * 5);
+    n.wave = Math.max(0, n.wave - dt);
+    n.gesture = Math.max(0, n.gesture - dt);
+    n.lookTimer -= dt;
+    if (n.lookTimer <= 0) {
+      n.lookTimer = 2 + n.rand() * 5;
+      n.lookTarget = (n.rand() - 0.5) * (n.state === 'seated' ? 0.9 : 0.6);
+    }
+    let target = n.lookTarget;
+    if (player && n.state !== 'walk') {
+      const dx = player.pos.x - n.x, dz = player.pos.z - n.z;
+      if (dx * dx + dz * dz < 6.25 && Math.abs(player.pos.y - n.y) < 1.5) {
+        const a = angDiff(n.yaw, Math.atan2(dx, dz));
+        if (Math.abs(a) < 1.6) target = Math.max(-1.0, Math.min(1.0, a));
+      }
+    }
+    if (n.lookAt) {
+      const a = angDiff(n.yaw, Math.atan2(n.lookAt.x - n.x, n.lookAt.z - n.z));
+      if (Math.abs(a) < 1.8) target = Math.max(-1.0, Math.min(1.0, a));
+    }
+    n.lookYaw += (target - n.lookYaw) * Math.min(1, dt * 3);
+    n.headDown = n.state === 'seated' && n.write ? 0.22 + Math.sin(n.t * 0.6) * 0.08 : n.eat > 0 ? 0.12 : 0;
+  }
+
+  drawProps(n) {
+    const R = this.renderer;
+    const m = this._m;
+    if (n.tray) {
+      if (n.state === 'seated' && n.seat && n.seat.table) {
+        const s = n.seat;
+        const tx = s.x + (s.table.x - s.x) * 0.55;
+        m.compose(this._v.set(tx, s.table.y + 0.012, s.z), this._q.setFromAxisAngle(this._v2.set(0, 1, 0), s.yaw + PI / 2), this._one);
+        R.drawProp('tray', m, this.trayColor, this.foodColor);
+      } else if (n.carry > 0.5) {
+        const a = n.rig.wrL.getWorldPosition(this._v);
+        const b = n.rig.wrR.getWorldPosition(this._v2);
+        a.add(b).multiplyScalar(0.5);
+        a.x += Math.sin(n.yaw) * 0.12;
+        a.z += Math.cos(n.yaw) * 0.12;
+        a.y -= 0.04;
+        m.compose(a, this._q.setFromAxisAngle(this._v2.set(0, 1, 0), n.yaw), this._one);
+        R.drawProp('tray', m, this.trayColor, this.foodColor);
+      }
+    }
+    if (n.paper && n.carry > 0.5) {
+      const a = n.rig.wrR.getWorldPosition(this._v);
+      a.x += Math.sin(n.yaw) * 0.1;
+      a.z += Math.cos(n.yaw) * 0.1;
+      m.compose(a, this._q.setFromEuler(this._e.set(-1.1, n.yaw, 0, 'YXZ')), this._one);
+      R.drawProp('paper', m);
+    }
   }
 
   think(n, dt, player) {
@@ -543,9 +631,9 @@ export class NPCs {
     if (n.pending) {
       n.pending.delay -= dt;
       if (n.pending.delay <= 0) {
-        const r = n.pending.role;
+        const pd = n.pending;
         n.pending = null;
-        this.startTrip(n, r);
+        this.send(n, pd.dest, pd.onArrive);
       }
     }
     switch (n.state) {
@@ -568,7 +656,7 @@ export class NPCs {
           n.sitFrom = null;
           n.sit = 0;
           n.state = 'walk';
-          n.pi = Math.min(1, n.path.length - 1);
+          n.pi = Math.min(1, Math.max(0, n.path.length - 1));
         }
         n.y = this.physics.groundAt(n.x, n.z, n.y + 0.3) ?? n.y;
         break;
@@ -591,19 +679,18 @@ export class NPCs {
           n.state = 'seated';
           n.sitFrom = null;
           n.yaw = want;
+          if (n.arriveAfterSit) {
+            const f = n.arriveAfterSit;
+            n.arriveAfterSit = null;
+            f(n);
+          }
         }
         break;
       }
       case 'idle':
         n.walk = Math.max(0, n.walk - dt * 4);
-        n.wait -= dt;
-        if (n.target && n.target.face !== undefined) n.yaw += angDiff(n.yaw, n.target.face) * Math.min(1, dt * 3);
-        if (n.wait <= 0 && !n.seat && !n.pending) {
-          n.target = this.wanderTarget(n);
-          n.path = this.routeTo(n, n.target, null);
-          n.pi = 0;
-          n.state = 'walk';
-        }
+        if (n.faceTo) n.yaw += angDiff(n.yaw, Math.atan2(n.faceTo.x - n.x, n.faceTo.z - n.z)) * Math.min(1, dt * 3);
+        if (n.chatty && n.rand() < dt * 0.15) n.gesture = 1.6;
         break;
       default:
         break;
@@ -613,47 +700,39 @@ export class NPCs {
   walkAlong(n, dt, player) {
     const pt = n.path[n.pi];
     if (!pt) {
-      this.arrive(n);
+      this.arrived(n);
       return;
     }
-    if (pt.door && this.doors.isOpen(pt.door) === false) {
-      const ddx = pt.x - n.x, ddz = pt.z - n.z;
-      if (ddx * ddx + ddz * ddz < 4.5) this.doors.open(pt.door, 'npc');
-    }
-    // open any door we are about to pass through
     const nx = n.path[n.pi + 1];
-    if (nx && nx.door && !this.doors.isOpen(nx.door)) {
-      const ddx = nx.x - n.x, ddz = nx.z - n.z;
-      if (ddx * ddx + ddz * ddz < 6) this.doors.open(nx.door, 'npc');
+    const doorPt = pt.door ? pt : nx && nx.door ? nx : null;
+    if (doorPt && !doorPt.door.locked && !this.doors.isOpen(doorPt.door)) {
+      const ddx = doorPt.x - n.x, ddz = doorPt.z - n.z;
+      if (ddx * ddx + ddz * ddz < 6) this.doors.open(doorPt.door, 'npc');
     }
     let dx = pt.x - n.x, dz = pt.z - n.z;
     const dist = Math.hypot(dx, dz);
-    const reach = n.pi === n.path.length - 1 ? 0.06 : 0.35;
-    if (dist < reach) {
+    const last = n.pi === n.path.length - 1;
+    if (dist < (last ? 0.06 : 0.35)) {
       n.pi++;
-      if (n.pi >= n.path.length) this.arrive(n);
+      if (n.pi >= n.path.length) this.arrived(n);
       return;
     }
     dx /= dist;
     dz /= dist;
-    // wait for doors to swing open
     let blocked = false;
     if (pt.door && pt.door.t < 0.85 && dist < 1.4) blocked = true;
-    // don't walk into the player
     if (player && n.ghost <= 0) {
       const px = player.pos.x - n.x, pz = player.pos.z - n.z;
       const pd = Math.hypot(px, pz);
       if (pd < 0.85 && (px * dx + pz * dz) / Math.max(pd, 1e-3) > 0.3 && Math.abs(player.pos.y - n.y) < 1.2) blocked = true;
     }
-    // keep a little distance from the person in front
     if (!blocked && n.ghost <= 0) {
-      for (const o of this.list) {
-        if (o === n || o.state !== 'walk' && o.state !== 'idle') continue;
+      for (const o of this.students) {
+        if (o === n || (o.state !== 'walk' && o.state !== 'idle')) continue;
         const ox = o.x - n.x, oz = o.z - n.z;
         const od2 = ox * ox + oz * oz;
-        if (od2 > 0.42 || od2 < 1e-6) continue;
-        const od = Math.sqrt(od2);
-        if ((ox * dx + oz * dz) / od > 0.55) {
+        if (od2 > 0.42 || od2 < 1e-6 || Math.abs(o.y - n.y) > 1) continue;
+        if ((ox * dx + oz * dz) / Math.sqrt(od2) > 0.55) {
           blocked = true;
           break;
         }
@@ -661,60 +740,85 @@ export class NPCs {
     }
     if (blocked) {
       n.blockT += dt;
-      if (n.blockT > 1.4) {
+      if (n.blockT > 1.2) {
         n.ghost = 1.2;
         n.blockT = 0;
       }
     } else n.blockT = 0;
     if (n.ghost > 0) n.ghost -= dt;
-    const target = blocked ? 0 : n.speed * (n.pi === n.path.length - 1 && dist < 0.8 ? 0.6 : 1);
+    const target = blocked ? 0 : n.speed * (last && dist < 0.8 ? 0.6 : 1);
     n.curSpeed = (n.curSpeed || 0) + (target - (n.curSpeed || 0)) * Math.min(1, dt * 6);
     const step = Math.min(dist, n.curSpeed * dt);
     n.x += dx * step;
     n.z += dz * step;
     const gy = this.physics.groundAt(n.x, n.z, n.y + 0.3);
     if (gy !== null) n.y += (gy - n.y) * Math.min(1, dt * 14);
-    n.walkPhase += (step / (0.62 * n.scale)) * PI;
+    n.walkPhase += (step / (0.62 * (n.rig.scale || 1))) * PI;
     n.walk += ((n.curSpeed > 0.15 ? 1 : 0) - n.walk) * Math.min(1, dt * 6);
-    const want = Math.atan2(dx, dz);
-    n.yaw += angDiff(n.yaw, want) * Math.min(1, dt * 7);
+    n.yaw += angDiff(n.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 7);
   }
 
-  arrive(n) {
-    if (n.seat && n.seat.occupant === n) {
-      n.state = 'sitting';
-      n.sitT = 0;
-      n.sitFrom = { x: n.x, z: n.z, y: n.y };
-      return;
-    }
-    if (n.seat && n.seat.occupant !== n) {
-      // someone took our seat on the way
-      const s2 = this.pickSeat(n.seat.room, n);
-      n.seat = s2;
-      if (s2) {
-        s2.occupant = n;
-        n.path = s2.path.slice(1).map((p) => ({ x: p.x, z: p.z }));
-        n.pi = 0;
+  arrived(n) {
+    const cb = n.arrive;
+    n.arrive = null;
+    if (n.seatGoal) {
+      const seat = n.seatGoal;
+      n.seatGoal = null;
+      if (seat.occupant && seat.occupant !== n) {
+        const s2 = this.pickSeat(seat.room, n, seat.type);
+        if (s2) {
+          s2.occupant = n;
+          n.seatGoal = s2;
+          n.arrive = cb;
+          n.path = [{ x: s2.ax, z: s2.az, y: s2.y }];
+          n.pi = 0;
+          return;
+        }
+      } else {
+        seat.occupant = n;
+        n.seat = seat;
+        n.state = 'sitting';
+        n.sitT = 0;
+        n.sitFrom = { x: n.x, z: n.z, y: n.y };
+        n.arriveAfterSit = cb;
         return;
       }
     }
-    n.seat = null;
     n.state = 'idle';
-    n.wait = n.target ? n.target.idle || 4 : 4;
+    if (n.spotGoal) {
+      n.spot = n.spotGoal;
+      n.spotGoal = null;
+      if (n.spot.face !== undefined && n.spot.face !== null) n.faceTo = { x: n.x + Math.sin(n.spot.face), z: n.z + Math.cos(n.spot.face) };
+    }
+    if (cb) cb(n);
   }
 
-  thinkTeacher(t, dt) {
+  // ---------------------------------------------------------------- staff
+  thinkStaff(t, dt, player) {
     t.t += dt;
-    t.gesture = Math.max(0, t.gesture - dt);
-    const sp = t.spot;
+    if (t.state === 'seated') {
+      t.sit = 1;
+      return;
+    }
+    if (t.state === 'walk' || t.state === 'sitting' || t.state === 'standing') {
+      this.think(t, dt, player);
+      if (t.state === 'idle') t.state = 'pace';
+      return;
+    }
+    if (t.override) {
+      const o = t.override;
+      t.walk = Math.max(0, t.walk - dt * 4);
+      if (o.face) t.yaw += angDiff(t.yaw, Math.atan2(o.face.x - t.x, o.face.z - t.z)) * Math.min(1, dt * 5);
+      if (o.until && performance.now() > o.until) t.override = null;
+      return;
+    }
+    const sp = t.spotDef;
+    if (!sp) return;
     if (t.wait > 0) {
       t.wait -= dt;
       t.walk = Math.max(0, t.walk - dt * 4);
-      const want = sp.yaw + PI;
-      t.yaw += angDiff(t.yaw, want) * Math.min(1, dt * 4);
-      if (t.wait <= 0) {
-        t.paceIdx = (t.paceIdx + 1) % sp.pace.length;
-      }
+      t.yaw += angDiff(t.yaw, sp.yaw + PI) * Math.min(1, dt * 4);
+      if (t.wait <= 0) t.paceIdx = (t.paceIdx + 1) % sp.pace.length;
       return;
     }
     const p = sp.pace[t.paceIdx];
@@ -727,107 +831,65 @@ export class NPCs {
     const step = Math.min(d, t.speed * dt);
     t.x += (dx / d) * step;
     t.z += (dz / d) * step;
-    t.walkPhase += (step / (0.6 * t.scale)) * PI;
+    t.walkPhase += (step / (0.6 * (t.rig.scale || 1))) * PI;
     t.walk += (1 - t.walk) * Math.min(1, dt * 5);
     t.yaw += angDiff(t.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 6);
     const gy = this.physics.groundAt(t.x, t.z, t.y + 0.3);
     if (gy !== null) t.y = gy;
   }
 
-  // ---------------------------------------------------------------- animation
-  pose(n, dt) {
-    const R = n.rig;
-    const w = n.walk;
-    const s = n.sit;
-    const ph = n.walkPhase;
-    const sinP = Math.sin(ph);
-    const cosP = Math.cos(ph);
-    // head look-around
-    n.lookTimer -= dt;
-    if (n.lookTimer <= 0) {
-      n.lookTimer = 2 + n.rand() * 5;
-      n.lookTarget = (n.rand() - 0.5) * (n.state === 'seated' ? 0.9 : 0.6);
-    }
-    n.lookYaw += (n.lookTarget - n.lookYaw) * Math.min(1, dt * 2.5);
-    const breathe = Math.sin(n.t * 1.7) * 0.015;
-    // legs (walk)
-    const A = 0.5 * w;
-    const kneeL = 0.06 + 0.95 * w * Math.pow(Math.max(0, cosP), 1.6);
-    const kneeR = 0.06 + 0.95 * w * Math.pow(Math.max(0, -cosP), 1.6);
-    const thL = -A * sinP, thR = A * sinP;
-    // sitting legs
-    const sThigh = n.seat && n.seat.type === 'beanbag' ? -1.25 : -1.5;
-    const sKnee = n.seat && n.seat.type === 'beanbag' ? 1.0 : 1.45;
-    R.hipL.rotation.set(thL * (1 - s) + sThigh * s, 0, 0.03 * (1 - s));
-    R.hipR.rotation.set(thR * (1 - s) + sThigh * s, 0, -0.03 * (1 - s));
-    R.knL.rotation.x = kneeL * (1 - s) + sKnee * s;
-    R.knR.rotation.x = kneeR * (1 - s) + sKnee * s;
-    R.anL.rotation.x = (-(thL + kneeL) * 0.35) * (1 - s) + (-0.05) * s;
-    R.anR.rotation.x = (-(thR + kneeR) * 0.35) * (1 - s) + (-0.05) * s;
-    // hips + torso
-    const seatH = n.seat ? n.seat.seatH : 0.47;
-    const standY = 0.95 + 0.022 * w * Math.cos(2 * ph) + breathe * 0.3;
-    const sitLocal = (seatH + 0.09) / n.scale;
-    R.hips.position.y = standY * (1 - s) + sitLocal * s;
-    R.hips.position.z = -0.06 * s;
-    R.hips.rotation.set(0, 0.07 * sinP * w, 0.035 * sinP * w);
-    const lean = n.seat ? (n.seat.type === 'sofa' || n.seat.type === 'armchair' || n.seat.type === 'beanbag' ? -0.12 : n.seat.type === 'aud' ? -0.06 : 0.1) : 0;
-    R.spine.rotation.set(0.05 * w + lean * s + breathe, -0.1 * sinP * w, 0);
-    R.chest.rotation.set(breathe * 0.5, 0, 0);
-    // arms
-    const armSw = 0.42 * w;
-    let shLx = armSw * sinP, shRx = -armSw * sinP;
-    let elL = -0.22 - 0.25 * w * Math.max(0, -sinP), elR = -0.22 - 0.25 * w * Math.max(0, sinP);
-    let shLz = 0.07, shRz = -0.07;
-    if (s > 0) {
-      const desk = n.seat && (n.seat.type === 'desk' || n.seat.type === 'stool' || n.seat.type === 'chair');
-      const tsx = desk ? -0.62 : -0.25;
-      const tel = desk ? -1.05 : -0.8;
-      const wr = desk && n.write ? Math.sin(n.t * 7) * 0.06 : 0;
-      shLx = shLx * (1 - s) + tsx * s;
-      shRx = shRx * (1 - s) + (tsx + wr) * s;
-      elL = elL * (1 - s) + tel * s;
-      elR = elR * (1 - s) + (tel - wr) * s;
-      shLz = 0.07 * (1 - s) + -0.05 * s;
-      shRz = -0.07 * (1 - s) + 0.05 * s;
-    }
-    if (n.teacher && n.gesture > 0) {
-      const g = Math.min(1, n.gesture / 0.4, (1.6 - n.gesture) / 0.3 + 0.0001);
-      const gg = Math.max(0, Math.min(1, g));
-      shRx = shRx * (1 - gg) + (-1.15 + Math.sin(n.t * 5) * 0.12) * gg;
-      shRz = shRz * (1 - gg) + -0.35 * gg;
-      elR = elR * (1 - gg) + -0.55 * gg;
-    }
-    R.shL.rotation.set(shLx, 0, shLz);
-    R.shR.rotation.set(shRx, 0, shRz);
-    R.elL.rotation.x = elL;
-    R.elR.rotation.x = elR;
-    R.wrL.rotation.x = 0.1;
-    R.wrR.rotation.x = 0.1;
-    // head
-    const headDown = n.state === 'seated' && n.write ? 0.22 + Math.sin(n.t * 0.6) * 0.08 : 0;
-    R.neck.rotation.set(headDown * 0.5, n.lookYaw * 0.4, 0);
-    R.head.rotation.set(headDown * 0.5 - 0.02 * w, n.lookYaw * 0.6 - 0.07 * sinP * w, 0);
-    // root
-    R.root.position.set(n.x, n.y, n.z);
-    R.root.rotation.set(0, n.yaw, 0);
+  /** Make a teacher stop and face someone (e.g. checking your paper). */
+  teacherFace(room, who, secs = 6) {
+    const t = this.teacherOf(room);
+    if (!t) return null;
+    t.override = { face: { x: who.x, z: who.z }, until: performance.now() + secs * 1000 };
+    t.gesture = 1.6;
+    return t;
   }
 
-  writeMatrices(n, slot) {
-    const R = n.rig;
-    R.root.updateMatrixWorld(true);
-    const m = this._m;
-    const base = slot;
-    for (const s of this.slots) {
-      if ((s.name === 'hairM' && n.gender === 'female') || (s.name === 'hairF' && n.gender === 'male')) {
-        s.mesh.setMatrixAt(base * s.per + s.k, this._zero);
-        continue;
+  teacherTalk(room) {
+    const t = this.teacherOf(room);
+    if (t) t.gesture = 1.6;
+  }
+
+  /** Move a staff member to a spot (the coach to the huddle, ...). */
+  staffTo(t, spot, face = null) {
+    t.override = null;
+    t.path = [{ x: spot.x, z: spot.z, y: spot.y }];
+    t.pi = 0;
+    t.seatGoal = null;
+    t.spotGoal = null;
+    t.state = 'walk';
+    t.arrive = (p) => {
+      p.state = 'pace';
+      if (face) p.override = { face };
+    };
+  }
+
+  /** Push a circle (the player) out of standing/walking people. */
+  pushOut(pos, radius) {
+    for (const n of this.all) {
+      if (n.state === 'seated' || !n.visible) continue;
+      const dx = pos.x - n.x, dz = pos.z - n.z;
+      const r = radius + 0.22 * (n.rig.scale || 1);
+      const d2 = dx * dx + dz * dz;
+      if (d2 < r * r && d2 > 1e-6 && Math.abs(pos.y - n.y) < 1.2) {
+        const d = Math.sqrt(d2);
+        pos.x = n.x + (dx / d) * r;
+        pos.z = n.z + (dz / d) * r;
       }
-      m.multiplyMatrices(R[s.node].matrixWorld, s.off);
-      s.mesh.setMatrixAt(base * s.per + s.k, m);
     }
-    m.makeScale(n.scale * (1 - n.sit * 0.2), 1, n.scale * (1 - n.sit * 0.2));
-    m.setPosition(n.x, n.y + 0.012, n.z);
-    this.blobs.setMatrixAt(slot, m);
+  }
+
+  /** Nearest visible person to a point (for talking / chat). */
+  nearest(pos, maxDist = 4, filter = null) {
+    let best = null, bd = maxDist * maxDist;
+    for (const n of this.all) {
+      if (!n.visible || (filter && !filter(n))) continue;
+      if (Math.abs(n.y - pos.y) > 1.6) continue;
+      const d = (n.x - pos.x) ** 2 + (n.z - pos.z) ** 2;
+      if (d < bd) { bd = d; best = n; }
+    }
+    return best;
   }
 }

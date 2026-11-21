@@ -2,7 +2,8 @@
 // and the full schedule planner panel.
 import { icon } from './icons.js';
 import { formatTime, formatCountdown, ordinal } from '../core/schedule.js';
-import { ROOMS, GAME } from '../config.js';
+import { ROOMS, GAME, roomShort, roomLabel } from '../config.js';
+import { Chat } from './chat.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -26,7 +27,11 @@ export class HUD {
           <span class="status" id="chipStatus"></span>
         </span>
       </button>
-      <div id="subtitle" class="off"></div>`;
+      <div id="subtitle" class="off"></div>
+      <button id="btnPaper" class="hit hidden" aria-label="My paper">${icon('paper')}<span>PAPER</span></button>
+      <div id="actions"></div>
+      <div id="meter" class="hidden"><i></i><b></b></div>
+      <div id="letterbox" class="hidden"><div class="lb top"></div><div class="lb bottom"></div><button id="btnSkip" class="hit">${icon('skip')}<span>Skip</span></button></div>`;
     root.appendChild(el);
     const modal = document.createElement('div');
     modal.id = 'modal-schedule';
@@ -51,6 +56,15 @@ export class HUD {
     this._last = {};
     this.onUse = null;
     this.onSchedule = null;
+    this.onPaper = null;
+    this.onAction = null;
+    this.chat = new Chat(el, null);
+    this.paperBtn = el.querySelector('#btnPaper');
+    this.actionsEl = el.querySelector('#actions');
+    this.meterEl = el.querySelector('#meter');
+    this.letterbox = el.querySelector('#letterbox');
+    this.paperBtn.addEventListener('click', () => this.onPaper && this.onPaper());
+    el.querySelector('#btnSkip').addEventListener('click', () => this._skip && this._skip());
     const press = (btn, fn) => {
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -68,12 +82,68 @@ export class HUD {
 
   show() {
     this.el.classList.remove('hidden');
+    this.chat.show();
+  }
+
+  /** Big round buttons above USE (basketball, volleyball...). list: [{id,label,icon,big,hold}] */
+  setActions(list) {
+    const key = list.map((a) => a.id + ':' + a.label).join('|');
+    if (key === this._actKey) return;
+    this._actKey = key;
+    this.actionsEl.innerHTML = list.map((a) => `<button class="act hit ${a.big ? 'big' : ''}" data-id="${a.id}" ${a.hold ? 'data-hold="1"' : ''}>${icon(a.icon || 'hand')}<span>${a.label}</span></button>`).join('');
+    this.actionsEl.querySelectorAll('.act').forEach((b) => {
+      const id = b.dataset.id;
+      const hold = b.dataset.hold === '1';
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        b.classList.add('pressed');
+        if (this.onAction) this.onAction(id, 'down');
+        if (hold) b.setPointerCapture(e.pointerId);
+      });
+      const up = (e) => {
+        if (!b.classList.contains('pressed')) return;
+        b.classList.remove('pressed');
+        if (this.onAction) this.onAction(id, e.type === 'pointercancel' ? 'cancel' : 'up');
+      };
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+    });
+  }
+
+  setMeter(v) {
+    if (v === null || v === undefined) {
+      if (!this.meterEl.classList.contains('hidden')) this.meterEl.classList.add('hidden');
+      return;
+    }
+    this.meterEl.classList.remove('hidden');
+    this.meterEl.querySelector('i').style.height = (v * 100).toFixed(1) + '%';
+    this.meterEl.classList.toggle('sweet', Math.abs(v - 0.5) < 0.07);
+  }
+
+  paperAlert(on) {
+    this.paperBtn.classList.remove('hidden');
+    this.paperBtn.classList.toggle('alert', !!on);
+  }
+
+  setPaperVisible(on) {
+    this.paperBtn.classList.toggle('hidden', !on);
+    if (!on) this.paperBtn.classList.remove('alert');
+  }
+
+  cutscene(on, onSkip = null) {
+    this._skip = onSkip;
+    this.el.classList.toggle('cutscene', !!on);
+    this.letterbox.classList.toggle('hidden', !on);
   }
 
   hide() {
     this.el.classList.add('hidden');
     this.closeSchedule();
     this.setSubtitle(null);
+    this.chat.hide();
+    this.setActions([]);
+    this.setMeter(null);
+    this.cutscene(false);
   }
 
   setTarget(label, ready) {
@@ -104,9 +174,11 @@ export class HUD {
       this.chip.left.textContent = left;
     }
     let cls;
-    if (s.phase === 'class') cls = `P${s.period} \u00b7 ${s.cls} \u00b7 Rm ${s.room}`;
-    else if (s.phase === 'after') cls = "School's out \u00b7 back at 8:00 AM";
-    else cls = `Next: P${s.period} \u00b7 ${s.cls} \u00b7 Rm ${s.room}`;
+    const rm = roomShort(s.room);
+    const what = rm === s.cls ? s.cls : `${s.cls} \u00b7 ${rm}`;
+    if (s.phase === 'class') cls = `P${s.period} \u00b7 ${what}`;
+    else if (s.phase === 'after') cls = "School's out!";
+    else cls = `Next: P${s.period} \u00b7 ${what}`;
     if (this._last.cls !== cls) {
       this._last.cls = cls;
       this.chip.cls.textContent = cls;
@@ -136,7 +208,8 @@ export class HUD {
     const key = line.who + '|' + line.text;
     if (this._last.sub === key) return;
     this._last.sub = key;
-    this.sub.innerHTML = `<span class="who">${esc(line.who)}:</span> ${esc(line.text)}`;
+    this.sub.innerHTML = `<span class="who">${line.pa ? '📢 ' : ''}${esc(line.who)}:</span> ${esc(line.text)}`;
+    this.sub.classList.toggle('pa', !!line.pa);
     this.sub.classList.remove('off');
   }
 
@@ -155,8 +228,8 @@ export class HUD {
       .map((r) => `
         <div class="prow ${r.current ? 'current' : ''} ${r.upcoming ? 'upcoming' : ''} ${r.past ? 'past' : ''}">
           <div class="pnum">${r.period}</div>
-          <div><div class="pcls">${esc(r.cls)}</div><div class="ptime">${formatTime(r.start)} &ndash; ${formatTime(r.end)} &middot; late at ${formatTime(new Date(r.start.getTime() + (r.lateMin - r.startMin) * 60000))}</div></div>
-          <div class="proom" style="--rc:${ROOMS[r.room].color}">Room ${r.room}</div>
+          <div><div class="pcls">${esc(r.cls)}</div><div class="ptime">${formatTime(r.start)} &ndash; ${formatTime(r.end)}${r.noLate ? ' &middot; 60 min' : ' &middot; late at ' + formatTime(new Date(r.start.getTime() + (r.lateMin - r.startMin) * 60000))}</div></div>
+          <div class="proom" style="--rc:${ROOMS[r.room].color}">${esc(roomLabel(r.room))}</div>
         </div>`)
       .join('');
     const bell = s.phase === 'after' ? "School's out" : 'Next bell in ' + formatCountdown(s.msToBell);
@@ -167,7 +240,7 @@ export class HUD {
           <div class="now"><b id="schNow">${formatTime(now)}</b><span id="schBell">${esc(bell)}</span></div>
         </div>
         <div class="planner-rows">${rows}</div>
-        <div class="planner-note">School starts at 8:00 AM and lets out at 12:22 PM. Classes are 30 minutes (8th period is 45). The clock goes up 1 minute every 60 seconds. Get to class within 15 minutes of the bell or you're late!</div>
+        <div class="planner-note">School starts at 8:00 AM and the demo day ends at 12:52 PM. Classes are 30 minutes, lunch (5th period) is 60 and 8th period is 45. The clock goes up 1 minute every 60 seconds. Get to class within 15 minutes of the bell or you're late!</div>
         <div class="planner-foot">
           <button class="btn btn-green btn-small" id="schResume">${icon('play')}<span>Back to class</span></button>
           <button class="btn btn-blue btn-small" id="schMenu">${icon('menu')}<span>Main Menu</span></button>

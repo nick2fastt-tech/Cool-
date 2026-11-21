@@ -8,6 +8,9 @@ import { SchoolBuilder } from './school.js';
 import { RoomsBuilder } from './rooms.js';
 import { buildExterior } from './exterior.js';
 import { installSchoolTextures } from './assets.js';
+import { installV101Textures } from '../engine/textures2.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { LUNCH_MENUS } from '../config.js';
 import { Doors } from './doors.js';
 import { Clocks } from './clocks.js';
 import * as L from './layout.js';
@@ -31,7 +34,7 @@ export async function buildWorld(gr, onProgress) {
     ['Vacuuming the carpets…', () => { T.carpet(); T.fabric('fabric'); T.fabric('velvet', true); }, 6],
     ['Mowing the lawn…', () => { T.concrete(); T.concrete('sidewalk', '#cbc8c0', 1.5); T.asphalt(); T.grass(); T.leaves(); }, 8],
     ['Stacking library books…', () => { T.bookSpineTex = T.bookSpine(); T.cork(); T.blinds(); T.osb(); T.plastic(); T.hazardTex = T.hazard(); T.hair(); T.denim(); T.blobTex = T.blob(); }, 6],
-    ['Writing on the chalkboards…', () => installSchoolTextures(T), 8],
+    ['Writing on the chalkboards…', () => { installSchoolTextures(T); installV101Textures(T); T.cafeMenuTex = T.menuBoardTex(LUNCH_MENUS); }, 10],
   ];
   const total = steps.reduce((a, s) => a + s[2], 0) + 30;
   let acc = 0;
@@ -54,12 +57,29 @@ export async function buildWorld(gr, onProgress) {
   onProgress(acc / total, 'Setting up the classrooms…');
   await yieldUI();
   const rb = new RoomsBuilder(sb);
-  const { seats, teachers } = rb.build();
+  const { seats, teachers, spots } = rb.build();
   acc += 8;
   onProgress(acc / total, 'Parking the school bus…');
   await yieldUI();
   const ext = buildExterior(b, M, T);
   b.build(scene);
+  // bathroom mirrors (they also show your own character: layer 1)
+  const mirrors = [];
+  for (const m of sb.mirrors || []) {
+    const tw = 512;
+    const mirror = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: tw, textureHeight: Math.round((tw * m.h) / m.w), clipBias: 0.003, color: 0xb9c1c8, multisample: 4 });
+    mirror.position.set(m.x, m.y, m.z);
+    mirror.rotation.y = Math.PI / 2;
+    mirror.name = 'mirror:' + m.zone;
+    const getCam = mirror.getReflectionCamera;
+    mirror.getReflectionCamera = (camera) => {
+      const rc = getCam.call(mirror, camera);
+      rc.layers.enable(1);
+      return rc;
+    };
+    b.zoneGroup(m.zone).add(mirror);
+    mirrors.push(mirror);
+  }
   acc += 6;
   onProgress(acc / total, 'Turning on the lights…');
   await yieldUI();
@@ -79,7 +99,8 @@ export async function buildWorld(gr, onProgress) {
     scene, T, M, env, doors, clocks, flag,
     physics: b.physics,
     zones: b.zones,
-    seats, teachers, interactables,
+    seats, teachers, interactables, spots, mirrors,
+    gym: sb.gym, elevator: sb.elevator,
     lights: sb.lights,
     stats: b.stats,
     progressDone: (acc + 8) / total,

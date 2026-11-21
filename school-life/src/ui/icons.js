@@ -105,6 +105,20 @@ export const ICONS = {
       '<circle cx="40" cy="62" r="6" fill="#1b1f3b"/><rect x="37" y="63" width="6" height="12" rx="3" fill="#1b1f3b"/>',
     '0 0 80 90',
   ),
+  eraser: s('<path d="M15.5 4.5l4 4L10 18H5.5l-2-2 9.5-9.5z"/><path d="M8.5 9.5l5.5 5.5M5.5 18h14"/>', '0 0 24 24', stroke),
+  trash: s('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>', '0 0 24 24', stroke),
+  chat: s('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7 10h10M7 13.4h6"/>', '0 0 24 24', stroke),
+  send: s('<path d="M3.5 11.6L20.5 4l-6.2 16.5-3.3-6.7z" fill="currentColor"/>'),
+  paper: s('<path d="M6 2.8h8.5L19 7.3V20a1.2 1.2 0 0 1-1.2 1.2H6A1.2 1.2 0 0 1 4.8 20V4A1.2 1.2 0 0 1 6 2.8z"/><path d="M14 3v4.5h4.5M8 11h8M8 14.5h8M8 18h5"/>', '0 0 24 24', stroke),
+  ball: s('<circle cx="12" cy="12" r="9" fill="#f08a24" stroke="#1b1f3b" stroke-width="1.6"/><path d="M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8" fill="none" stroke="#1b1f3b" stroke-width="1.4"/>'),
+  volley: s('<circle cx="12" cy="12" r="9" fill="#fff" stroke="#1b1f3b" stroke-width="1.6"/><path d="M12 3c-1.5 4-1 7 0 9 2 1.5 5.6 2 8.6.9M12 12c-2.2 1.4-4.6 4.5-5 8M12 12c-3.2-.4-6.7.3-8.6 2.2" fill="none" stroke="#2d6cdf" stroke-width="1.8"/>'),
+  book: s('<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3"/>', '0 0 24 24', stroke),
+  search: s('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5"/>', '0 0 24 24', stroke),
+  shirt: s('<path d="M8.5 3.5L4 6l1.8 4.2 2.2-.9V21h8V9.3l2.2.9L20 6l-4.5-2.5c-.6 1.8-2 2.8-3.5 2.8S9.1 5.3 8.5 3.5z"/>', '0 0 24 24', stroke),
+  tray: s('<rect x="2.5" y="8" width="19" height="9" rx="2"/><circle cx="8" cy="12.5" r="2"/><path d="M13 11h5M13 14h3"/>', '0 0 24 24', stroke),
+  arrowUp: s('<path d="M12 19V5M6 11l6-6 6 6"/>', '0 0 24 24', 'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"'),
+  skip: s('<path d="M5 5l8 7-8 7zM14 5l8 7-8 7z" fill="currentColor"/>'),
+  save: s('<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>', '0 0 24 24', stroke),
 };
 
 export function icon(name, cls = '') {

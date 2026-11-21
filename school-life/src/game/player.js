@@ -32,9 +32,13 @@ export class Player {
 
   setGender(gender) {
     this.gender = gender === 'female' ? 'female' : 'male';
-    this.height = BODY[this.gender].height;
-    this.eye = this.height * 0.936;
-    this.seatedEye = this.height * 0.45;
+    this.setHeight(BODY[this.gender].height);
+  }
+
+  setHeight(h) {
+    this.height = h;
+    this.eye = h * 0.936;
+    this.seatedEye = h * 0.45;
   }
 
   spawn(x, z, yaw, y = 0) {

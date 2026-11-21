@@ -15,6 +15,8 @@ export class Input {
     this.useRequested = false;
     this.scheduleRequested = false;
     this.escapeRequested = false;
+    this.chatRequested = false;
+    this.isTyping = null;
     this._joyVec = { x: 0, y: 0 };
     this._bind();
   }
@@ -103,6 +105,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (this.isTyping && this.isTyping() && e.key !== 'Escape') return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         this.keys.add(k);
@@ -110,6 +113,7 @@ export class Input {
       }
       if (k === 'e' || k === 'enter' || k === ' ') { this.useRequested = true; e.preventDefault(); }
       if (k === 'q' || k === 'tab') { this.scheduleRequested = true; e.preventDefault(); }
+      if (k === 't' || k === '/') { this.chatRequested = true; e.preventDefault(); }
       if (k === 'escape') this.escapeRequested = true;
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));

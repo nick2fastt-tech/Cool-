@@ -58,8 +58,8 @@ export function installSchoolTextures(T) {
 
   T.posterTex = (kind) => once('poster:' + kind, () => T.poster(kind));
   T.bulletinTex = (seed) => once('bulletin:' + (seed % 4), () => T.bulletin(seed % 4));
-  T.roomPlateTex = (id) => once('plate:' + id, () => T.roomPlate(id, ROOMS[id].name, ROOMS[id].color));
-  T.flagSignTex = (id) => once('flag:' + id, () => T.flagSign(id, ROOMS[id].name, ROOMS[id].color));
+  T.roomPlateTex = (id) => once('plate:' + id, () => T.roomPlate(ROOMS[id].plate || id, ROOMS[id].name, ROOMS[id].color));
+  T.flagSignTex = (id) => once('flag:' + id, () => T.flagSign(ROOMS[id].plate || id, ROOMS[id].name, ROOMS[id].color));
 
   T.clockFaceTex = T.clockFace();
   T.windowPlasticTex = T.windowDecal('plastic');
@@ -77,7 +77,7 @@ export function installSchoolTextures(T) {
   T.stageBannerTex = T.banner('SCHOOL LIFE SHOWCASE', 'Welcome, students!', { w: 1536, h: 192, bg: '#7a1528', fg: '#ffd56a' });
   T.principalPlateTex = T.sign("PRINCIPAL'S OFFICE", 'Please knock', { w: 512, h: 330, bg: '#1b1f3b', fg: '#ffffff', size: 70 });
   T.diplomaTex = T.sign('DIPLOMA', 'Excellence in Education', { w: 512, h: 384, bg: '#fbf6e6', fg: '#1b1f3b', accent: '#b88a1a', size: 80 });
-  T.boardTex = (id) => once('board:' + id, () => board(T, id));
+  T.boardTex = (id) => once('board:' + id, () => T['board' + id] || board(T, id));
   T.busTextTex = T.letters('SCHOOL LIFE ACADEMY', { w: 2048, h: 110, fg: '#1b1f3b', stroke: '#ffc72c' });
 }
 
@@ -92,22 +92,23 @@ function directory(T) {
   ctx.font = `60px ${TITLE}`;
   ctx.textAlign = 'center';
   ctx.fillText('DIRECTORY', 256, 92);
-  const rows = [['101', 'Math', -1], ['102', 'Auditorium', -1], ['103', 'Algebra I', -1], ['104', 'Photosynthesis', 1], ['105', 'English', 1], ['106', 'Library', 1], ['2F', 'Coming soon', 0]];
+  const rows = [['101', 'Math', -1], ['102', 'Auditorium', -1], ['103', 'Algebra I', -1], ['104', 'Photosynthesis', 1], ['105', 'English', 1], ['106', 'Library', 1], ['107', 'Social Studies', 1], ['WC', 'Restrooms', 1], ['2F', 'Gym · Cafe · 201 · 202', 0]];
   rows.forEach(([n, name, dir], i) => {
-    const y = 170 + i * 82;
-    ctx.fillStyle = n === '2F' ? '#e4572e' : '#2d6cdf';
+    const y = 160 + i * 66;
+    ctx.fillStyle = n === '2F' ? '#e4572e' : n === 'WC' ? '#16a085' : '#2d6cdf';
     ctx.beginPath();
-    ctx.moveTo(40, y - 48); ctx.arcTo(128, y - 48, 128, y + 16, 12); ctx.arcTo(128, y + 16, 28, y + 16, 12);
-    ctx.arcTo(28, y + 16, 28, y - 48, 12); ctx.arcTo(28, y - 48, 128, y - 48, 12); ctx.closePath();
+    ctx.moveTo(40, y - 42); ctx.arcTo(128, y - 42, 128, y + 12, 12); ctx.arcTo(128, y + 12, 28, y + 12, 12);
+    ctx.arcTo(28, y + 12, 28, y - 42, 12); ctx.arcTo(28, y - 42, 128, y - 42, 12); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.font = `40px ${TITLE}`;
-    ctx.fillText(n, 78, y);
+    ctx.font = `34px ${TITLE}`;
+    ctx.fillText(n, 78, y - 2);
     ctx.textAlign = 'left';
     ctx.font = `600 38px ${UI}`;
-    let fs = 38;
-    while (ctx.measureText(name).width > 280 && fs > 20) { fs -= 2; ctx.font = `600 ${fs}px ${UI}`; }
+    ctx.font = `600 32px ${UI}`;
+    let fs = 32;
+    while (ctx.measureText(name).width > 280 && fs > 18) { fs -= 2; ctx.font = `600 ${fs}px ${UI}`; }
     ctx.fillText(name, 146, y - 4);
     ctx.strokeStyle = '#ffc72c';
     const ax = 470, ay = y - 16;

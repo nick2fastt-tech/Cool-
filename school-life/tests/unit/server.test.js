@@ -62,7 +62,7 @@ test('register creates the account, locks it in and sends the welcome email', as
   assert.equal(msg.to[0].address, 'nick.player@gmail.com');
   assert.match(msg.subject, /Welcome to School Life/);
   assert.match(msg.text, /I hope you enjoy this game!/);
-  assert.match(msg.text, /8 classes/);
+  assert.match(msg.text, /8 periods/);
   assert.match(msg.html, /106 Library/);
   // stored hashed, never in plain text
   const raw = fs.readFileSync(path.join(tmp, 'data', 'accounts.json'), 'utf8');
@@ -89,6 +89,23 @@ test('login, session check and logout', async () => {
   me = await (await fetch(base + '/api/me', { headers: { Authorization: 'Bearer ' + token } })).json();
   assert.equal(me.ok, false);
   assert.equal(me.code, 'auth');
+});
+
+test('progress saves to your account on the server', async () => {
+  const reg = await post('/api/register', { email: 'saver@gmail.com', password: 'secret12', gender: 'female' });
+  const token = reg.body.token;
+  const get = async (tok) => (await fetch(base + '/api/progress', { headers: tok ? { Authorization: 'Bearer ' + tok } : {} })).json();
+  let g = await get(token);
+  assert.equal(g.ok, true);
+  assert.equal(g.progress, null);
+  const prog = { v: 1, updatedAt: 123, look: { gender: 'female', hair: 'braids' }, save: { grade: 7, day: 1, minutes: 512 }, stats: { baskets: 3 } };
+  const w = await post('/api/progress', { progress: prog }, token);
+  assert.equal(w.body.ok, true);
+  g = await get(token);
+  assert.equal(g.progress.look.hair, 'braids');
+  assert.equal(g.progress.save.grade, 7);
+  assert.equal((await get(null)).ok, false, 'needs a login');
+  assert.equal((await post('/api/progress', { progress: prog }, 'bad-token')).body.ok, false);
 });
 
 test('too many wrong passwords locks the account for a while', async () => {

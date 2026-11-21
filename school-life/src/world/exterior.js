@@ -24,7 +24,10 @@ export function buildExterior(b, M, T) {
       b.geom(k % 2 ? M.plantGreen : M.plantDark, new THREE.IcosahedronGeometry(0.18, 1), m, { zone });
     }
   }
-  tree(b, M, 39, 16.3, 5.0, rand, zone);
+  // (the courtyard is covered by the gym now: small shrubs instead of a tree)
+  for (const [sx, sz] of [[37.0, 17.5], [41.0, 17.5]]) {
+    for (let k = 0; k < 4; k++) b.geom(k % 2 ? M.plantGreen : M.plantDark, new THREE.IcosahedronGeometry(0.32, 1), new THREE.Matrix4().compose(new THREE.Vector3(sx + (k - 1.5) * 0.35, 0.32, sz + (k % 2) * 0.2), new THREE.Quaternion(), new THREE.Vector3(1, 0.8, 1)), { zone });
+  }
   // plaza + walkway + sidewalks
   b.box(M.sidewalk, 15, gy, 20.3, 37, 0.0, 30, { zone, cast: false });
   b.box(M.sidewalk, 24.6, gy, 30, 27.4, 0.0, 47, { zone, cast: false });
