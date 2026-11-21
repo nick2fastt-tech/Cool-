@@ -197,9 +197,9 @@ export class Game {
     const s = CREATOR_SPOT;
     this.avatar.draw(dt, { x: s.x, y: 0, z: s.z, yaw: Math.PI * 0.08 + spin + Math.sin(this.creatorT * 0.4) * 0.25, walk: 0, sit: 0, seat: null, lookPitch: 0.04 });
     const wide = window.innerWidth / Math.max(1, window.innerHeight) > 1.2;
-    const cx = s.x + (wide ? 0.62 : 0), cz = s.z + 2.55;
-    this.camera.position.set(cx, 1.12, cz);
-    this.camera.lookAt(s.x + (wide ? 0.62 : 0), 0.98, s.z);
+    const cx = s.x + (wide ? 0.55 : 0), cz = s.z + 2.15;
+    this.camera.position.set(cx, 1.08, cz);
+    this.camera.lookAt(s.x + (wide ? 0.55 : 0), 0.92, s.z);
   }
 
   updateMenuCamera(dt) {

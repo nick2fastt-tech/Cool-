@@ -1,12 +1,13 @@
 // Packs the game into ONE standalone HTML file (code, styles, fonts, icon and music inlined).
-// Usage: npm run build:html   ->   release/School-Life-V1.00.html
+// Usage: npm run build:html   ->   release/School-Life-<version>.html
 const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const dist = path.join(root, 'dist-single');
 const outDir = path.join(root, 'release');
-const outFile = path.join(outDir, 'School-Life-V1.00.html');
+const version = (/version:\s*'([^']+)'/.exec(fs.readFileSync(path.join(root, 'src/config.js'), 'utf8')) || [0, 'V1'])[1];
+const outFile = path.join(outDir, `School-Life-${version}.html`);
 
 const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const b64 = (file) => fs.readFileSync(file).toString('base64');

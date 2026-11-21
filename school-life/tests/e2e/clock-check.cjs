@@ -1,29 +1,13 @@
-// The school clock: starts at 8:00, +1 minute per 60 s, late at +15 min, bell at 8:31,
-// school out at 12:22, then a new day. Fails on any console error/warning or wrong value.
-function loadPlaywright() {
-  try {
-    return require('playwright');
-  } catch (e) {
-    return require(process.env.PW_PATH || '/opt/node-tools/node_modules/playwright');
-  }
-}
-const { chromium } = loadPlaywright();
-const fs = require('fs');
+// The school clock: 8:00 start, +1 minute per 60 s, late at +15 min, bell at 8:31, a 60-minute
+// lunch (no "late"), 8th period 12:07-12:52, then "Thanks for playing the Demo" and the menu.
 const path = require('path');
+const { launch, url, signUp, playGrade, checker, outDir, finish } = require('./helpers.cjs');
 const base = process.argv[2] || 'http://localhost:5173/';
-const outDir = process.argv[3] || path.resolve(__dirname, '../../screenshots/tmp');
-fs.mkdirSync(outDir, { recursive: true });
-const IGNORE = [/GPU stall due to ReadPixels/];
+const out = outDir(process.argv[3]);
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  const page = await ctx.newPage();
-  const problems = [];
-  const fails = [];
-  page.on('console', (m) => { const t = m.type(); if ((t === 'error' || t === 'warning') && !IGNORE.some((r) => r.test(m.text()))) problems.push(`[console.${t}] ${m.text()}`); });
-  page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
-  const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info !== undefined ? '  ' + info : '')); if (!ok) fails.push(name); };
+  const { browser, page, problems } = await launch({ dpr: 2 });
+  const { fails, check } = checker();
   const chip = () => page.evaluate(() => ({
     time: document.getElementById('chipTime').textContent,
     left: document.getElementById('chipLeft').textContent,
@@ -33,14 +17,11 @@ const IGNORE = [/GPU stall due to ReadPixels/];
   }));
   const ff = (s) => page.evaluate((s) => window.__SL.play.fastForward(s), s);
   const setTime = (h, m, s = 0) => page.evaluate((v) => { window.__SL.game.clock.minutes = v; }, h * 60 + m + s / 60);
-  const shot = (name) => page.screenshot({ path: path.join(outDir, name + '.png') });
+  const shot = (name) => page.screenshot({ path: path.join(out, name + '.png') });
   try {
-    await page.goto(base + (base.includes('?') ? '&' : '?') + 'debug&fixedres', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#tapStart:not(.hidden)', { timeout: 180000 });
-    await page.evaluate(async () => {
-      document.getElementById('screen-loading').classList.add('hidden');
-      await window.__SL.game.startPlaying(7, { email: 'clock@gmail.com', gender: 'female' });
-    });
+    await page.goto(url(base, 'debug&fixedres&noannounce'), { waitUntil: 'domcontentloaded' });
+    await signUp(page, { gender: 'female', prefix: 'clock' });
+    await playGrade(page, 7);
     await ff(0.3);
     let c = await chip();
     check('school starts at 8:00 AM', c.time === '8:00 AM', c.time);
@@ -56,48 +37,59 @@ const IGNORE = [/GPU stall due to ReadPixels/];
     await ff(6);
     c = await chip();
     check('late at 8:15', /^LATE! Go to Room 103/.test(c.status) && /late for/.test(c.toasts), c.status);
-    await shot('clock-2-late');
     await page.evaluate(() => window.__SL.play.teleport(22.9, -3.4, Math.PI / 2 + 0.15, -0.12));
     await ff(0.5);
     c = await chip();
-    check('arriving after 8:15 counts as late', /made it to/.test(c.toasts) && /Late/.test(c.status), c.status);
+    check('arriving after 8:15 counts as late', /made it to/.test(c.toasts) && /[Ll]ate/.test(c.status), c.status);
 
     await setTime(8, 29, 57);
     await ff(4);
     c = await chip();
-    check('class ends at 8:30, break until the bell', c.cls === 'Next: P2 · English · Rm 105' && /^Bell in (0:5\d|1:00)$/.test(c.left), `${c.cls} / ${c.left}`);
+    check('class ends at 8:30, break until the bell', c.cls === 'Next: P2 · Math · Rm 101' && /^Bell in (0:5\d|1:00)$/.test(c.left), `${c.cls} / ${c.left}`);
     check('"class is over" message', /Class is over!/.test(c.toasts), c.toasts.slice(0, 100));
-    await shot('clock-3-class-over');
-    await ff(60); // 8:30:01 + 60 s = 8:31:01
+    await ff(60);
     c = await chip();
-    check('the bell at 8:31 starts 2nd period', c.time === '8:31 AM' && c.cls === 'P2 · English · Rm 105' && /Period 2/.test(c.toasts), `${c.time} ${c.cls}`);
-    await shot('clock-4-bell-831');
+    check('the bell at 8:31 starts 2nd period', c.time === '8:31 AM' && c.cls === 'P2 · Math · Rm 101' && /Period 2/.test(c.toasts), `${c.time} ${c.cls}`);
+    await shot('clock-2-bell-831');
 
-    await setTime(11, 37, 0);
-    await ff(0.3);
-    c = await chip();
-    check('8th period starts at 11:37 and lasts 45 minutes', c.cls === 'P8 · Study Hall · Rm 106' && /^4[45]:\d\d left$/.test(c.left), `${c.cls} / ${c.left}`);
-    await setTime(12, 21, 57);
-    await ff(4);
-    c = await chip();
-    check("school's out at 12:22 PM", c.time === '12:22 PM' && c.status === "School's out!" && /School's out!/.test(c.toasts), `${c.time} ${c.status}`);
-    await shot('clock-5-school-out');
-    await ff(62);
-    await page.waitForTimeout(1500);
+    await setTime(10, 4, 0);
     await ff(0.5);
     c = await chip();
-    const day = await page.evaluate(() => window.__SL.game.clock.day);
-    check('a new school day starts at 8:00 AM', c.time === '8:00 AM' && day === 2 && c.cls === 'P1 · Homeroom · Rm 103', `day ${day} ${c.time}`);
+    check('5th period is a 60-minute lunch in the Cafeteria', c.cls === 'P5 · Lunch · Cafeteria' && /^(59|60):\d\d left$/.test(c.left), `${c.cls} / ${c.left}`);
+    await setTime(10, 40, 0);
+    await page.evaluate(() => window.__SL.play.teleport(26, 16.5, 0, 0, 0));
+    await ff(1);
+    c = await chip();
+    check('nobody is "late" for lunch', !/LATE/.test(c.status), c.status);
+    await setTime(11, 3, 57);
+    await ff(4);
+    c = await chip();
+    check('lunch ends at 11:04, 6th period at 11:05', c.cls === 'Next: P6 · Photosynthesis · Rm 104', c.cls);
+
+    await setTime(12, 7, 0);
+    await ff(0.3);
+    c = await chip();
+    check('8th period starts at 12:07 and lasts 45 minutes', c.cls === 'P8 · Auditorium · Rm 102' && /^4[45]:\d\d left$/.test(c.left), `${c.cls} / ${c.left}`);
     await page.tap('#scheduleChip');
     await page.waitForTimeout(600);
     const rows = await page.$$eval('.prow .ptime', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-    check('schedule panel shows the new times', rows[1] && rows[1].startsWith('8:31 AM – 9:01 AM') && rows[7].startsWith('11:37 AM – 12:22 PM'), rows[1] + ' | ' + rows[7]);
-    await shot('clock-6-schedule');
+    check('schedule panel shows the day', rows[1].startsWith('8:31 AM – 9:01 AM') && rows[4].startsWith('10:04 AM – 11:04 AM') && rows[7].startsWith('12:07 PM – 12:52 PM'), rows[4] + ' | ' + rows[7]);
+    await shot('clock-3-schedule');
+    await page.tap('#schResume');
+
+    await setTime(12, 51, 57);
+    await ff(4);
+    await page.waitForSelector('#modal-thanks:not(.hidden)', { timeout: 20000 });
+    const thanks = await page.$eval('#modal-thanks h2', (e) => e.textContent);
+    check('when 8th period ends: "Thanks for playing the Demo!"', /Thanks for playing the Demo/.test(thanks), thanks);
+    await page.waitForTimeout(800);
+    await shot('clock-4-thanks');
+    await page.click('#thanksOk');
+    await page.waitForTimeout(800);
+    const menu = await page.evaluate(() => !document.getElementById('screen-menu').classList.contains('hidden') && document.getElementById('hud').classList.contains('hidden'));
+    check('then back to the main menu', menu);
   } catch (e) {
     problems.push('[test] ' + e.message);
   }
-  console.log(`\n${fails.length} failed checks, ${problems.length} console problems`);
-  for (const p of problems.slice(0, 10)) console.log('  ', p);
-  await browser.close();
-  process.exit(fails.length || problems.length ? 1 : 0);
+  await finish(browser, fails, problems);
 })();

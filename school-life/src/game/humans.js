@@ -88,7 +88,19 @@ function capsule(r, len, sx = 1, sz = 1, cap = 4, rad = 10) {
 }
 
 /** Torso from elliptical rings [y, halfWidth, halfDepth]; rounded-box cross-section. */
-function torsoGeo(rings, { segs = 20, n = 2.6, bust = 0, tone = null } = {}) {
+function torsoGeo(ringsIn, { segs = 20, n = 2.6, bust = 0, tone = null, sub = 1 } = {}) {
+  // optional extra rings in between (finer tone edges for tank tops)
+  const rings = [];
+  for (let i = 0; i < ringsIn.length; i++) {
+    if (i > 0 && sub > 1) {
+      const a = ringsIn[i - 1], b = ringsIn[i];
+      for (let k = 1; k < sub; k++) {
+        const t = k / sub;
+        rings.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+      }
+    }
+    rings.push(ringsIn[i]);
+  }
   const pos = [];
   const tones = [];
   const R = rings.length;
@@ -709,14 +721,14 @@ export class HumanRenderer {
       if (sn <= 0 && ax < 0.068 && y > 0.405) return true; // back neckline
       return false;
     };
-    G.torsoTeeM = torsoGeo(MALE_RINGS);
-    G.torsoTeeF = torsoGeo(FEMALE_RINGS, { bust: 0.026 });
-    G.torsoTankM = torsoGeo(MALE_RINGS, { segs: 32, tone: tank(false) });
-    G.torsoTankF = torsoGeo(FEMALE_RINGS, { segs: 32, bust: 0.026, tone: tank(true) });
+    G.torsoTeeM = torsoGeo(MALE_RINGS, { segs: 24, sub: 2 });
+    G.torsoTeeF = torsoGeo(FEMALE_RINGS, { segs: 24, sub: 2, bust: 0.026 });
+    G.torsoTankM = torsoGeo(MALE_RINGS, { segs: 48, sub: 5, tone: tank(false) });
+    G.torsoTankF = torsoGeo(FEMALE_RINGS, { segs: 48, sub: 5, bust: 0.026, tone: tank(true) });
     const fleeceRings = (rings) => rings.map(([y, w, d]) => [y, w * 1.04, d * 1.05]);
     const fleeceTone = (x, y, z, hw, hd, c, sn) => (y < -0.115) || (sn > 0.96 && y < 0.44); // waistband + zipper
-    G.torsoFleeceM = torsoGeo(fleeceRings(MALE_RINGS), { segs: 24, tone: fleeceTone });
-    G.torsoFleeceF = torsoGeo(fleeceRings(FEMALE_RINGS), { segs: 24, bust: 0.026, tone: fleeceTone });
+    G.torsoFleeceM = torsoGeo(fleeceRings(MALE_RINGS), { segs: 32, sub: 3, tone: fleeceTone });
+    G.torsoFleeceF = torsoGeo(fleeceRings(FEMALE_RINGS), { segs: 32, sub: 3, bust: 0.026, tone: fleeceTone });
     {
       const collar = new THREE.TorusGeometry(0.066, 0.022, 8, 16, PI * 1.5);
       collar.rotateX(PI / 2);
@@ -727,8 +739,8 @@ export class HumanRenderer {
       setTone(G.hood, () => false);
     }
     const pelvis = new THREE.CapsuleGeometry(0.13, 0.06, 4, 16);
-    pelvis.scale(1.2, 0.88, 0.78);
-    pelvis.translate(0, 0.012, 0);
+    pelvis.scale(1.2, 0.8, 0.78);
+    pelvis.translate(0, 0.03, 0);
     G.pelvis = pelvis;
     G.pelvisFabric = pelvis.clone();
     setTone(G.pelvisFabric, (x, y) => y > 0.12); // waistband

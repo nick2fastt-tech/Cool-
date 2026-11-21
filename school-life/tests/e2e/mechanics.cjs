@@ -1,51 +1,21 @@
-// Gameplay mechanics with real touch input: joystick, look, walls, stairs, slopes, doors, sitting.
-function loadPlaywright() {
-  try {
-    return require('playwright');
-  } catch (e) {
-    return require(process.env.PW_PATH || '/opt/node-tools/node_modules/playwright');
-  }
-}
-const { chromium } = loadPlaywright();
+// Gameplay mechanics with real touch input: joystick, look, walls, stairs, slopes, doors,
+// sitting, the upstairs hallway and the elevator.
+const { launch, url, signUp, playGrade, checker, finish } = require('./helpers.cjs');
 const base = process.argv[2] || 'http://localhost:5173/';
-const IGNORE = [/GPU stall due to ReadPixels/];
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-  const page = await ctx.newPage();
+  const { browser, ctx, page, problems } = await launch({ dpr: 1 });
   const cdp = await ctx.newCDPSession(page);
-  const problems = [];
-  const fails = [];
-  page.on('console', (m) => { const t = m.type(); if ((t === 'error' || t === 'warning') && !IGNORE.some((r) => r.test(m.text()))) problems.push(`[console.${t}] ${m.text()}`); });
-  page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
-  const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  ' + info : '')); if (!ok) fails.push(name); };
+  const { fails, check } = checker();
   const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
   const state = () => page.evaluate(() => { const p = window.__SL.play.player; return { x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, seat: !!p.seat, zone: window.__SL.play.zone }; });
   const ff = (s) => page.evaluate((s) => window.__SL.play.fastForward(s), s);
   const tp = (...a) => page.evaluate((a) => window.__SL.play.teleport(...a), a);
 
   try {
-    await page.goto(base + (base.includes('?') ? '&' : '?') + 'debug&fixedres&time=10:05:00', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#tapStart:not(.hidden)', { timeout: 180000 });
-    await page.tap('#screen-loading');
-    await page.waitForSelector('#screen-auth:not(.hidden) .idcard');
-    await page.fill('#authEmail', 'mech.test.' + Date.now() + '@gmail.com');
-    await page.fill('#authPass', 'pass1234');
-    await page.fill('#authConfirm', 'pass1234');
-    await page.tap('[data-gender="male"]');
-    await page.tap('#authSubmit');
-    await page.waitForSelector('#lockContinue', { timeout: 20000 });
-    await page.tap('#lockContinue');
-    await page.waitForSelector('#letterOk, #screen-menu:not(.hidden)');
-    if (await page.$('#letterOk')) await page.tap('#letterOk');
-    await page.waitForSelector('#screen-menu:not(.hidden)');
-    await page.tap('#btnPlay', { force: true });
-    await page.waitForSelector('#screen-grade:not(.hidden)');
-    await page.waitForTimeout(500);
-    await page.tap('[data-grade="7"]', { force: true });
-    await page.waitForSelector('#hud:not(.hidden)', { timeout: 20000 });
-    await page.waitForTimeout(800);
+    await page.goto(url(base, 'debug&fixedres&noannounce&time=10:05:00'), { waitUntil: 'domcontentloaded' });
+    await signUp(page, { gender: 'male', prefix: 'mech' });
+    await playGrade(page, 7);
 
     const joy = await page.$eval('#joystick', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 }; });
     const pushJoy = async (dx, dy) => { await touch('touchStart', [{ x: joy.x, y: joy.y, id: 1 }]); await touch('touchMove', [{ x: joy.x + dx * joy.r, y: joy.y + dy * joy.r, id: 1 }]); };
@@ -134,14 +104,27 @@ const IGNORE = [/GPU stall due to ReadPixels/];
     await releaseJoy();
     b = await state();
     check('stairs lead to the 2nd floor', b.y > 3.9 && b.zone === 'floor2', `y=${b.y.toFixed(2)} zone=${b.zone}`);
-    // construction barrier stops you
-    await page.evaluate(() => { window.__SL.play.player.yaw = Math.PI / 2; });
-    await tp(24, 0, Math.PI / 2, 0, 4.0);
+    // the upstairs hallway goes all the way to the gym doors
+    await tp(26, 0.6, -Math.PI / 2, 0, 4.0);
     await pushJoy(0, -1);
     await ff(4);
     await releaseJoy();
     b = await state();
-    check('2nd floor barrier blocks', b.x > 18.4 && b.y > 3.9, `x=${b.x.toFixed(2)}`);
+    check('walk down the upstairs hallway', b.x > 36 && b.y > 3.9 && b.zone === 'floor2', `x=${b.x.toFixed(2)} y=${b.y.toFixed(2)}`);
+    // elevator: call it, step in, ride down
+    await tp(57.4, -0.8, 0, -0.05, 4.0);
+    await page.evaluate(() => { const P = window.__SL.play; const it = P.inter.items.find((i) => i.type === 'elevatorCall' && i.floor === 2); P.use(it); });
+    await ff(7);
+    await tp(58.0, -3.4, Math.PI, 0, 4.0);
+    await page.evaluate(() => { const P = window.__SL.play; P.use(P.elevator.panelItem); });
+    await ff(7);
+    b = await state();
+    check('the elevator rides to the 1st floor', b.y < 0.2 && b.zone === 'elev', `y=${b.y.toFixed(2)} zone=${b.zone}`);
+    await pushJoy(0, -1);
+    await ff(2);
+    await releaseJoy();
+    b = await state();
+    check('walk out of the elevator', b.zone === 'corridor' && b.z > -1.9, `z=${b.z.toFixed(2)} zone=${b.zone}`);
 
     // 9. auditorium aisle slopes down toward the stage
     await tp(9.0, 3.2, Math.PI);
@@ -162,8 +145,5 @@ const IGNORE = [/GPU stall due to ReadPixels/];
   } catch (e) {
     problems.push('[test] ' + e.message);
   }
-  console.log(`\n${fails.length} failed checks, ${problems.length} console problems`);
-  for (const p of problems.slice(0, 10)) console.log('  ', p);
-  await browser.close();
-  process.exit(fails.length || problems.length ? 1 : 0);
+  await finish(browser, fails, problems);
 })();
