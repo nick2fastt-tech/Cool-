@@ -1,0 +1,177 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: InterX; src: url("file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"); }
+  @font-face { font-family: InterB; src: url("file:///usr/share/fonts/opentype/inter/Inter-Bold.otf"); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+  #stage { position: absolute; inset: 0; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, #d9f1ff 0%, #a9dcfb 45%, #7cc4f2 100%); }
+
+  /* 3D square floor */
+  #floorWrap { position: absolute; inset: 0; perspective: 900px; perspective-origin: 50% 30%; }
+  #floor { position: absolute; left: -1500px; right: -1500px; top: 560px; height: 2200px;
+    transform-origin: 50% 0; transform: rotateX(72deg);
+    background-color: #8fd0f7;
+    background-image:
+      linear-gradient(rgba(255,255,255,.75) 4px, transparent 4px),
+      linear-gradient(90deg, rgba(255,255,255,.75) 4px, transparent 4px);
+    background-size: 160px 160px; }
+  #floorFade { position: absolute; left: 0; right: 0; top: 480px; height: 260px;
+    background: linear-gradient(#bfe6fd, rgba(191,230,253,0)); }
+
+  /* floating cubes */
+  #cubes { position: absolute; inset: 0; perspective: 1200px; }
+  .cube { position: absolute; transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; border: 3px solid rgba(255,255,255,.85); box-sizing: border-box; }
+
+  /* center content */
+  #center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #title { font-family: InterX; color: #fff; font-size: 132px; letter-spacing: 2px; line-height: 1; text-align: center;
+    text-shadow: 0 6px 0 #2d86c4, 0 12px 30px rgba(10,60,110,.45); white-space: nowrap; }
+  #title span { display: inline-block; }
+  #underline { height: 10px; background: #fff; border-radius: 5px; margin-top: 26px; box-shadow: 0 4px 0 #2d86c4; }
+
+  #subRow { margin-top: 60px; height: 110px; display: flex; align-items: center; gap: 26px; }
+  #subBtn { position: relative; font-family: InterB; font-size: 46px; color: #fff; background: #e62117;
+    padding: 24px 52px; border-radius: 60px; display: flex; align-items: center; gap: 18px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  #subBtn .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.55); width: 40px; height: 40px; }
+  #bell { width: 64px; height: 64px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+
+  #comment { position: absolute; left: 0; right: 0; top: 820px; display: flex; justify-content: center; }
+  #commentBox { font-family: InterB; font-size: 52px; color: #1d6fa8; background: #fff; padding: 22px 46px; border-radius: 26px;
+    display: flex; align-items: center; gap: 20px; box-shadow: 0 10px 30px rgba(10,60,110,.3); position: relative; }
+  #commentBox:after { content: ""; position: absolute; bottom: -22px; left: 70px; border: 14px solid transparent;
+    border-top: 14px solid #fff; border-left: 14px solid #fff; }
+
+  #cursor { position: absolute; width: 70px; height: 70px; }
+  #black { position: absolute; inset: 0; background: #000; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="floorWrap"><div id="floor"></div></div>
+  <div id="floorFade"></div>
+  <div id="cubes"></div>
+
+  <div id="center">
+    <div id="title"></div>
+    <div id="underline"></div>
+    <div id="subRow">
+      <div id="subBtn"><span id="playIcon"></span><span id="subText">SUBSCRIBE</span></div>
+      <div id="bell">
+        <svg width="36" height="36" viewBox="0 0 24 24"><path fill="#333" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div id="comment"><div id="commentBox">
+    <svg width="56" height="56" viewBox="0 0 24 24"><path fill="#2d86c4" d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2z"/><circle cx="8" cy="10.5" r="1.4" fill="#fff"/><circle cx="12" cy="10.5" r="1.4" fill="#fff"/><circle cx="16" cy="10.5" r="1.4" fill="#fff"/></svg>
+    <span>Comment your favorite part!</span>
+  </div></div>
+
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 11.5-6.6.9 3.9 7.4-3 1.6-3.9-7.5L4 20.5z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div id="black"></div>
+</div>
+
+<script>
+const TEXT = "TRACK AND FIELD VIDEOS";
+const title = document.getElementById('title');
+const letters = [...TEXT].map(ch => { const s = document.createElement('span'); s.textContent = ch === ' ' ? ' ' : ch; title.appendChild(s); return s; });
+
+// seeded random
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const shades = ['#bfe6fd', '#9fd7f9', '#7cc4f2', '#5fb2e8', '#cdeeff', '#8ccdf5'];
+const cubes = [];
+const slots = [[140,140],[420,780],[1700,180],[1500,820],[300,480],[1780,560],[820,90],[1150,950],[60,900],[1350,120]];
+slots.forEach(([x,y], i) => {
+  const size = 70 + rnd() * 90;
+  const c = document.createElement('div'); c.className = 'cube';
+  c.style.width = c.style.height = size + 'px'; c.style.left = x + 'px'; c.style.top = y + 'px';
+  const h = size / 2;
+  const faces = [`translateZ(${h}px)`, `rotateY(180deg) translateZ(${h}px)`, `rotateY(90deg) translateZ(${h}px)`,
+                 `rotateY(-90deg) translateZ(${h}px)`, `rotateX(90deg) translateZ(${h}px)`, `rotateX(-90deg) translateZ(${h}px)`];
+  faces.forEach((tf, j) => { const f = document.createElement('div'); f.className = 'face';
+    f.style.transform = tf; f.style.background = shades[(i + j) % shades.length]; f.style.opacity = .92; c.appendChild(f); });
+  document.getElementById('cubes').appendChild(c);
+  cubes.push({ el: c, rx: rnd()*360, ry: rnd()*360, vx: 30 + rnd()*50, vy: 40 + rnd()*60, bob: rnd()*6.28, z: -200 + rnd()*300 });
+});
+
+const clamp = (v, a=0, b=1) => Math.max(a, Math.min(b, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const backOut = x => { const c1 = 1.9, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+
+const $ = id => document.getElementById(id);
+const CLICK = 2.25;
+
+window.render = (t) => {
+  // background motion
+  $('floor').style.backgroundPosition = `0px ${t * 260}px`;
+  cubes.forEach(c => {
+    const y = Math.sin(t * 1.6 + c.bob) * 18;
+    c.el.style.transform = `translate3d(0, ${y}px, ${c.z}px) rotateX(${c.rx + t*c.vx}deg) rotateY(${c.ry + t*c.vy}deg)`;
+  });
+
+  // title letters drop in
+  letters.forEach((s, i) => {
+    const p = prog(t, 0.1 + i * 0.03, 0.55 + i * 0.03);
+    s.style.opacity = p;
+    s.style.transform = `translateY(${(1 - backOut(p)) * -90}px) scale(${0.6 + 0.4 * backOut(p)})`;
+  });
+  const u = easeOut(prog(t, 0.7, 1.2));
+  $('underline').style.width = (u * 1100) + 'px';
+  $('underline').style.opacity = u > 0 ? 1 : 0;
+
+  // subscribe row pops in
+  const sp = prog(t, 1.0, 1.4);
+  $('subRow').style.opacity = clamp(sp * 2);
+  $('subRow').style.transform = `scale(${0.4 + 0.6 * backOut(sp)})`;
+
+  // cursor travels to button and clicks
+  const btn = $('subBtn').getBoundingClientRect();
+  const tx = btn.left + btn.width * 0.55, ty = btn.top + btn.height * 0.55;
+  const cp = easeInOut(prog(t, 1.35, CLICK - 0.1));
+  const sx = 1650, sy = 1150;
+  const cx = sx + (tx - sx) * cp, cy = sy + (ty - sy) * cp - Math.sin(cp * Math.PI) * 120;
+  const press = t > CLICK - 0.08 && t < CLICK + 0.12;
+  const leave = easeInOut(prog(t, 3.0, 3.6));
+  $('cursor').style.left = (cx + leave * 500) + 'px';
+  $('cursor').style.top = (cy + leave * 400) + 'px';
+  $('cursor').style.transform = `scale(${press ? 0.82 : 1})`;
+  $('cursor').style.opacity = t < 1.35 ? 0 : 1 - leave;
+
+  // button state
+  const clicked = t >= CLICK;
+  $('subBtn').style.background = clicked ? '#606060' : '#e62117';
+  $('subText').textContent = clicked ? 'SUBSCRIBED' : 'SUBSCRIBE';
+  $('playIcon').innerHTML = clicked
+    ? '<svg width="40" height="40" viewBox="0 0 24 24"><path fill="#fff" d="M9 16.2l-3.5-3.5L4 14.2l5 5 11-11-1.5-1.5z"/></svg>'
+    : '<svg width="44" height="44" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="5" fill="#fff"/><path d="M10 8.5v7l6-3.5z" fill="#e62117"/></svg>';
+  $('subBtn').style.transform = `scale(${press ? 0.92 : 1 + 0.08 * Math.sin(prog(t, CLICK + 0.12, CLICK + 0.45) * Math.PI)})`;
+  let rip = $('subBtn').querySelector('.ripple');
+  if (!rip) { rip = document.createElement('div'); rip.className = 'ripple'; $('subBtn').prepend(rip); }
+  const rp = prog(t, CLICK, CLICK + 0.5);
+  rip.style.opacity = rp > 0 && rp < 1 ? (1 - rp) : 0;
+  rip.style.left = (btn.width * 0.55 - 20) + 'px'; rip.style.top = (btn.height * 0.55 - 20) + 'px';
+  rip.style.transform = `scale(${1 + rp * 18})`;
+  // bell wiggle after subscribing
+  const bp = prog(t, CLICK + 0.25, CLICK + 0.95);
+  $('bell').style.transform = `rotate(${Math.sin(bp * Math.PI * 6) * 22 * (1 - bp)}deg)`;
+
+  // comment bubble
+  const cm = prog(t, 2.9, 3.3);
+  $('commentBox').style.opacity = clamp(cm * 2);
+  $('commentBox').style.transform = `translateY(${(1 - easeOut(cm)) * 60}px) scale(${0.5 + 0.5 * backOut(cm)})`;
+
+  // fade out
+  $('black').style.opacity = easeInOut(prog(t, 4.3, 5.0));
+};
+window.render(0);
+</script>
+</body>
+</html>
