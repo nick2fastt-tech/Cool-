@@ -3,10 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Stickman Shooter</title>
-<style>html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block}</style>
+<style>
+@font-face { font-family: InterX; src: url("file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"); font-weight: 800; }
+html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block}
+</style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <script src="stickman.js"></script>
+<script src="scene2.js"></script>
+<script>
+document.fonts.load('800 70px InterX').catch(() => {}).then(() => {
+  try { init(); window.renderFrame(0); window.READY = true; }
+  catch (e) { window.ERROR = String(e && e.stack || e); console.error(window.ERROR); }
+});
+</script>
 </body>
 </html>

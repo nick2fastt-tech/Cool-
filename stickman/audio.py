@@ -1,6 +1,6 @@
 """Synthesizes the soundtrack for the stickman animation from events.json (all sounds are generated, no samples).
 
-usage: python3 audio.py events.json out.wav
+usage: python3 audio.py events.json out.wav [youwhat.wav]
 """
 import json
 import sys
@@ -10,7 +10,7 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 SR = 48000
-DUR = 6.0
+DUR = 21.0
 N = int(SR * DUR)
 rng = np.random.default_rng(11)
 
@@ -221,9 +221,141 @@ def blow(seed):
     return s + 0.3 * swish(0.3, 2500, 6000, seed + 1, attack=0.2)
 
 
+# ------------------------------------------------------------------ scene 2 sounds
+def load_wav(path):
+    w = wave.open(path)
+    x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
+    x = x.reshape(-1, w.getnchannels()).mean(1)
+    assert w.getframerate() == SR, 'resample the clip to 48 kHz first'
+    return x
+
+
+def sweep(f0, f1, dur, tau, decay):
+    n = int(dur * SR)
+    t = tv(n)
+    f = f1 + (f0 - f1) * np.exp(-t / tau)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / decay) * np.minimum(1, t / 0.003)
+
+
+def bstep(seed):            # cartoon squishy banana footstep
+    r = np.random.default_rng(seed)
+    n = int(0.1 * SR)
+    t = tv(n)
+    s = 0.7 * sweep(360, 120, 0.1, 0.04, 0.03) + 0.5 * nrm(bp(noise(n, r), 300, 1800)) * np.exp(-t / 0.015)
+    return nrm(s)
+
+
+def gulp(seed):
+    r = np.random.default_rng(seed)
+    n = int(0.3 * SR)
+    s = np.zeros(n)
+    a = sweep(420, 120, 0.12, 0.04, 0.045)
+    b = 0.6 * sweep(330, 150, 0.1, 0.03, 0.035)
+    s[:len(a)] += a
+    k = int(0.1 * SR)
+    s[k:k + len(b)] += b
+    s += 0.3 * nrm(lp(noise(n, r), 800)) * np.exp(-tv(n) / 0.01)
+    return nrm(s)
+
+
+def drip(seed):
+    r = np.random.default_rng(seed)
+    f0 = r.uniform(500, 700)
+    return nrm(sweep(f0, f0 + 1100, 0.12, 0.012, 0.035))
+
+
+def knock(seed):
+    r = np.random.default_rng(seed)
+    return nrm(ring([880, 1630, 2400], [0.025, 0.015, 0.01], [1, 0.5, 0.3], 0.08, r, 0.06))
+
+
+def whoosh(dur, seed):
+    r = np.random.default_rng(seed)
+    n = int(dur * SR)
+    u = tv(n) / dur
+    x = noise(n, r)
+    s = bp(x, 200, 800) * (1 - u) + bp(x, 800, 2500) * (1 - np.abs(2 * u - 1)) + bp(x, 2500, 7000) * u ** 2
+    return nrm(s * np.sin(np.pi * u) ** 1.5)
+
+
+def scratch(dur, seed):
+    r = np.random.default_rng(seed)
+    n = int(dur * SR)
+    s = np.zeros(n)
+    t0 = 0.0
+    while t0 < dur - 0.06:
+        m, i = int(r.uniform(0.03, 0.055) * SR), int(t0 * SR)
+        burst = nrm(bp(noise(m, r), 1800, 7000)) * np.hanning(m) * r.uniform(0.5, 1.0)
+        s[i:i + m] += burst[:max(0, min(m, n - i))]
+        t0 += 1 / 6.4 * r.uniform(0.85, 1.15)
+    return s
+
+
+def pop(seed):
+    return nrm(sweep(260, 1160, 0.09, 0.02, 0.03))
+
+
+def typ(seed):
+    r = np.random.default_rng(seed)
+    n = int(0.04 * SR)
+    t = tv(n)
+    s = np.sin(2 * np.pi * r.uniform(1700, 2300) * t) * np.exp(-t / 0.008) + 0.3 * nrm(hp(noise(n, r), 3000)) * np.exp(-t / 0.002)
+    return nrm(s)
+
+
+def boing(seed):
+    n = int(0.45 * SR)
+    t = tv(n)
+    f = 150 + 170 * (1 - np.exp(-t / 0.06)) + 35 * np.sin(2 * np.pi * 16 * t) * np.exp(-t / 0.25)
+    return nrm(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.18) * np.minimum(1, t / 0.004))
+
+
+def midi(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def pluck(freq, dur, bright=1.0):
+    n = int(dur * SR)
+    t = tv(n)
+    s = np.zeros(n)
+    for h, a in [(1, 1.0), (2, 0.5), (3, 0.28), (4, 0.15), (5, 0.08)]:
+        s += (a if h == 1 else a * bright) * np.sin(2 * np.pi * freq * h * t) * np.exp(-t * (3.2 + 1.6 * h))
+    return s * np.minimum(1, t / 0.004)
+
+
+def chime(seed):
+    n = int(0.9 * SR)
+    s = np.zeros(n)
+    for k, m in enumerate([84, 88, 91, 96]):
+        p = pluck(midi(m), 0.7, 0.4)
+        i = int(k * 0.07 * SR)
+        s[i:i + len(p)] += p[:n - i]
+    return nrm(s)
+
+
+def music(dur):
+    beat = 60 / 132
+    mel = [(0, 67), (0.5, 72), (1, 76), (1.5, 74), (2, 72), (3, 69), (3.5, 72), (4, 74), (5, 76), (5.5, 79),
+           (6, 76), (6.5, 74), (7, 72), (8, 67), (8.5, 69), (9, 72)]
+    bass = [(0, 48), (2, 45), (4, 41), (6, 43), (8, 48)]
+    n = int(dur * SR)
+    out = np.zeros(n)
+    for notes, length, gain, bright in [(mel, 0.9, 0.55, 1.0), (bass, 1.6, 0.75, 0.6)]:
+        for b, m in notes:
+            i = int(b * beat * SR)
+            if i >= n:
+                continue
+            p = pluck(midi(m), length, bright)
+            out[i:i + len(p)] += gain * p[:n - i]
+    fade = int(0.4 * SR)
+    out[-fade:] *= np.linspace(1, 0, fade)
+    return out / np.abs(out).max()
+
+
 # ------------------------------------------------------------------ mix
-def main(events_path, out_path):
+def main(events_path, out_path, meme_path=None):
     events = json.load(open(events_path))
+    meme = load_wav(meme_path) if meme_path else None
     tinks = 0
     for k, e in enumerate(events):
         ty, t, x = e['type'], e['t'], e.get('x', 960)
@@ -269,6 +401,34 @@ def main(events_path, out_path):
             place(spin(e['dur'], e['total'], sd), t, 0.22, x)
         elif ty == 'holster':
             place(holster(sd), t - 0.1, 0.38, x, rev=0.15)
+        elif ty == 'youwhat' and meme is not None:
+            place(meme, t, 1.5 / np.abs(meme).max(), x, rev=0.08)
+        elif ty == 'bstep':
+            place(bstep(sd), t, 0.2, x)
+        elif ty == 'gulp':
+            place(gulp(sd), t, 0.45, x)
+        elif ty == 'drip':
+            place(drip(sd), t, 0.1, x)
+        elif ty == 'knock':
+            place(knock(sd), t, 0.05, x)
+        elif ty == 'whoosh':
+            place(whoosh(e['dur'], sd), t, 0.3, x)
+        elif ty == 'scratch':
+            place(scratch(e['dur'], sd), t, 0.24, x)
+        elif ty == 'pop':
+            place(pop(sd), t, 0.22, x)
+        elif ty == 'type':
+            place(typ(sd), t, 0.07, x)
+        elif ty == 'chime':
+            place(chime(sd), t, 0.16, x, rev=0.3)
+        elif ty == 'music':
+            place(music(e['dur']), t, 0.26, x, rev=0.35)
+        elif ty == 'boing':
+            place(boing(sd), t, 0.22, x)
+        elif ty == 'land':
+            place(step(sd), t, 0.14, x)
+        elif ty == 'swish':
+            place(swish(0.18, 400, 3000, sd, attack=0.3), t, 0.12, x)
 
     # stereo reverb: decaying noise impulse response with a few early reflections
     n = int(1.3 * SR)
@@ -297,4 +457,4 @@ def main(events_path, out_path):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)

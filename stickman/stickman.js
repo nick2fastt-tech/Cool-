@@ -9,8 +9,10 @@
 const params = new URLSearchParams(location.search);
 const Q = parseFloat(params.get('q') || '2');
 const NSUB = Math.max(1, parseInt(params.get('sub') || '8', 10));
-const W = Math.round(1920 * Q), H = Math.round(1080 * Q);
-const FPS = 60, DUR = 6, NFRAMES = FPS * DUR, SHUTTER = 0.5;
+const VERT = params.get('layout') === 'vertical';            // 9:16 YouTube Shorts layout
+const DW = VERT ? 1080 : 1920, DH = VERT ? 1920 : 1080;
+const W = Math.round(DW * Q), H = Math.round(DH * Q);
+const FPS = 60, DUR = 21, NFRAMES = FPS * DUR, SHUTTER = 0.5;
 const FLOOR = 880, G = 2300, GS = 0.82;
 const TORSO = 150, HEAD_R = 33, UPPER = 86, FORE = 82, THIGH = 96, SHIN = 96;
 const LIMB_W = 15, TORSO_W = 16, HAND_R = 8.6;
@@ -37,6 +39,8 @@ const E = {
   in2: x => x * x,
   sine: x => -(Math.cos(Math.PI * x) - 1) / 2,
   outQ: x => 1 - Math.pow(1 - x, 5),
+  outBack: x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); },
+  inBack: x => { const c1 = 1.70158, c3 = c1 + 1; return c3 * x * x * x - c1 * x * x; },
 };
 function track(t, keys) {
   if (t <= keys[0][0]) return keys[0][1];
@@ -110,18 +114,31 @@ function recoil(t) {
   for (const s of SHOTS) { const u = t - s.t; if (u >= 0 && u < 0.6) r += (1 - Math.exp(-u / 0.007)) * Math.exp(-u / 0.075) / 0.728; }
   return r;
 }
+const S_WALK0 = 18.35, S_WALK_V = 290, S_L = 60;
+function stickWalk(t) {
+  if (t <= S_WALK0) return null;
+  const d = walkDist(t, S_WALK0, S_WALK_V, 0.4);
+  return { d, phi: d / (2 * S_L), w: clamp((t - S_WALK0) / 0.3) };
+}
 function body(t) {
-  const idleW = clamp(1 - prog(t, 0.25, 0.6) + prog(t, 5.55, 6.0));
+  const wk = stickWalk(t);
+  const idleW = clamp(1 - prog(t, 0.25, 0.6) + prog(t, 5.55, 6.0)) * (wk ? 1 - wk.w : 1);
   const breath = Math.sin(t * 2 * Math.PI / 1.7) * 1.6 * idleW;
   const hip = [
     track(t, [[0.36, 420], [0.66, 416], [5.55, 416], [5.85, 419]]),
     track(t, [[0.18, 686], [0.36, 690], [0.66, 699], [4.12, 699], [4.45, 694], [5.55, 694], [5.85, 686]]) + breath,
   ];
-  const ff = [track(t, [[0.40, 398], [0.60, 350], [5.56, 350], [5.80, 394]]), FLOOR - liftArc(t, 0.40, 0.60, 13) - liftArc(t, 5.56, 5.80, 10)];
-  const nf = [track(t, [[0.46, 444], [0.66, 480], [5.62, 480], [5.86, 446]]), FLOOR - liftArc(t, 0.46, 0.66, 13) - liftArc(t, 5.62, 5.86, 10)];
+  let ff = [track(t, [[0.40, 398], [0.60, 350], [5.56, 350], [5.80, 394]]), FLOOR - liftArc(t, 0.40, 0.60, 13) - liftArc(t, 5.56, 5.80, 10)];
+  let nf = [track(t, [[0.46, 444], [0.66, 480], [5.62, 480], [5.86, 446]]), FLOOR - liftArc(t, 0.46, 0.66, 13) - liftArc(t, 5.62, 5.86, 10)];
+  if (wk) {
+    hip[0] += wk.d;
+    hip[1] -= 5 * (0.5 - 0.5 * Math.cos(4 * Math.PI * wk.phi)) * wk.w;
+    const [fa, fb] = walkFeet(wk.d, S_L, 419, 1, 14), k = clamp((t - S_WALK0) / 0.12);
+    nf = lerpPt(nf, fa, k); ff = lerpPt(ff, fb, k);
+  }
   const r = recoil(t);
-  const lean = track(t, [[0.30, 0], [0.72, 0.11, 'out'], [1.62, 0.11], [1.85, 0.15], [2.60, 0.15], [2.90, 0.11], [4.12, 0.11], [4.45, 0.03], [4.74, 0.03], [4.92, 0.08], [5.40, 0.08], [5.85, 0.0]]) - 0.035 * r;
-  const ho = track(t, [[0.36, [0, 0]], [0.74, [5, 3]], [1.62, [5, 3]], [1.85, [6, 8]], [2.60, [6, 8]], [2.90, [5, 3]], [4.12, [5, 3]], [4.42, [1, -1]], [4.49, [1, -1]], [4.56, [9, 2], 'out'], [4.70, [1, -1]], [4.86, [4, 5]], [5.40, [4, 6]], [5.62, [2, 6]], [5.84, [0, -1]], [5.92, [1.5, 2.5]], [6.0, [0, 0]]]);
+  const lean = track(t, [[0.30, 0], [0.72, 0.11, 'out'], [1.62, 0.11], [1.85, 0.15], [2.60, 0.15], [2.90, 0.11], [4.12, 0.11], [4.45, 0.03], [4.74, 0.03], [4.92, 0.08], [5.40, 0.08], [5.85, 0.0], [8.70, 0], [8.78, -0.045], [9.15, 0], [12.45, 0], [12.8, 0.05], [13.95, 0.05], [14.3, 0.02], [14.45, 0.09], [14.95, 0.09], [15.35, 0.02], [16.45, 0.02], [16.8, 0.05], [18.2, 0.04], [18.6, 0.06]]) - 0.035 * r;
+  const ho = track(t, [[0.36, [0, 0]], [0.74, [5, 3]], [1.62, [5, 3]], [1.85, [6, 8]], [2.60, [6, 8]], [2.90, [5, 3]], [4.12, [5, 3]], [4.42, [1, -1]], [4.49, [1, -1]], [4.56, [9, 2], 'out'], [4.70, [1, -1]], [4.86, [4, 5]], [5.40, [4, 6]], [5.62, [2, 6]], [5.84, [0, -1]], [5.92, [1.5, 2.5]], [6.0, [0, 0]], [7.2, [3, 0]], [8.70, [3, 0]], [8.78, [-3, -2]], [9.2, [2, 1]], [11.9, [3, 2]], [12.6, [6, 8]], [13.95, [6, 8]], [14.3, [3, 3]], [14.45, [7, 9]], [14.95, [7, 9]], [15.4, [3, 1]], [16.5, [4, 0]], [18.3, [3, 0]], [18.6, [2, 0]]]);
   const headOff = [ho[0] - 4 * r, ho[1] - 2.5 * r + breath * 0.3];
   const tor = [Math.sin(lean), -Math.cos(lean)];
   const neck = [hip[0] + tor[0] * TORSO, hip[1] + tor[1] * TORSO];
@@ -231,6 +248,8 @@ function leftHand(t, b, gp) {
   else if (t < 2.82) { const k = E.inOut(prog(t, 2.63, 2.82)); pt = lerpPt(gpt(gp, -48, -54), support, k); top = k < 0.45; }
   else if (t < 4.12) pt = support;
   else if (t < 4.40) pt = lerpPt(support, relax, E.inOut(prog(t, 4.12, 4.40)));
+  const wk = stickWalk(t);
+  if (wk) pt = lerpPt(pt, [b.sh[0] + 8 + 28 * Math.cos(2 * Math.PI * wk.phi), b.sh[1] + 148], wk.w);
   return { pt, top, magB: mb };
 }
 function rightHand(t, b, gp) {
@@ -238,15 +257,27 @@ function rightHand(t, b, gp) {
   const relax = [b.sh[0] + 4 + Math.sin(t * 2.3) * 1.4, b.sh[1] + 150];
   if (t < 0.36) return lerpPt(relax, onGun, E.inOut(prog(t, 0.14, 0.34)));
   if (t < 5.62) return onGun;
-  return lerpPt(onGun, relax, E.inOut(prog(t, 5.62, 5.86)));
+  let pt = lerpPt(onGun, relax, E.inOut(prog(t, 5.62, 5.86)));
+  const rub = E.inOut(prog(t, 12.45, 12.78)) * (1 - E.inOut(prog(t, 13.95, 14.3)));   // sheepish head rub
+  if (rub > 0) {
+    // the hand travels up in front of the face (quadratic curve), then rubs the back of the head
+    const ph = t * 2 * Math.PI * 3.2, P1 = [b.head[0] - HEAD_R * 0.92 + 2.5 * Math.cos(ph), b.head[1] - HEAD_R * 0.2 + 7 * Math.sin(ph)];
+    const C = [b.sh[0] + 92, b.sh[1] - 30], k = rub, u = 1 - k;
+    pt = [u * u * pt[0] + 2 * u * k * C[0] + k * k * P1[0], u * u * pt[1] + 2 * u * k * C[1] + k * k * P1[1]];
+  }
+  const offer = E.inOut(prog(t, 16.5, 16.95)) * (1 - E.inOut(prog(t, 17.95, 18.3)));  // open hand towards the banana
+  if (offer > 0) pt = lerpPt(pt, [b.sh[0] + 118, b.sh[1] + 36], offer);
+  const wk = stickWalk(t);
+  if (wk) pt = lerpPt(pt, [b.sh[0] + 6 - 28 * Math.cos(2 * Math.PI * wk.phi), b.sh[1] + 148], wk.w);
+  return pt;
 }
 function pose(t) {
   const b = body(t), gp = gunPose(t, b), lh = leftHand(t, b, gp);
-  return { t, b, gp, rh: rightHand(t, b, gp), lh: lh.pt, lhTop: lh.top, magB: lh.magB };
+  return { t, b, gp, rh: rightHand(t, b, gp), lh: lh.pt, lhTop: lh.top, magB: lh.magB, rSide: t > 12.35 && t < 14.45 ? 1 : undefined };
 }
 
 // ---------------------------------------------------------------- IK
-function ik2(A, T, l1, l2, pole) {
+function ik2(A, T, l1, l2, pole, side) {
   const dx = T[0] - A[0], dy = T[1] - A[1], d = Math.hypot(dx, dy) || 1e-6;
   const dd = clamp(d, Math.abs(l1 - l2) + 0.5, l1 + l2 - 0.5);
   const ux = dx / d, uy = dy / d, end = [A[0] + ux * dd, A[1] + uy * dd];
@@ -254,7 +285,7 @@ function ik2(A, T, l1, l2, pole) {
   const m1 = [A[0] + l1 * Math.cos(base + ang), A[1] + l1 * Math.sin(base + ang)];
   const m2 = [A[0] + l1 * Math.cos(base - ang), A[1] + l1 * Math.sin(base - ang)];
   const s1 = (m1[0] - A[0]) * pole[0] + (m1[1] - A[1]) * pole[1], s2 = (m2[0] - A[0]) * pole[0] + (m2[1] - A[1]) * pole[1];
-  return { mid: s1 > s2 ? m1 : m2, end };
+  return { mid: side === undefined ? (s1 > s2 ? m1 : m2) : (side > 0 ? m1 : m2), end };
 }
 
 // ---------------------------------------------------------------- camera
@@ -262,14 +293,28 @@ const CAM_KEYS = [
   [0.00, [610, 650, 1.30]], [0.25, [610, 650, 1.30]], [0.88, [1000, 640, 1.0]],
   [1.62, [1000, 640, 1.0]], [1.98, [640, 640, 1.42]], [2.66, [665, 640, 1.42]], [3.12, [1000, 640, 1.0]],
   [4.12, [1000, 640, 1.0]], [4.55, [560, 610, 1.45]], [6.00, [548, 618, 1.58], 'sine'],
+  [6.35, [548, 618, 1.58]], [7.70, [600, 640, 1.2]], [9.80, [610, 640, 1.22]], [11.85, [660, 630, 1.45], 'sine'],
+  [12.40, [440, 560, 2.6]], [14.10, [440, 560, 2.6]], [16.25, [445, 575, 2.45], 'sine'], [16.85, [600, 640, 1.2]],
+  [18.60, [600, 640, 1.2]], [21.00, [700, 640, 1.2], 'sine'],
+];
+// vertical: [x, y, zoom]; y is chosen so the floor sits above the Shorts caption area
+const CAM_KEYS_V = [
+  [0.00, [450, 625, 2.2]], [0.30, [450, 625, 2.2]], [0.85, [520, 601, 1.9]],
+  [1.62, [520, 601, 1.9]], [1.95, [452, 606, 2.3]], [2.66, [458, 606, 2.3]], [3.10, [520, 601, 1.9]],
+  [4.12, [520, 601, 1.9]], [4.55, [445, 649, 2.6]], [6.00, [440, 662, 2.75], 'sine'],
+  [6.35, [440, 662, 2.75]], [7.70, [575, 640, 1.55]], [9.80, [585, 640, 1.58]], [11.85, [655, 632, 1.85], 'sine'],
+  [12.40, [430, 575, 3.2]], [14.10, [430, 575, 3.2]], [16.25, [433, 590, 3.0], 'sine'], [16.85, [575, 640, 1.55]],
+  [18.60, [575, 640, 1.55]], [21.00, [650, 640, 1.55], 'sine'],
 ];
 const JOLTS = [[2.355, 1.4], [2.583, 2.2], [5.60, 1.2]];
 function camera(t) {
-  let [x, y, z] = track(t, CAM_KEYS);
+  let [x, y, z] = track(t, VERT ? CAM_KEYS_V : CAM_KEYS);
   x += 5 * Math.sin(t * 0.8); y += 3 * Math.sin(t * 1.1 + 1);
   let amp = 0, zp = 0;
   for (const s of SHOTS) { const u = t - s.t; if (u >= 0 && u < 0.5) { const ramp = 1 - Math.exp(-u / 0.006); amp += 7 * Math.exp(-u / 0.07) * ramp; zp += 0.014 * Math.exp(-u / 0.06) * ramp; } }
   for (const [tt, a] of JOLTS) { const u = t - tt; if (u >= 0 && u < 0.4) amp += a * Math.exp(-u / 0.06) * (1 - Math.exp(-u / 0.006)); }
+  { const u = t - (T_YW + 0.52); if (u >= 0 && u < 0.6) zp += 0.035 * Math.exp(-u / 0.12) * (1 - Math.exp(-u / 0.01)); }   // punch-in on "WHAT"
+  if (VERT) amp *= 0.7;
   const sx = amp * (Math.sin(t * 97.3) + 0.6 * Math.sin(t * 151.7 + 2)) / 1.6;
   const sy = amp * (Math.sin(t * 89.1 + 1) + 0.6 * Math.sin(t * 137.9 + 4)) / 1.6;
   return { x: x + sx, y: y + sy, z: z * (1 + zp), rot: amp * 0.0012 * Math.sin(t * 73.7 + 3) };
@@ -541,7 +586,7 @@ function drawStick(c, P) {
   const farLeg = ik2(b.hip, [b.ff[0], b.ff[1] - LIMB_W / 2], THIGH, SHIN, [1, 0.1]);
   const nearLeg = ik2(b.hip, [b.nf[0], b.nf[1] - LIMB_W / 2], THIGH, SHIN, [1, 0.1]);
   const farArm = ik2(b.sh, lh, UPPER, FORE, [-0.35, 1]);
-  const nearArm = ik2(b.sh, rh, UPPER, FORE, [-0.35, 1]);
+  const nearArm = ik2(b.sh, rh, UPPER, FORE, [-0.35, 1], P.rSide);
   c.lineCap = 'round'; c.lineJoin = 'round';
   stroke3(c, b.hip, farLeg.mid, farLeg.end, LIMB_W, INK_FAR);
   drawPouch(c, b, magB, t);
@@ -555,6 +600,11 @@ function drawStick(c, P) {
   drawHolster(c, b);
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (lhTop) drawArm(c, b.sh, farArm, INK_FAR);
+  const rubEdge = prog(t, 12.5, 12.65) * (1 - prog(t, 14.1, 14.3));   // white edge so the arm reads over the black head
+  if (rubEdge > 0) {
+    c.save(); c.globalAlpha = rubEdge; stroke3(c, lerpPt(b.sh, nearArm.mid, 0.35), nearArm.mid, nearArm.end, LIMB_W + 6, '#ffffff');
+    c.fillStyle = '#ffffff'; circle(c, nearArm.end[0], nearArm.end[1], HAND_R + 3); c.fill(); c.restore();
+  }
   drawArm(c, b.sh, nearArm, INK);
   drawFinger(c, P);
 }
@@ -762,8 +812,7 @@ function drawFlash(c, s, gp, stage) {
   for (let i = 0; i < 6; i++) { const a = (rr() - 0.5) * 0.7, l0 = 20 + rr() * 30, l1 = l0 + (20 + rr() * 50) * k; line(c, Math.cos(a) * l0, Math.sin(a) * l0, Math.cos(a) * l1, Math.sin(a) * l1); }
   c.restore();
 }
-function drawEffects(c, t) {
-  applyCam(c, camera(t));
+function drawFx(c, t) {
   c.lineCap = 'round';
   for (const s of SHOTS) {
     const u = t - s.t;
@@ -790,22 +839,97 @@ function drawEffects(c, t) {
   }
 }
 
+// ---------------------------------------------------------------- target cam inset (vertical layout)
+const INSET = { x: 50, y: 96, w: 980, h: 520, r: 30 };
+const INSET_KEYS = [[0, [1352, 745, 1.8]], [1.70, [1352, 745, 1.8]], [2.90, [1640, 575, 1.8]]];
+function insetScale(t) {
+  if (!VERT || t < 0.55) return 0;
+  if (t < 0.85) return E.outBack(prog(t, 0.55, 0.85));
+  if (t < 4.30) return 1;
+  if (t < 4.55) return Math.max(0, 1 - E.inBack(prog(t, 4.30, 4.55)));
+  return 0;
+}
+function insetCam(t) {
+  const [x, y, z] = track(t, INSET_KEYS);
+  let amp = 0;
+  for (const s of SHOTS) { const u = t - s.ti; if (u >= 0 && u < 0.4) amp += 4 * Math.exp(-u / 0.06) * (1 - Math.exp(-u / 0.004)); }
+  return { x: x + amp * Math.sin(t * 91.3), y: y + amp * Math.sin(t * 83.1 + 1.3), z };
+}
+function insetFrame(c, s) {   // design-unit transform including the pop-in scale
+  const cx = INSET.x + INSET.w / 2, cy = INSET.y + INSET.h / 2;
+  c.setTransform(Q, 0, 0, Q, 0, 0); c.translate(cx, cy); c.scale(s, s); c.translate(-cx, -cy);
+}
+function insetWorld(c, t) {
+  const ic = insetCam(t), cx = INSET.x + INSET.w / 2, cy = INSET.y + INSET.h / 2;
+  c.translate(cx, cy); c.scale(ic.z, ic.z); c.translate(-ic.x, -ic.y);
+}
+function insetPath(c) { rrect(c, INSET.x, INSET.y, INSET.w, INSET.h, INSET.r); }
+function drawInset(c, t, P) {
+  const s = insetScale(t);
+  if (s <= 0.001) return;
+  c.save(); insetFrame(c, s);
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.28)'; c.shadowBlur = 34 * Q * s; c.shadowOffsetY = 10 * Q * s;
+  insetPath(c); c.fillStyle = '#ffffff'; c.fill(); c.restore();
+  insetPath(c); c.clip(); insetWorld(c, t); drawWorld(c, t, P);
+  c.restore();
+}
+function drawInsetChrome(c, t, s) {
+  c.save(); insetFrame(c, s);
+  insetPath(c); c.lineWidth = 6; c.strokeStyle = '#151515'; c.stroke();
+  const px = INSET.x + 22, py = INSET.y + 22;
+  c.font = 'bold 25px "DejaVu Sans", sans-serif'; c.textBaseline = 'middle';
+  rrect(c, px, py, 252, 48, 24); c.fillStyle = 'rgba(14,14,14,0.86)'; c.fill();
+  c.fillStyle = Math.floor(t * 2.4) % 2 === 0 ? '#ff3b30' : 'rgba(255,59,48,0.3)'; circle(c, px + 26, py + 24, 9.5); c.fill();
+  c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.fillText('TARGET CAM', px + 46, py + 25);
+  let hits = 0, last = -9;
+  for (const sh of SHOTS) if (t >= sh.ti) { hits++; last = sh.ti; }
+  const pop = 1 + 0.22 * pulse(t - last, 0.2), bw = 196;
+  c.translate(INSET.x + INSET.w - 22 - bw / 2, py + 24); c.scale(pop, pop);
+  rrect(c, -bw / 2, -24, bw, 48, 24); c.fillStyle = hits === SHOTS.length ? 'rgba(24,150,64,0.94)' : 'rgba(14,14,14,0.86)'; c.fill();
+  c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.fillText(`HITS ${hits}/${SHOTS.length}`, 0, 1);
+  c.restore();
+}
+function drawEffects(c, t) {
+  const s = insetScale(t);
+  c.save();
+  if (s > 0.001) {   // keep main-view flashes off the inset
+    const cx = INSET.x + INSET.w / 2, cy = INSET.y + INSET.h / 2, p = new Path2D();
+    p.rect(0, 0, DW, DH); p.roundRect(cx - INSET.w * s / 2, cy - INSET.h * s / 2, INSET.w * s, INSET.h * s, INSET.r * s);
+    c.setTransform(Q, 0, 0, Q, 0, 0); c.clip(p, 'evenodd');
+  }
+  applyCam(c, camera(t)); drawFx(c, t);
+  c.restore();
+  if (s > 0.001) {
+    c.save(); insetFrame(c, s); insetPath(c); c.clip(); insetWorld(c, t); drawFx(c, t); c.restore();
+    drawInsetChrome(c, t, s);
+  }
+  drawBubbles(c, t);
+}
+
 // ---------------------------------------------------------------- scene
-function drawScene(c, t) {
-  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
-  applyCam(c, camera(t));
+function drawWorld(c, t, P) {
   drawFloor(c);
   drawTargetStand(c); drawPaper(c, t);
   drawCrate(c); drawBottles(c, t);
-  const P = pose(t);
+  const B = bananaPose(t);
   drawStickShadow(c, P);
+  drawBananaShadow(c, B);
   drawStick(c, P);
+  drawBanana(c, B, t);
+  drawSweat(c, t, P, B);
   drawBodies(c, t);
   drawSparks(c, t);
   drawSmoke(c, t);
   drawSpinArcs(c, P);
   drawBlow(c, P, t);
+}
+function drawScene(c, t) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+  const P = pose(t);
+  applyCam(c, camera(t));
+  drawWorld(c, t, P);
+  drawInset(c, t, P);
 }
 
 // ---------------------------------------------------------------- precompute physics, particles, sound cues
@@ -901,6 +1025,7 @@ function init() {
     { type: 'step', t: 5.80, x: 390 }, { type: 'step', t: 5.86, x: 450 },
   ];
   for (const s of SHOTS) { cues.push({ type: 'shot', t: s.t, x: s.muzzle[0] }); cues.push({ type: s.kind === 'bottle' ? 'glass' : 'paper', t: s.ti, x: s.hit[0] }); }
+  scene2Init(cues);
   window.EVENTS = cues.concat(PHYS_EVENTS).sort((a, b) => a.t - b.t);
 }
 
@@ -918,5 +1043,4 @@ window.renderFrame = function (f) {
   drawEffects(ctx, t);
   return true;
 };
-try { init(); window.renderFrame(0); window.READY = true; }
-catch (e) { window.ERROR = String(e && e.stack || e); console.error(window.ERROR); }
+// boot happens in index.html once scene2.js and the fonts are loaded
