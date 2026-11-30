@@ -1,0 +1,97 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stickman Backflip</title>
+<style>html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+'use strict';
+// Black stickman backflip, white background. Design space 1080x1920, rendered at scale Q.
+const Q = parseFloat(new URLSearchParams(location.search).get('q') || '2');
+const DW = 1080, DH = 1920, W = DW * Q, H = DH * Q, FPS = 60, DUR = 3.2, NSUB = 8, SHUTTER = 0.5;
+const FLOOR = 880, TORSO = 150, HEAD_R = 33, UP = 86, FO = 82, TH = 96, SH = 96, LW = 15;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+const tctx = tmp.getContext('2d');
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const inOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const D = Math.PI / 180;
+
+// keyframes: lean, front thigh/knee, back thigh/knee, front shoulder/elbow, back shoulder/elbow (degrees)
+const K = (t, p) => ({ t, p });
+const STAND = [0, 4, 4, -6, 4, 8, 12, -6, 10];
+const KEYS = [
+  K(0.00, STAND), K(0.55, STAND),
+  K(0.95, [35, 95, 125, 88, 120, -70, 10, -80, 10]),     // crouch, arms back
+  K(1.08, [-5, 2, 2, -2, 2, 175, 5, 170, 5]),           // explode up, arms swing overhead
+  K(1.30, [0, 125, 150, 118, 148, 70, 70, 60, 75]),      // tuck
+  K(1.55, [0, 125, 150, 118, 148, 70, 70, 60, 75]),
+  K(1.75, [0, 40, 50, 34, 45, 100, 20, 95, 20]),         // open up
+  K(1.86, [10, 35, 45, 30, 40, 95, 15, 90, 15]),         // touch down
+  K(2.05, [30, 85, 110, 80, 105, 85, 20, 80, 20]),       // absorb
+  K(2.50, [0, 4, 4, -6, 4, 160, 5, 150, 5]),             // stand tall, arms up
+  K(3.20, [0, 4, 4, -6, 4, 160, 5, 150, 5]),
+];
+const T_OFF = 1.08, T_LAND = 1.86, X0 = 430, X1 = 395;
+function poseAt(t) {
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
+  const a = KEYS[i], b = KEYS[i + 1], k = inOut(prog(t, a.t, b.t));
+  const p = a.p.map((v, j) => lerp(v, b.p[j], k));
+  return { lean: p[0], tF: p[1], kF: p[2], tB: p[3], kB: p[4], sF: p[5], eF: p[6], sB: p[7], eB: p[8] };
+}
+const dir = a => [Math.sin(a * D), Math.cos(a * D)];   // angle from straight down, + = forward
+function local(p) {   // joint positions relative to the hip, body upright, facing +x
+  const leg = (t, k) => { const a = dir(t), b = dir(t - k); return [[a[0] * TH, a[1] * TH], [a[0] * TH + b[0] * SH, a[1] * TH + b[1] * SH]]; };
+  const arm = (s, e) => { const a = dir(s), b = dir(s + e); return [[a[0] * UP, -135 + a[1] * UP], [a[0] * UP + b[0] * FO, -135 + a[1] * UP + b[1] * FO]]; };
+  return { neck: [0, -TORSO], sh: [0, -135], head: [0, -TORSO - HEAD_R - 6], lF: leg(p.tF, p.kF), lB: leg(p.tB, p.kB), aF: arm(p.sF, p.eF), aB: arm(p.sB, p.eB) };
+}
+const rot = (v, r) => { const c = Math.cos(r * D), s = Math.sin(r * D); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
+function groundHip(p, rotDeg, anchor) {   // place the hip so the lowest foot touches the floor
+  const L = local(p), fF = rot(L.lF[1], rotDeg), fB = rot(L.lB[1], rotDeg);
+  return [anchor - (fF[0] + fB[0]) / 2, FLOOR - LW / 2 - Math.max(fF[1], fB[1])];
+}
+function skeleton(t) {
+  const p = poseAt(t);
+  let r = p.lean, hip;
+  if (t < T_OFF) hip = groundHip(p, r, X0);
+  else if (t > T_LAND) hip = groundHip(p, r, X1);
+  else {
+    const u = prog(t, T_OFF, T_LAND);
+    r = p.lean - 360 * inOut(u);
+    const h0 = groundHip(poseAt(T_OFF), poseAt(T_OFF).lean, X0), h1 = groundHip(poseAt(T_LAND), poseAt(T_LAND).lean, X1);
+    hip = [lerp(h0[0], h1[0], u), lerp(h0[1], h1[1], u) - 300 * 4 * u * (1 - u)];
+  }
+  const L = local(p), w = v => { const q = rot(v, r); return [hip[0] + q[0], hip[1] + q[1]]; };
+  return { hip, neck: w(L.neck), sh: w(L.sh), head: w(L.head), lF: L.lF.map(w), lB: L.lB.map(w), aF: L.aF.map(w), aB: L.aB.map(w) };
+}
+function camera() { const z = 1.9; return { x: 400, y: 880 - (1500 - 960) / z, z }; }
+function drawScene(c, t) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+  const cam = camera();
+  c.setTransform(Q * cam.z, 0, 0, Q * cam.z, W / 2 - cam.x * Q * cam.z, H / 2 - cam.y * Q * cam.z);
+  const g = c.createLinearGradient(0, FLOOR, 0, FLOOR + 500); g.addColorStop(0, '#f3f3f3'); g.addColorStop(1, '#fcfcfc');
+  c.fillStyle = g; c.fillRect(-500, FLOOR, 2000, 800);
+  c.strokeStyle = '#d2d2d2'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-500, FLOOR); c.lineTo(1500, FLOOR); c.stroke();
+  const S = skeleton(t), air = clamp((FLOOR - 160 - S.hip[1]) / 300 + 0.45);
+  c.save(); c.translate(S.hip[0], FLOOR + 1); c.scale(1, 0.12);
+  const sg = c.createRadialGradient(0, 0, 0, 0, 0, 80 - 30 * air); sg.addColorStop(0, `rgba(0,0,0,${0.2 * (1 - 0.6 * air)})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 80, 0, 7); c.fill(); c.restore();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  const limb = (a, pts, col) => { c.strokeStyle = col; c.lineWidth = LW; c.beginPath(); c.moveTo(a[0], a[1]); pts.forEach(q => c.lineTo(q[0], q[1])); c.stroke(); };
+  limb(S.hip, S.lB, '#1f1f1f'); limb(S.sh, S.aB, '#1f1f1f');
+  c.fillStyle = '#1f1f1f'; c.beginPath(); c.arc(S.aB[1][0], S.aB[1][1], 8.6, 0, 7); c.fill();
+  limb(S.hip, [S.neck], '#0a0a0a'); c.lineWidth = 16;
+  c.fillStyle = '#0a0a0a'; c.beginPath(); c.arc(S.head[0], S.head[1], HEAD_R, 0, 7); c.fill();
+  limb(S.hip, S.lF, '#0a0a0a'); limb(S.sh, S.aF, '#0a0a0a');
+  c.beginPath(); c.arc(S.aF[1][0], S.aF[1][1], 8.6, 0, 7); c.fill();
+}
+window.renderFrame = f => {
+  const t = f / FPS;
+  for (let k = 0; k < NSUB; k++) {
+    drawScene(tctx, t + ((k + 0.5) / NSUB - 0.5) * SHUTTER / FPS);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 / (k + 1); ctx.drawImage(tmp, 0, 0);
+  }
+  ctx.globalAlpha = 1;
+};
+window.NFRAMES = Math.round(DUR * FPS);
+window.renderFrame(0); window.READY = true;
+</script></body></html>
