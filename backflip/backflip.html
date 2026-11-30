@@ -1,13 +1,17 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Stickman Backflip</title>
-<style>html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block}</style></head>
+<html><head><meta charset="utf-8"><title>Backflip Test</title>
+<style>
+@font-face { font-family: InterX; src: url("file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"); font-weight: 800; }
+html,body{margin:0;background:#fff;overflow:hidden}canvas{display:block}
+</style></head>
 <body><canvas id="c"></canvas>
 <script>
 'use strict';
-// Black stickman backflip, white background. Design space 1080x1920, rendered at scale Q.
+// "Backflip Test": black stickman backflip on white, 16:9, with a slow-motion ramp through the flip.
 const Q = parseFloat(new URLSearchParams(location.search).get('q') || '2');
-const DW = 1080, DH = 1920, W = DW * Q, H = DH * Q, FPS = 60, DUR = 3.2, NSUB = 8, SHUTTER = 0.5;
-const FLOOR = 880, TORSO = 150, HEAD_R = 33, UP = 86, FO = 82, TH = 96, SH = 96, LW = 15;
+const DW = 1920, DH = 1080, W = DW * Q, H = DH * Q, FPS = 60, NSUB = 8, SHUTTER = 0.5;
+const FLOOR = 880, TORSO = 150, HEAD_R = 33, UP = 86, FO = 82, TH = 96, SH = 96, FOOT = 19, LW = 15;
+const INK = '#0a0a0a', INK_FAR = '#1f1f1f';
 const cv = document.getElementById('c'); cv.width = W; cv.height = H;
 const ctx = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
 const tctx = tmp.getContext('2d');
@@ -15,83 +19,165 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, k)
 const prog = (t, a, b) => clamp((t - a) / (b - a));
 const inOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const D = Math.PI / 180;
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, R = (a, b) => a + (b - a) * rnd();
 
-// keyframes: lean, front thigh/knee, back thigh/knee, front shoulder/elbow, back shoulder/elbow (degrees)
-const K = (t, p) => ({ t, p });
-const STAND = [0, 4, 4, -6, 4, 8, 12, -6, 10];
+// ---------------------------------------------------------------- pose keys (animation time)
+// lean, front thigh/knee/foot, back thigh/knee/foot, front shoulder/elbow, back shoulder/elbow (degrees)
+const STAND = [0, 3, 4, 90, -5, 4, 90, 6, 12, -6, 10];
+const ARMS_UP = [0, 3, 4, 90, -5, 4, 90, 165, 5, 155, 8];
+const TUCK = [0, 128, 152, 140, 120, 150, 140, 65, 75, 55, 80];
 const KEYS = [
-  K(0.00, STAND), K(0.55, STAND),
-  K(0.95, [35, 95, 125, 88, 120, -70, 10, -80, 10]),     // crouch, arms back
-  K(1.08, [-5, 2, 2, -2, 2, 175, 5, 170, 5]),           // explode up, arms swing overhead
-  K(1.30, [0, 125, 150, 118, 148, 70, 70, 60, 75]),      // tuck
-  K(1.55, [0, 125, 150, 118, 148, 70, 70, 60, 75]),
-  K(1.75, [0, 40, 50, 34, 45, 100, 20, 95, 20]),         // open up
-  K(1.86, [10, 35, 45, 30, 40, 95, 15, 90, 15]),         // touch down
-  K(2.05, [30, 85, 110, 80, 105, 85, 20, 80, 20]),       // absorb
-  K(2.50, [0, 4, 4, -6, 4, 160, 5, 150, 5]),             // stand tall, arms up
-  K(3.20, [0, 4, 4, -6, 4, 160, 5, 150, 5]),
+  [0.00, STAND], [0.30, STAND],
+  [0.55, [-3, 12, 18, 92, 6, 16, 92, 70, 20, 60, 20]],          // arms float forward, small dip
+  [0.85, [32, 92, 118, 80, 86, 112, 80, -75, 8, -85, 8]],       // deep load, arms back
+  [1.00, [-8, 0, 0, 160, -4, 2, 160, 178, 4, 172, 4]],          // full extension on the toes
+  [1.12, [0, 30, 40, 150, 24, 35, 150, 160, 20, 155, 22]],
+  [1.24, TUCK], [1.48, TUCK],
+  [1.60, [0, 45, 55, 110, 38, 50, 110, 110, 20, 100, 20]],      // open, spot the floor
+  [1.74, [8, 30, 40, 95, 25, 36, 95, 100, 15, 92, 15]],         // touch down
+  [1.90, [30, 88, 112, 85, 82, 108, 85, 80, 25, 75, 25]],       // absorb
+  [2.08, [12, 45, 60, 88, 40, 55, 88, 70, 30, 60, 30]],         // rebound
+  [2.55, ARMS_UP], [3.05, ARMS_UP], [3.45, STAND], [3.90, STAND],
 ];
-const T_OFF = 1.08, T_LAND = 1.86, X0 = 430, X1 = 395;
-function poseAt(t) {
-  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
-  const a = KEYS[i], b = KEYS[i + 1], k = inOut(prog(t, a.t, b.t));
-  const p = a.p.map((v, j) => lerp(v, b.p[j], k));
-  return { lean: p[0], tF: p[1], kF: p[2], tB: p[3], kB: p[4], sF: p[5], eF: p[6], sB: p[7], eB: p[8] };
+const T_OFF = 1.00, T_LAND = 1.74, T_END = 3.90, X0 = 430, X1 = 400, APEX = 270;
+function channel(t, j) {   // cubic Hermite through the keys (Catmull-Rom style tangents)
+  let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const k0 = KEYS[Math.max(0, i - 1)], k1 = KEYS[i], k2 = KEYS[i + 1], k3 = KEYS[Math.min(KEYS.length - 1, i + 2)];
+  const h = k2[0] - k1[0], u = clamp((t - k1[0]) / h);
+  const m1 = i === 0 ? 0 : (k2[1][j] - k0[1][j]) / (k2[0] - k0[0]) * h;
+  const m2 = i + 2 >= KEYS.length ? 0 : (k3[1][j] - k1[1][j]) / (k3[0] - k1[0]) * h;
+  const p1 = k1[1][j], p2 = k2[1][j];
+  if (p1 === p2) return p1;
+  const u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2;
 }
-const dir = a => [Math.sin(a * D), Math.cos(a * D)];   // angle from straight down, + = forward
-function local(p) {   // joint positions relative to the hip, body upright, facing +x
-  const leg = (t, k) => { const a = dir(t), b = dir(t - k); return [[a[0] * TH, a[1] * TH], [a[0] * TH + b[0] * SH, a[1] * TH + b[1] * SH]]; };
+function poseAt(t) {
+  const p = KEYS[0][1].map((_, j) => channel(t, j));
+  const br = Math.sin(t * 2 * Math.PI / 1.6) * (1 - prog(t, 0.3, 0.5) + prog(t, 3.4, 3.9));
+  return { lean: p[0], tF: p[1], kF: p[2] + br * 2, fF: p[3], tB: p[4], kB: p[5] + br * 2, fB: p[6], sF: p[7] + br * 2, eF: p[8], sB: p[9] + br * 2, eB: p[10] };
+}
+const dir = a => [Math.sin(a * D), Math.cos(a * D)];
+function local(p) {
+  const leg = (t, k, f) => { const a = dir(t), b = dir(t - k), c = dir(t - k + f); const kn = [a[0] * TH, a[1] * TH], an = [kn[0] + b[0] * SH, kn[1] + b[1] * SH]; return [kn, an, [an[0] + c[0] * FOOT, an[1] + c[1] * FOOT]]; };
   const arm = (s, e) => { const a = dir(s), b = dir(s + e); return [[a[0] * UP, -135 + a[1] * UP], [a[0] * UP + b[0] * FO, -135 + a[1] * UP + b[1] * FO]]; };
-  return { neck: [0, -TORSO], sh: [0, -135], head: [0, -TORSO - HEAD_R - 6], lF: leg(p.tF, p.kF), lB: leg(p.tB, p.kB), aF: arm(p.sF, p.eF), aB: arm(p.sB, p.eB) };
+  return { neck: [0, -TORSO], sh: [0, -135], head: [0, -TORSO - HEAD_R - 6], lF: leg(p.tF, p.kF, p.fF), lB: leg(p.tB, p.kB, p.fB), aF: arm(p.sF, p.eF), aB: arm(p.sB, p.eB) };
 }
 const rot = (v, r) => { const c = Math.cos(r * D), s = Math.sin(r * D); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
-function groundHip(p, rotDeg, anchor) {   // place the hip so the lowest foot touches the floor
-  const L = local(p), fF = rot(L.lF[1], rotDeg), fB = rot(L.lB[1], rotDeg);
-  return [anchor - (fF[0] + fB[0]) / 2, FLOOR - LW / 2 - Math.max(fF[1], fB[1])];
+function groundHip(p, r, anchor) {
+  const L = local(p), pts = [L.lF[1], L.lF[2], L.lB[1], L.lB[2]].map(v => rot(v, r));
+  return [anchor - (pts[0][0] + pts[2][0]) / 2, FLOOR - LW / 2 - Math.max(...pts.map(v => v[1]))];
 }
+// rotation speeds up when tucked (smaller moment of inertia)
+const SPIN = (() => { const n = 400, acc = [0]; for (let i = 1; i <= n; i++) { const t = lerp(T_OFF, T_LAND, (i - 0.5) / n); acc.push(acc[i - 1] + 0.3 + clamp((poseAt(t).tF - 30) / 90)); } return acc.map(v => v / acc[n]); })();
+const spinAt = u => { const f = clamp(u) * 400, i = Math.min(399, Math.floor(f)); return lerp(SPIN[i], SPIN[i + 1], f - i); };
+const H0 = groundHip(poseAt(T_OFF), poseAt(T_OFF).lean, X0), H1 = groundHip(poseAt(T_LAND), poseAt(T_LAND).lean, X1);
 function skeleton(t) {
   const p = poseAt(t);
   let r = p.lean, hip;
   if (t < T_OFF) hip = groundHip(p, r, X0);
   else if (t > T_LAND) hip = groundHip(p, r, X1);
-  else {
-    const u = prog(t, T_OFF, T_LAND);
-    r = p.lean - 360 * inOut(u);
-    const h0 = groundHip(poseAt(T_OFF), poseAt(T_OFF).lean, X0), h1 = groundHip(poseAt(T_LAND), poseAt(T_LAND).lean, X1);
-    hip = [lerp(h0[0], h1[0], u), lerp(h0[1], h1[1], u) - 300 * 4 * u * (1 - u)];
-  }
+  else { const u = prog(t, T_OFF, T_LAND); r = p.lean - 360 * spinAt(u); hip = [lerp(H0[0], H1[0], u), lerp(H0[1], H1[1], u) - APEX * 4 * u * (1 - u)]; }
   const L = local(p), w = v => { const q = rot(v, r); return [hip[0] + q[0], hip[1] + q[1]]; };
   return { hip, neck: w(L.neck), sh: w(L.sh), head: w(L.head), lF: L.lF.map(w), lB: L.lB.map(w), aF: L.aF.map(w), aB: L.aB.map(w) };
 }
-function camera() { const z = 1.9; return { x: 400, y: 880 - (1500 - 960) / z, z }; }
+
+// ---------------------------------------------------------------- slow-motion time remap
+const speed = t => 1 - 0.68 * Math.pow(Math.sin(Math.PI * prog(t, 1.08, 1.66)), 2);
+const MAP = (() => { const dt = 1 / 4000, tau = [0]; for (let t = dt; t <= T_END + 1e-9; t += dt) tau.push(tau[tau.length - 1] + dt / speed(t - dt / 2)); return { dt, tau }; })();
+const VDUR = MAP.tau[MAP.tau.length - 1];
+function animTime(v) {   // video time -> animation time
+  const a = MAP.tau; let lo = 0, hi = a.length - 1;
+  if (v <= 0) return 0; if (v >= a[hi]) return T_END;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] < v) lo = m; else hi = m; }
+  return (lo + (v - a[lo]) / (a[hi] - a[lo])) * MAP.dt;
+}
+const videoTime = t => MAP.tau[Math.min(MAP.tau.length - 1, Math.round(t / MAP.dt))];
+
+// ---------------------------------------------------------------- dust (animation time)
+const DUST = [];
+for (const [t0, x, n, sp] of [[T_OFF, X0, 10, 160], [T_LAND, X1, 16, 260]]) {
+  for (let i = 0; i < n; i++) { const s = rnd() < 0.5 ? -1 : 1; DUST.push({ t0, x, vx: s * R(0.3, 1) * sp, vy: -R(5, 40), r0: R(6, 12), r1: R(26, 48), life: R(0.5, 0.9), kind: 'puff' }); }
+  for (let i = 0; i < n; i++) { const s = rnd() < 0.5 ? -1 : 1; DUST.push({ t0, x: x + s * R(0, 20), vx: s * R(60, 220), vy: -R(120, 320), life: R(0.35, 0.6), r0: R(1.5, 3), kind: 'speck' }); }
+}
+function drawDust(c, t) {
+  for (const d of DUST) {
+    const u = t - d.t0; if (u < 0 || u > d.life) continue;
+    const k = u / d.life;
+    if (d.kind === 'puff') {
+      const x = d.x + d.vx * (1 - Math.exp(-4 * u)) / 4, y = FLOOR - 6 + d.vy * u, r = lerp(d.r0, d.r1, 1 - Math.pow(1 - k, 2));
+      const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(170,165,155,${0.35 * (1 - k)})`); g.addColorStop(1, 'rgba(170,165,155,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    } else {
+      const x = d.x + d.vx * u, y = FLOOR - 4 + d.vy * u + 0.5 * 2300 * u * u;
+      if (y > FLOOR) continue;
+      c.fillStyle = `rgba(110,105,95,${1 - k})`; c.beginPath(); c.arc(x, y, d.r0, 0, 7); c.fill();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- camera
+const CAM = [[0, [430, 560, 1.12]], [0.85, [430, 578, 1.2]], [1.0, [428, 560, 1.16]], [1.37, [418, 495, 1.1]], [1.74, [410, 560, 1.15]], [2.2, [410, 572, 1.2]], [3.9, [410, 578, 1.27]]];
+function camera(t) {
+  let i = 0; while (i < CAM.length - 2 && t > CAM[i + 1][0]) i++;
+  const k = inOut(prog(t, CAM[i][0], CAM[i + 1][0])), c = CAM[i][1].map((v, j) => lerp(v, CAM[i + 1][1][j], k));
+  const u = t - T_LAND, a = u > 0 ? 7 * Math.exp(-u / 0.09) * (1 - Math.exp(-u / 0.006)) : 0;
+  return { x: c[0] + a * Math.sin(t * 90), y: c[1] + a * Math.sin(t * 77 + 1), z: c[2] * (1 + 0.012 * (u > 0 ? Math.exp(-u / 0.08) : 0)) };
+}
+
+// ---------------------------------------------------------------- drawing
+function drawFigure(c, S, alpha, far = INK_FAR, near = INK) {
+  c.save(); c.globalAlpha = alpha; c.lineCap = 'round'; c.lineJoin = 'round';
+  const limb = (a, pts, col, w = LW) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(a[0], a[1]); pts.forEach(q => c.lineTo(q[0], q[1])); c.stroke(); };
+  const hand = (p, col) => { c.fillStyle = col; c.beginPath(); c.arc(p[0], p[1], 8.6, 0, 7); c.fill(); };
+  limb(S.hip, S.lB.slice(0, 2), far); limb(S.lB[1], [S.lB[2]], far, 13);
+  limb(S.sh, S.aB, far); hand(S.aB[1], far);
+  limb(S.hip, [S.neck], near, 16);
+  c.fillStyle = near; c.beginPath(); c.arc(S.head[0], S.head[1], HEAD_R, 0, 7); c.fill();
+  limb(S.hip, S.lF.slice(0, 2), near); limb(S.lF[1], [S.lF[2]], near, 13);
+  limb(S.sh, S.aF, near); hand(S.aF[1], near);
+  c.restore();
+}
 function drawScene(c, t) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-  const cam = camera();
+  const cam = camera(t);
   c.setTransform(Q * cam.z, 0, 0, Q * cam.z, W / 2 - cam.x * Q * cam.z, H / 2 - cam.y * Q * cam.z);
-  const g = c.createLinearGradient(0, FLOOR, 0, FLOOR + 500); g.addColorStop(0, '#f3f3f3'); g.addColorStop(1, '#fcfcfc');
-  c.fillStyle = g; c.fillRect(-500, FLOOR, 2000, 800);
-  c.strokeStyle = '#d2d2d2'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-500, FLOOR); c.lineTo(1500, FLOOR); c.stroke();
-  const S = skeleton(t), air = clamp((FLOOR - 160 - S.hip[1]) / 300 + 0.45);
-  c.save(); c.translate(S.hip[0], FLOOR + 1); c.scale(1, 0.12);
-  const sg = c.createRadialGradient(0, 0, 0, 0, 0, 80 - 30 * air); sg.addColorStop(0, `rgba(0,0,0,${0.2 * (1 - 0.6 * air)})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 80, 0, 7); c.fill(); c.restore();
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  const limb = (a, pts, col) => { c.strokeStyle = col; c.lineWidth = LW; c.beginPath(); c.moveTo(a[0], a[1]); pts.forEach(q => c.lineTo(q[0], q[1])); c.stroke(); };
-  limb(S.hip, S.lB, '#1f1f1f'); limb(S.sh, S.aB, '#1f1f1f');
-  c.fillStyle = '#1f1f1f'; c.beginPath(); c.arc(S.aB[1][0], S.aB[1][1], 8.6, 0, 7); c.fill();
-  limb(S.hip, [S.neck], '#0a0a0a'); c.lineWidth = 16;
-  c.fillStyle = '#0a0a0a'; c.beginPath(); c.arc(S.head[0], S.head[1], HEAD_R, 0, 7); c.fill();
-  limb(S.hip, S.lF, '#0a0a0a'); limb(S.sh, S.aF, '#0a0a0a');
-  c.beginPath(); c.arc(S.aF[1][0], S.aF[1][1], 8.6, 0, 7); c.fill();
+  const g = c.createLinearGradient(0, FLOOR, 0, FLOOR + 400); g.addColorStop(0, '#f2f2f2'); g.addColorStop(1, '#fcfcfc');
+  c.fillStyle = g; c.fillRect(-1500, FLOOR, 4000, 900);
+  c.strokeStyle = '#d0d0d0'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-1500, FLOOR); c.lineTo(2500, FLOOR); c.stroke();
+  const S = skeleton(t), hgt = clamp((H0[1] - S.hip[1]) / APEX);
+  c.save(); c.translate(S.hip[0], FLOOR + 1); c.scale(1, 0.11);
+  const sg = c.createRadialGradient(0, 0, 0, 0, 0, 90 - 35 * hgt); sg.addColorStop(0, `rgba(0,0,0,${0.22 * (1 - 0.65 * hgt)})`); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = sg; c.beginPath(); c.arc(0, 0, 90, 0, 7); c.fill(); c.restore();
+  drawDust(c, t);
+  if (t > T_OFF && t < T_LAND + 0.15)   // ghost trail
+    for (let k = 4; k >= 1; k--) { const tg = t - k * 0.035; if (tg > T_OFF - 0.02) drawFigure(c, skeleton(tg), 0.1 * (1 - k / 5) * (1 - prog(t, T_LAND, T_LAND + 0.15)), '#000', '#000'); }
+  drawFigure(c, S, 1);
+}
+function drawLabel(c, v) {
+  const a = clamp((v - 0.15) / 0.35), s = 1 - Math.pow(1 - a, 3);
+  c.save(); c.setTransform(Q, 0, 0, Q, 0, 0); c.globalAlpha = a;
+  c.font = '800 54px InterX, sans-serif'; c.textAlign = 'right'; c.textBaseline = 'alphabetic';
+  const text = 'BACKFLIP TEST', x = DW - 70 + (1 - s) * 40, y = DH - 70, w = c.measureText(text).width;
+  c.fillStyle = '#e53935'; c.fillRect(x - w - 28, y - 44, 9, 50);
+  c.fillStyle = '#0a0a0a'; c.fillText(text, x, y);
+  c.restore();
 }
 window.renderFrame = f => {
-  const t = f / FPS;
+  const v = f / FPS;
   for (let k = 0; k < NSUB; k++) {
-    drawScene(tctx, t + ((k + 0.5) / NSUB - 0.5) * SHUTTER / FPS);
+    drawScene(tctx, animTime(v + ((k + 0.5) / NSUB - 0.5) * SHUTTER / FPS));
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 / (k + 1); ctx.drawImage(tmp, 0, 0);
   }
   ctx.globalAlpha = 1;
+  drawLabel(ctx, v);
 };
-window.NFRAMES = Math.round(DUR * FPS);
-window.renderFrame(0); window.READY = true;
+window.DW = DW; window.DH = DH;
+window.NFRAMES = Math.floor(VDUR * FPS);
+// sound cues in video time
+window.CUES = [
+  ['rustle', 0.38], ['swish', 0.5], ['rustle', 0.72], ['swing', 0.86], ['push', 0.98], ['spin', T_OFF + 0.03], ['land', T_LAND], ['dust', T_LAND + 0.01],
+  ['step', 2.06], ['rustle', 2.35], ['rustle', 3.2],
+].map(([type, t]) => ({ type, t: +videoTime(t).toFixed(4), dur: type === 'spin' ? +(videoTime(T_LAND) - videoTime(T_OFF + 0.03)).toFixed(4) : undefined }));
+window.VDUR = VDUR;
+document.fonts.load('800 54px InterX').catch(() => {}).then(() => { window.renderFrame(0); window.READY = true; });
 </script></body></html>
