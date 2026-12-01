@@ -1,0 +1,240 @@
+[
+ {
+  "type": "step",
+  "t": 0.7937
+ },
+ {
+  "type": "step",
+  "t": 1.1125
+ },
+ {
+  "type": "step",
+  "t": 1.4313
+ },
+ {
+  "type": "step",
+  "t": 1.75
+ },
+ {
+  "type": "step",
+  "t": 2.0688
+ },
+ {
+  "type": "step",
+  "t": 2.3875
+ },
+ {
+  "type": "step",
+  "t": 2.7063
+ },
+ {
+  "type": "step",
+  "t": 3.3
+ },
+ {
+  "type": "tts_ugly",
+  "t": 3.55
+ },
+ {
+  "type": "shock",
+  "t": 4.72
+ },
+ {
+  "type": "growl",
+  "t": 5,
+  "dur": 1.3
+ },
+ {
+  "type": "hiss",
+  "t": 5.1
+ },
+ {
+  "type": "hiss",
+  "t": 5.21
+ },
+ {
+  "type": "hiss",
+  "t": 5.32
+ },
+ {
+  "type": "hiss",
+  "t": 5.43
+ },
+ {
+  "type": "stomp",
+  "t": 5.45
+ },
+ {
+  "type": "hiss",
+  "t": 5.54
+ },
+ {
+  "type": "hiss",
+  "t": 5.65
+ },
+ {
+  "type": "hiss",
+  "t": 5.76
+ },
+ {
+  "type": "hiss",
+  "t": 5.87
+ },
+ {
+  "type": "hiss",
+  "t": 5.98
+ },
+ {
+  "type": "hiss",
+  "t": 6.09
+ },
+ {
+  "type": "pop",
+  "t": 6.5
+ },
+ {
+  "type": "swish",
+  "t": 6.6
+ },
+ {
+  "type": "whoosh",
+  "t": 6.98
+ },
+ {
+  "type": "spin",
+  "t": 7.08,
+  "dur": 0.54
+ },
+ {
+  "type": "splat",
+  "t": 7.62
+ },
+ {
+  "type": "stagger",
+  "t": 7.66
+ },
+ {
+  "type": "stagger",
+  "t": 7.9
+ },
+ {
+  "type": "plop",
+  "t": 8.315
+ },
+ {
+  "type": "plop",
+  "t": 8.32
+ },
+ {
+  "type": "boom",
+  "t": 8.35
+ },
+ {
+  "type": "plop",
+  "t": 8.387
+ },
+ {
+  "type": "plop",
+  "t": 8.649
+ },
+ {
+  "type": "plop",
+  "t": 8.652
+ },
+ {
+  "type": "plop",
+  "t": 8.732
+ },
+ {
+  "type": "plop",
+  "t": 8.745
+ },
+ {
+  "type": "plop",
+  "t": 8.752
+ },
+ {
+  "type": "peel",
+  "t": 8.8
+ },
+ {
+  "type": "plop",
+  "t": 8.832
+ },
+ {
+  "type": "chomp",
+  "t": 10.8,
+  "big": false
+ },
+ {
+  "type": "munch",
+  "t": 10.9
+ },
+ {
+  "type": "munch",
+  "t": 11.194
+ },
+ {
+  "type": "tts_yum",
+  "t": 11.52
+ },
+ {
+  "type": "rub",
+  "t": 11.6
+ },
+ {
+  "type": "slap",
+  "t": 12.55
+ },
+ {
+  "type": "chomp",
+  "t": 13.35,
+  "big": false
+ },
+ {
+  "type": "munch",
+  "t": 13.45
+ },
+ {
+  "type": "munch",
+  "t": 13.744
+ },
+ {
+  "type": "sigh",
+  "t": 14.45
+ },
+ {
+  "type": "chomp",
+  "t": 14.55,
+  "big": true
+ },
+ {
+  "type": "chomp",
+  "t": 14.73,
+  "big": true
+ },
+ {
+  "type": "munch",
+  "t": 14.85
+ },
+ {
+  "type": "pat",
+  "t": 15.05
+ },
+ {
+  "type": "munch",
+  "t": 15.144
+ },
+ {
+  "type": "pat",
+  "t": 15.28
+ },
+ {
+  "type": "swish",
+  "t": 15.3
+ },
+ {
+  "type": "pat",
+  "t": 15.5
+ }
+]
