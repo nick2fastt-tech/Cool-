@@ -15,7 +15,7 @@ const FIRES = [[5.4, 0, 20.6, 1.6], [-5.7, 0, 26, 1.2], [3.0, 0, 34.6, 1.4], [-2
 const SMOKES = [[-34, 46, 170], [26, 64, 300], [-22, 32, 420], [32, 90, 640], [5.4, 1, 20.6], [6.0, 1, 64]];
 function drawWorld(t, opt = {}) {
   for (const w of WRECKS) if (!(opt.skipCar && opt.skipCar(w))) addCar(w);
-  FIRES.forEach((f, i) => addFire([f[0], f[1], f[2]], f[3], t, 100 + i));
+  FIRES.forEach((f, i) => { if (vlen(vsub([f[0], 1, f[2]], CAM.pos)) > 6) addFire([f[0], f[1], f[2]], f[3], t, 100 + i); });
   SMOKES.forEach((s, i) => addSmokeColumn(s, t, 300 + i, s[1] > 5 ? 2.2 : 0.8, s[1] > 5 ? 9 : 6));
   if (opt.carcass) addLeviathan(levFlipSpine(60), { jaw: 0.75, hide: p => p[0] < -14.5 });
 }
@@ -168,7 +168,7 @@ SHOTS = [
     } },
   // 8. Banner walks toward it; Cap in the foreground
   { t0: 12.72, t1: 16.20,
-    cam(t, u) { return { pos: [-1.45, 1.62, 4.5 + u * 0.1], target: [0.6, 1.35, 22], fov: 42 }; },
+    cam(t, u) { return { pos: [-1.45, 1.62, 4.5 + u * 0.1], target: VERT ? [-0.2, 1.35, 22] : [0.6, 1.35, 22], fov: 42 }; },
     draw(t, u) {
       drawWorld(t);
       addActor({ kind: 'cap', pos: CAP0, dir: 1, pose: POSE.stand, shield: 'F', mouth: mouthOf('cap', t) });
@@ -187,7 +187,7 @@ SHOTS = [
     } },
   // 10. Banner looks back: "That's my secret, Cap."
   { t0: 19.84, t1: 23.28,
-    cam(t, u) { return { pos: [2.3, 1.55, 10.0 + u * 0.15], target: [0.2, 1.6, 30], fov: 42 }; },
+    cam(t, u) { return { pos: [2.3, 1.55, 10.0 + u * 0.15], target: VERT ? [-2.7, 1.6, 30] : [0.2, 1.6, 30], fov: 42 }; },
     draw(t, u) {
       drawWorld(t);
       const look = t > 20.55 && t < 22.35, step = prog(t, 22.5, 23.28);

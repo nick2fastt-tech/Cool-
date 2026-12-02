@@ -7,7 +7,8 @@
 const PRM = new URLSearchParams(location.search);
 const Q = parseFloat(PRM.get('q') || '2');
 const NSUB = Math.max(1, parseInt(PRM.get('sub') || '4', 10));
-const DW = 1920, DH = 1080, W = Math.round(DW * Q), H = Math.round(DH * Q);
+const VERT = PRM.get('layout') === 'vertical';   // 9:16 YouTube Shorts version
+const DW = VERT ? 1080 : 1920, DH = VERT ? 1920 : 1080, W = Math.round(DW * Q), H = Math.round(DH * Q);
 const FPS = 60, DUR = 58.4, SHUTTER = 0.5, NEAR = 0.08, GRAV = 9.8;
 const cv = document.getElementById('c');
 cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
@@ -78,7 +79,8 @@ function makeCam(pos, target, fov, roll = 0) {
   const f = vnorm(vsub(target, pos));
   let r = vnorm(vcross([0, 1, 0], f)), u = vcross(f, r);
   if (roll) { const c = Math.cos(roll), s = Math.sin(roll); const r2 = vadd(vmul(r, c), vmul(u, s)), u2 = vsub(vmul(u, c), vmul(r, s)); r = r2; u = u2; }
-  return { pos, f, r, u, F: (H / 2) / Math.tan(fov * Math.PI / 360), roll, fov };
+  const tanH = Math.tan(fov * Math.PI / 360) * (VERT ? 1.65 : 1);   // taller view in the vertical frame
+  return { pos, f, r, u, F: (H / 2) / tanH, roll, fov };
 }
 function toCam(p, cam = CAM) { const d = vsub(p, cam.pos); return [vdot(d, cam.r), vdot(d, cam.u), vdot(d, cam.f)]; }
 function projC(c, cam = CAM) { return [W / 2 + c[0] / c[2] * cam.F, H / 2 - c[1] / c[2] * cam.F, c[2], cam.F / c[2]]; }
