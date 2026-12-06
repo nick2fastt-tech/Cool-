@@ -28,7 +28,7 @@ function shakeAt(v) {
 function camAt(v) {
   const A = aOf(v), t2 = track(A, CAM_T), u = v / DUR, sw = win(A, 2.45, 3.35, 0.3);
   // orbit from his front-right (the straight punches read across the frame) round toward his front (the hook, the roll)
-  const phi = (lerp(45, 24, E.inOut(prog(A, 0.95, 1.6))) - 5 * E.inOut(prog(A, 2.0, A_END))) * D2R, dd = CAMK.d * (1 - 0.05 * E.sine(u));
+  const phi = (lerp(45, 24, E.inOut(prog(A, 0.7, 1.75))) - 5 * E.inOut(prog(A, 2.0, A_END))) * D2R, dd = CAMK.d * (1 - 0.05 * E.sine(u));
   const tgt = [t2[0] + CAMK.tx * Math.sin(phi) / Math.sin(45 * D2R), CAMK.ty - 8 * sw, t2[1]];
   const pos = [tgt[0] + Math.cos(phi) * dd, CAMK.h - 10 * sw, tgt[2] - Math.sin(phi) * dd];
   const f = lerp(CAMK.f0, CAMK.f1, E.inOut(u)) * (1 - 0.04 * sw), sh = shakeAt(v);
