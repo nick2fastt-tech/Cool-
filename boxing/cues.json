@@ -1,0 +1,117 @@
+{
+ "dur": 5,
+ "fps": 60,
+ "punches": [
+  {
+   "kind": "jab",
+   "start": 0.76,
+   "ext": 0.86,
+   "back": 0.89,
+   "home": 1.02
+  },
+  {
+   "kind": "cross",
+   "start": 1.08,
+   "ext": 1.19,
+   "back": 1.23,
+   "home": 1.36
+  },
+  {
+   "kind": "hook",
+   "start": 1.46,
+   "ext": 1.58,
+   "back": 1.62,
+   "home": 1.78
+  }
+ ],
+ "steps": [
+  {
+   "foot": "L",
+   "lift": 0.8,
+   "t": 0.88,
+   "force": 0.7,
+   "pivot": false,
+   "drag": false
+  },
+  {
+   "foot": "R",
+   "lift": 0.9,
+   "t": 1,
+   "force": 0.45,
+   "pivot": false,
+   "drag": true
+  },
+  {
+   "foot": "R",
+   "lift": 1.11,
+   "t": 1.19,
+   "force": 0.3,
+   "pivot": true,
+   "drag": false
+  },
+  {
+   "foot": "L",
+   "lift": 1.47,
+   "t": 1.57,
+   "force": 0.3,
+   "pivot": true,
+   "drag": false
+  },
+  {
+   "foot": "R",
+   "lift": 1.62,
+   "t": 1.74,
+   "force": 0.4,
+   "pivot": false,
+   "drag": false
+  },
+  {
+   "foot": "L",
+   "lift": 3.378,
+   "t": 3.518,
+   "force": 1,
+   "pivot": false,
+   "drag": false
+  },
+  {
+   "foot": "R",
+   "lift": 3.498,
+   "t": 3.638,
+   "force": 0.85,
+   "pivot": false,
+   "drag": false
+  }
+ ],
+ "bounces": [
+  0.208,
+  0.625,
+  1.875,
+  2.292,
+  4.06,
+  4.477,
+  4.893
+ ],
+ "dodge": {
+  "slip": 2.4,
+  "duck": 2.54,
+  "low": 2.98,
+  "up": 3.358,
+  "out": 3.658,
+  "rise": 3.938
+ },
+ "streak": [
+  2.622,
+  3.09
+ ],
+ "slow": [
+  2.52,
+  2.668,
+  3.23,
+  3.378
+ ],
+ "taps": [
+  4.448,
+  4.588
+ ],
+ "aEnd": 4.482
+}
