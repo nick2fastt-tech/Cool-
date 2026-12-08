@@ -10,7 +10,7 @@ const H_SHOTS = [
   // wide, from the side: a blue blur skids in and stops in front of them
   { t0: C0, t1: C1, cam: t => ({ pos: [40, 330, -900], tgt: [40, 195, 0], f: 1250 }) },
   // low, on him: tsk tsk tsk
-  { t0: C1, t1: C2, cam: t => ({ pos: [-190, 105, 6], tgt: [185, 152, 0], f: lerp(1300, 1380, sine(t, C1, C2)) }) },
+  { t0: C1, t1: C2, cam: t => ({ pos: [-190, 105, 6], tgt: [185, 124, 0], f: lerp(1300, 1380, sine(t, C1, C2)) }) },
   // wide again: the snatch, the pose, gone
   { t0: C2, t1: C3, cam: t => ({ pos: [80, 300, -830], tgt: [80, 205, 0], f: 1480 }) },
   // the two of them: "How did he-"

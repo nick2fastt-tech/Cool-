@@ -84,8 +84,9 @@ const DUSTC = '184,175,162';
 function drawPuff(c, C, q) {
   const s = proj(C, q.p); if (s[2] < C.near) return;
   const rad = C.f * q.r / s[2]; if (rad < 0.3) return;
+  const a = q.a * clamp((s[2] - 120) / 300); if (a < 0.002) return;   // dust right in front of the lens is a blur you hardly see: fade it
   const g = c.createRadialGradient(s[0], s[1], 0, s[0], s[1], rad);
-  g.addColorStop(0, `rgba(${DUSTC},${q.a.toFixed(3)})`); g.addColorStop(0.55, `rgba(${DUSTC},${(q.a * 0.5).toFixed(3)})`); g.addColorStop(1, `rgba(${DUSTC},0)`);
+  g.addColorStop(0, `rgba(${DUSTC},${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(${DUSTC},${(a * 0.5).toFixed(3)})`); g.addColorStop(1, `rgba(${DUSTC},0)`);
   c.fillStyle = g; circ(c, s[0], s[1], rad); c.fill();
 }
 
