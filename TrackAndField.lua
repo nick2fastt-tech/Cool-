@@ -12,7 +12,10 @@
 
 	CONTROLS
 	  PC:     spam Q / E  (or G / H). Each tap drives you for 0.15 s, so keep tapping.
-	  Mobile: tap left side of the screen first, then alternate left / right fast.
+	  Mobile: no buttons while racing. Tap the left side of the screen first,
+	          then alternate left / right fast.
+	  Top speed: 34.9 studs/s. Your character really runs its lane (Humanoid movement).
+	  Animations work on standard and custom R15 rigs, and R6.
 
 	RACES
 	  First race starts 10 s after the server starts, then 20 s break between races.
@@ -614,10 +617,12 @@ end
 
 ---------------------------------------------------------------------
 -- my race state + controls
+-- You really run: the Humanoid walks along your lane at the speed your
+-- tapping earns, up to 34.9 studs/s. Distance is read from where you are.
 ---------------------------------------------------------------------
 local remote = ReplicatedStorage:WaitForChild("RaceRemote")
 
-local VMAX       = 11.6   -- m/s top speed with perfect tapping
+local TOP_SPEED  = 34.9   -- studs/s with perfect tapping (≈ 12.5 m/s)
 local ACCEL      = 1.05   -- how fast you approach target speed
 local TAP_DRIVE  = 0.15   -- each tap drives you for this long
 local CADENCE_WINDOW = 0.5
@@ -629,6 +634,13 @@ task.spawn(function()
 		controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls()
 	end)
 end)
+
+-- Mobile on-screen buttons (thumbstick + jump) are hidden while racing:
+-- during a race you only tap the screen.
+local function setTouchButtons(visible)
+	local touchGui = playerGui:FindFirstChild("TouchGui")
+	if touchGui then touchGui.Enabled = visible end
+end
 
 local function setAnimate(char, enabled)
 	local animate = char:FindFirstChild("Animate")
@@ -642,19 +654,34 @@ local function setAnimate(char, enabled)
 	end
 end
 
+-- Track position of a world point for this runner: metres from the finish line.
+local function trackS(event, lane, pos)
+	local rm = measureRadius(lane)
+	if pos.X > FINISH_X then -- past the finish, top curve
+		local th = math.atan2(pos.Z - RIGHT_C.Z, pos.X - RIGHT_C.X)
+		return (math.pi / 2 - th) * rm / S
+	elseif pos.X >= -STRAIGHT / 2 or event == 100 then
+		return (pos.X - FINISH_X) / S
+	else -- 200 m bottom curve
+		local th = math.atan2(pos.Z - LEFT_C.Z, pos.X - LEFT_C.X)
+		if th < 0 then th += 2 * math.pi end
+		return (-STRAIGHT - (th - math.pi / 2) * rm) / S
+	end
+end
+
 local function endRace()
 	if not race then return end
-	local char = race.char
+	local r = race
 	race = nil
 	if controls then controls:Enable() end
-	if char and char.Parent then
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if hrp then hrp.AssemblyLinearVelocity = Vector3.zero end
-		if hum then
-			hum.AutoRotate = true
-			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-		end
+	setTouchButtons(true)
+	local char = r.char
+	if char and char.Parent and r.hum.Parent then
+		r.hum:Move(Vector3.zero)
+		r.hum.WalkSpeed = r.oldWalk
+		r.hum.JumpPower = r.oldJumpPower
+		r.hum.JumpHeight = r.oldJumpHeight
+		r.hum.AutoRotate = true
 		setAnimate(char, true)
 	end
 end
@@ -670,16 +697,26 @@ local function startRace(event, lane)
 		char = char, hum = hum, hrp = hrp,
 		event = event, lane = lane,
 		phase = "marks",
-		d = -0.4, v = 0,          -- metres past the start line, m/s
+		d = 0, prevD = 0, prevT = 0, v = 0,   -- metres past the start line, studs/s
 		started = false, finished = false,
 		taps = {}, driveUntil = 0, lastSide = nil,
 		splitIdx = 1,
-		standY = TRACK_TOP + hrp.Size.Y / 2 + legs,
+		oldWalk = hum.WalkSpeed, oldJumpPower = hum.JumpPower, oldJumpHeight = hum.JumpHeight,
 	}
 	if controls then controls:Disable() end
+	setTouchButtons(false)
 	setAnimate(char, false)
+	hum.WalkSpeed = 0
+	hum.JumpPower = 0
+	hum.JumpHeight = 0
 	hum.AutoRotate = false
-	hum:ChangeState(Enum.HumanoidStateType.Physics)
+	hum:Move(Vector3.zero)
+
+	-- step into the blocks-less start, just behind the line
+	local pos, dir = pathPoint(event, lane, -event - 0.4)
+	pos += Vector3.new(0, TRACK_TOP + hrp.Size.Y / 2 + legs, 0)
+	char:PivotTo(CFrame.lookAt(pos, pos + dir))
+	hrp.AssemblyLinearVelocity = Vector3.zero
 	char:SetAttribute("Pose", "marks")
 end
 
@@ -693,6 +730,7 @@ local function tap(side)
 	local now = os.clock()
 	if not race.started then
 		race.started = true
+		race.hum.AutoRotate = true
 		addLine(string.format("Reaction  %.3f", now - race.goAt))
 	end
 	race.driveUntil = now + TAP_DRIVE
@@ -704,12 +742,12 @@ local RUN_KEYS = {
 	[Enum.KeyCode.G] = true, [Enum.KeyCode.H] = true,
 }
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
-	if input.UserInputType == Enum.UserInputType.Keyboard and RUN_KEYS[input.KeyCode] then
-		tap(nil)
-	elseif input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.Touch then
+		-- screen taps count anywhere (no buttons to hit while racing)
 		local cam = workspace.CurrentCamera
 		tap(input.Position.X < cam.ViewportSize.X / 2 and "L" or "R")
+	elseif not gameProcessed and input.UserInputType == Enum.UserInputType.Keyboard and RUN_KEYS[input.KeyCode] then
+		tap(nil)
 	end
 end)
 
@@ -736,47 +774,60 @@ end)
 player.CharacterAdded:Connect(function()
 	race = nil
 	if controls then controls:Enable() end
+	setTouchButtons(true)
 end)
 
 local function updateRace(dt)
 	if not race then return end
-	local hrp = race.hrp
-	if not hrp.Parent or race.hum.Health <= 0 then endRace() return end
+	local hrp, hum = race.hrp, race.hum
+	if not hrp.Parent or hum.Health <= 0 then endRace() return end
 
 	local now = os.clock()
-	if race.phase == "go" and race.started then
-		while race.taps[1] and now - race.taps[1] > CADENCE_WINDOW do table.remove(race.taps, 1) end
-		local cadence = #race.taps / CADENCE_WINDOW
+	local s = trackS(race.event, race.lane, hrp.Position)
+	local pathPos, dir = pathPoint(race.event, race.lane, s)
 
-		if not race.finished and now < race.driveUntil then
-			local target = VMAX * math.clamp(cadence / 10, 0, 1) ^ 0.7
-			local rate = (target > race.v) and ACCEL or 1.5
-			race.v += (target - race.v) * math.min(1, rate * dt)
-		else
-			race.v = math.max(0, race.v - (race.finished and 3.5 or 6) * dt)
-		end
-		race.d += race.v * dt
-
-		local elapsed = now - race.goAt
-		local splits = SPLITS[race.event]
-		while splits[race.splitIdx] and race.d >= splits[race.splitIdx] do
-			local mark = splits[race.splitIdx]
-			local t = elapsed - (race.d - mark) / math.max(race.v, 0.01)
-			addLine(string.format("%dm  %s", mark, formatTime(t, 2)))
-			race.splitIdx += 1
-			if mark == race.event and not race.finished then
-				race.finished = true
-				remote:FireServer("finished", t)
-				race.char:SetAttribute("Pose", "finish")
-				race.char:SetAttribute("FinishAt", workspace:GetServerTimeNow())
-			end
-		end
+	if race.phase ~= "go" or not race.started then
+		hum.WalkSpeed = 0
+		hum:Move(Vector3.zero)
+		return
 	end
 
-	local pos, dir = pathPoint(race.event, race.lane, -race.event + race.d)
-	pos += Vector3.new(0, race.standY, 0)
-	hrp.CFrame = CFrame.lookAt(pos, pos + dir)
-	hrp.AssemblyLinearVelocity = dir * race.v * S
+	-- speed from tapping
+	while race.taps[1] and now - race.taps[1] > CADENCE_WINDOW do table.remove(race.taps, 1) end
+	local cadence = #race.taps / CADENCE_WINDOW
+	if not race.finished and now < race.driveUntil then
+		local target = TOP_SPEED * math.clamp(cadence / 10, 0, 1) ^ 0.7
+		local rate = (target > race.v) and ACCEL or 1.5
+		race.v += (target - race.v) * math.min(1, rate * dt)
+	else
+		race.v = math.max(0, race.v - (race.finished and 10 or 17) * dt)
+	end
+
+	-- actually run: walk along the lane, steering back to the lane centre
+	local toCentre = Vector3.new(pathPos.X - hrp.Position.X, 0, pathPos.Z - hrp.Position.Z)
+	local moveDir = dir + toCentre * 0.25
+	hum.WalkSpeed = race.v
+	hum:Move(race.v > 0.3 and moveDir.Unit or Vector3.zero)
+
+	-- distance, splits and finish from where you really are
+	local elapsed = now - race.goAt
+	race.prevD, race.d = race.d, s + race.event
+	local splits = SPLITS[race.event]
+	while splits[race.splitIdx] and race.d >= splits[race.splitIdx] do
+		local mark = splits[race.splitIdx]
+		local span = race.d - race.prevD
+		local f = span > 1e-6 and math.clamp((mark - race.prevD) / span, 0, 1) or 1
+		local t = race.prevT + (elapsed - race.prevT) * f
+		addLine(string.format("%dm  %s", mark, formatTime(t, 2)))
+		race.splitIdx += 1
+		if mark == race.event and not race.finished then
+			race.finished = true
+			remote:FireServer("finished", t)
+			race.char:SetAttribute("Pose", "finish")
+			race.char:SetAttribute("FinishAt", workspace:GetServerTimeNow())
+		end
+	end
+	race.prevT = elapsed
 end
 
 ---------------------------------------------------------------------
@@ -815,26 +866,27 @@ end
 local A = CFrame.Angles
 local function P(x, y, z) return CFrame.new(x, y, z) end
 
-local function findJoints(char, hum)
+-- Finds joints by Motor6D name anywhere in the character, so custom R15 rigs
+-- (Rthro, scaled bodies, rigs with extra parts) and classic R6 both work.
+local R15_JOINTS = {
+	root = "Root", waist = "Waist", neck = "Neck",
+	lSh = "LeftShoulder", lEl = "LeftElbow", rSh = "RightShoulder", rEl = "RightElbow",
+	lHip = "LeftHip", lKnee = "LeftKnee", rHip = "RightHip", rKnee = "RightKnee",
+}
+local R6_JOINTS = {
+	root = "RootJoint", neck = "Neck",
+	lSh = "Left Shoulder", rSh = "Right Shoulder", lHip = "Left Hip", rHip = "Right Hip",
+}
+
+local function findJoints(char)
+	local byName = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("Motor6D") and not byName[d.Name] then byName[d.Name] = d end
+	end
+	local isR15 = byName.Waist ~= nil or byName.LeftHip ~= nil
 	local j = {}
-	local function m(partName, jointName)
-		local p = char:FindFirstChild(partName)
-		local x = p and p:FindFirstChild(jointName)
-		return (x and x:IsA("Motor6D")) and x or nil
-	end
-	if hum.RigType == Enum.HumanoidRigType.R15 then
-		j.root  = m("LowerTorso", "Root");        j.waist = m("UpperTorso", "Waist")
-		j.neck  = m("Head", "Neck")
-		j.lSh   = m("LeftUpperArm", "LeftShoulder");  j.lEl = m("LeftLowerArm", "LeftElbow")
-		j.rSh   = m("RightUpperArm", "RightShoulder"); j.rEl = m("RightLowerArm", "RightElbow")
-		j.lHip  = m("LeftUpperLeg", "LeftHip");   j.lKnee = m("LeftLowerLeg", "LeftKnee")
-		j.rHip  = m("RightUpperLeg", "RightHip"); j.rKnee = m("RightLowerLeg", "RightKnee")
-	else
-		j.root = m("HumanoidRootPart", "RootJoint"); j.neck = m("Torso", "Neck")
-		j.lSh  = m("Torso", "Left Shoulder");  j.rSh  = m("Torso", "Right Shoulder")
-		j.lHip = m("Torso", "Left Hip");       j.rHip = m("Torso", "Right Hip")
-	end
-	return j
+	for key, name in pairs(isR15 and R15_JOINTS or R6_JOINTS) do j[key] = byName[name] end
+	return j, not isR15
 end
 
 -- All poses are rotations in the parent part's space:
@@ -885,6 +937,40 @@ local function poseCelebrate(k, t)
 	}
 end
 
+-- R6 animations (no knees or elbows, so straight-limb versions)
+local function poseMarksR6(k)
+	return {
+		root = P(0, -1.3 * k, 0.3 * k) * A(-1.1, 0, 0),
+		neck = A(0.9, 0, 0),
+		lSh = A(1.1, 0, -0.08), rSh = A(1.1, 0, 0.08),
+		lHip = A(2.3, 0, 0), rHip = A(0.2, 0, 0),
+	}
+end
+
+local function poseSetR6(k)
+	return {
+		root = P(0, -0.7 * k, 0.3 * k) * A(-1.25, 0, 0),
+		neck = A(0.95, 0, 0),
+		lSh = A(1.25, 0, -0.08), rSh = A(1.25, 0, 0.08),
+		lHip = A(1.95, 0, 0), rHip = A(0.75, 0, 0),
+	}
+end
+
+local function poseRunR6(k, amp, ph, lean)
+	local s, c = math.sin(ph), math.cos(ph)
+	return {
+		root = P(0, k * amp * (0.1 * math.abs(c) - 0.1), 0) * A(lean, 0.1 * amp * s, 0),
+		neck = A(-lean * 0.7, 0, 0),
+		lSh = A(-1.3 * amp * s, 0, -0.08 * amp), rSh = A(1.3 * amp * s, 0, 0.08 * amp),
+		lHip = A(1.1 * amp * s, 0, 0), rHip = A(-1.1 * amp * s, 0, 0),
+	}
+end
+
+local POSES = {
+	R15 = { marks = poseMarks, set = poseSet, run = poseRun },
+	R6  = { marks = poseMarksR6, set = poseSetR6, run = poseRunR6 },
+}
+
 local animState = setmetatable({}, { __mode = "k" })
 local JOINT_NAMES = { "root", "waist", "neck", "lSh", "lEl", "rSh", "rEl", "lHip", "lKnee", "rHip", "rKnee" }
 
@@ -899,7 +985,7 @@ local function animateCharacter(char, dt)
 		animState[char] = st
 	end
 	if not st.joints or not st.joints.root or not st.joints.root.Parent then
-		st.joints = findJoints(char, hum)
+		st.joints, st.r6 = findJoints(char)
 	end
 
 	-- measured horizontal speed (m/s), works for every player
@@ -921,7 +1007,8 @@ local function animateCharacter(char, dt)
 	end
 	st.active = true
 
-	local k = ((hum.RigType == Enum.HumanoidRigType.R15) and hum.HipHeight or 2) / 2
+	local k = (st.r6 and 2 or math.max(hum.HipHeight, 0.5)) / 2
+	local poses = st.r6 and POSES.R6 or POSES.R15
 	local v = st.speed
 	st.phase += dt * 2 * math.pi * (0.9 + 0.14 * v)
 	local amp = math.clamp(v / 7, 0, 1)
@@ -929,24 +1016,24 @@ local function animateCharacter(char, dt)
 	local target
 	if pose == "marks" then
 		st.moved = false
-		target = poseMarks(k)
+		target = poses.marks(k)
 	elseif pose == "set" then
-		target = poseSet(k)
+		target = poses.set(k)
 	elseif pose == "run" then
 		if v > 0.5 then st.moved = true end
 		if not st.moved then
-			target = poseSet(k)
+			target = poses.set(k)
 		else
-			target = poseRun(k, amp, st.phase, -0.12 - 0.25 * amp)
+			target = poses.run(k, amp, st.phase, -0.12 - 0.25 * amp)
 		end
 	else -- finish
 		local since = workspace:GetServerTimeNow() - (char:GetAttribute("FinishAt") or 0)
 		if since < 0.6 then -- dip at the line
-			target = poseRun(k, amp, st.phase, -0.8)
+			target = poses.run(k, amp, st.phase, -0.8)
 			target.lSh = A(-0.9, 0, -0.1)
 			target.rSh = A(-0.9, 0, 0.1)
 		elseif v > 2 then
-			target = poseRun(k, amp, st.phase, -0.1)
+			target = poses.run(k, amp, st.phase, -0.1)
 		else
 			target = poseCelebrate(k, since)
 		end
