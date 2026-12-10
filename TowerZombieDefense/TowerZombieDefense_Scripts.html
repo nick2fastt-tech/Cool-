@@ -1,0 +1,2431 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower Zombie Defense scripts</title>
+<meta name="claude:search" content="A phone-friendly page holding the Lua scripts for a Roblox tower defense game called Tower Zombie Defense, Demo V1.00. Each script sits in its own dark card with a big Copy button, plus tabs for the full server script, the server script cut into four parts, and the client LocalScript.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: game dev toolbox, quick and friendly
+   IDEA: a field kit of scripts for the zombie farm
+   PICTURE: the code cards themselves, copy buttons first
+   COLOUR and TYPE: night field green, barn red accent; Rubik + JetBrains Mono
+   LAYOUT: one column, sticky tabs, big tap targets */
+:root{color-scheme:dark;--bg:#0f1a12;--card:#16261a;--ink:#e9f2e4;--dim:#9db59a;--acc:#d9483b;--ok:#5fcf6a;--line:#2a4230}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+header{padding:28px max(5vw,16px) 14px;background:linear-gradient(180deg,#1f3a24,var(--bg))}
+h1{font-weight:800;font-size:clamp(30px,8vw,46px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--dim);margin:0}
+ol{margin:14px 0 0;padding-left:22px;color:var(--ink)} ol li{margin:4px 0}
+b{color:#fff}
+nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:10px max(5vw,16px);background:rgba(15,26,18,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{flex:none;font:500 15px Rubik,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+nav button[aria-pressed=true]{background:var(--ok);color:#0b160d;border-color:var(--ok)}
+main{padding:14px max(5vw,16px) 40px;max-width:1000px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:0 0 16px;overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 14px 12px}
+h2{font-size:19px;margin:0} .where{margin:2px 0 0;color:var(--dim);font-size:13px}
+.copy{flex:none;min-width:96px;min-height:48px;font:800 17px Rubik,sans-serif;border:0;border-radius:12px;background:var(--acc);color:#fff}
+.copy.done{background:var(--ok);color:#0b160d}
+.copy:focus-visible,nav button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+pre{margin:0;max-height:55vh;overflow:auto;background:#0a120c;border-top:1px solid var(--line);padding:12px 14px;font:13px/1.45 "JetBrains Mono",ui-monospace,monospace;color:#cfe3c9;-webkit-user-select:text;user-select:text;tab-size:2}
+.hint{color:var(--dim);font-size:14px;padding:0 4px}
+.hidden{display:none}
+</style></head><body>
+<header><h1>Tower Zombie Defense</h1><p class="sub">Demo V1.00 scripts. Tap <b>Copy</b>, then paste.</p>
+<ol><li>The <b>server script</b> goes in a Script in ServerScriptService. Use the full version, or paste parts 1 to 4 one under another.</li>
+<li>The <b>client</b> goes in a LocalScript in StarterPlayer → StarterPlayerScripts.</li></ol></header>
+<nav><button data-f="server" aria-pressed="true">Server (full)</button><button data-f="parts" aria-pressed="false">Server parts 1–4</button><button data-f="client" aria-pressed="false">Client</button></nav>
+<main><p class="hint" id="hint">If Copy doesn't work, the code gets selected for you. Long-press it and pick Copy.</p>
+<section class="card" data-g="server" id="server">
+<div class="head"><div><h2>Server script (full)</h2><p class="where">ServerScriptService → Script · 1003 lines</p></div>
+<button class="copy" data-t="c0">Copy</button></div>
+<pre><code id="c0">--[[ =========================================================
+	TOWER ZOMBIE DEFENSE  |  Demo V1.00  |  SERVER SCRIPT
+	Where: ServerScriptService -&gt; insert a &quot;Script&quot; -&gt; paste this.
+	Also needs the CLIENT LocalScript in StarterPlayer &gt; StarterPlayerScripts.
+========================================================= ]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local RS = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local Lighting = game:GetService(&quot;Lighting&quot;)
+local Debris = game:GetService(&quot;Debris&quot;)
+
+local V3, CF, C3 = Vector3.new, CFrame.new, Color3.fromRGB
+local ANG, rad, PI = CFrame.Angles, math.rad, math.pi
+
+------------------------------------------------------------
+-- CONFIG  (change any number here)
+------------------------------------------------------------
+local CONFIG = {
+	StartCredits = 500,   -- shop credits for new players
+	StartCash = 600,      -- $ you get when a match starts
+	BaseHealth = 100,
+	RangeScale = 2.5,     -- 1 range = 2.5 studs
+	MaxTowersPerPlayer = 15,
+	Intermission = 20,
+	WaveBreak = 6,
+	SellRefund = 0.5,
+	CreditsPerWave = 15,
+	CreditsForWin = 250,
+	TowerOrder = {&quot;Sniper&quot;, &quot;Robber&quot;},
+	Towers = {
+		Sniper = {
+			Price = 150, -- credits to unlock in shop AND $ to place
+			Desc = &quot;Black stickman with a Glock. Cheap and quick.&quot;,
+			Levels = {
+				{Damage = 1, FireRate = 0.75, Range = 8},
+				{Damage = 3, FireRate = 0.5, Range = 11, Cost = 100},
+				{FireRate = 0.45, Range = 12, Cost = 225},
+				{Damage = 4, FireRate = 0.35, Cost = 450},
+			},
+		},
+		Robber = {
+			Price = 400,
+			Desc = &quot;Desert Eagle. Lvl 4: two Deagles. Lvl 5: all black + Money Bags!&quot;,
+			Levels = {
+				{Damage = 3, FireRate = 1.2, Range = 6.5},
+				{Damage = 5, FireRate = 1, Range = 14, Cost = 300},
+				{Damage = 7, FireRate = 0.85, Cost = 550},
+				{Damage = 10, FireRate = 0.4, Range = 19, Cost = 1100, Dual = true},
+				{Damage = 12, FireRate = 0.35, Cost = 2000, AllBlack = true, Ability = true},
+			},
+		},
+	},
+	MoneyBags = {Count = 3, Damage = 50, Cooldown = 60},
+	-- Extras = {attachTo, size, offset, color, shape, material}
+	Zombies = {
+		Crawler = {Health = 5, Speed = 6, Damage = 1, Bounty = 2, Scale = 0.9, Crawl = true,
+			Skin = C3(120,135,95), Shirt = C3(85,75,65), Pants = C3(55,55,65)},
+		Walker = {Health = 12, Speed = 5, Damage = 2, Bounty = 3, Scale = 1,
+			Skin = C3(110,140,90), Shirt = C3(125,98,70), Pants = C3(70,75,85),
+			Extras = {{&quot;Torso&quot;, V3(0.9,0.7,0.05), CF(0.4,0.3,-0.53), C3(110,20,20)}}},
+		Runner = {Health = 9, Speed = 9, Damage = 2, Bounty = 4, Scale = 0.95,
+			Skin = C3(125,145,100), Shirt = C3(160,40,40), Pants = C3(50,60,110)},
+		Bloater = {Health = 40, Speed = 3.5, Damage = 5, Bounty = 8, Scale = 1.15, Fat = 1.5,
+			Skin = C3(150,165,95), Shirt = C3(150,165,95), Pants = C3(80,70,60),
+			Extras = {
+				{&quot;Torso&quot;, V3(2.2,2.2,2.2), CF(0,-0.2,-0.5), C3(155,170,100), &quot;Ball&quot;},
+				{&quot;Torso&quot;, V3(0.4,0.4,0.4), CF(0.6,0.3,-1.55), C3(170,255,80), &quot;Ball&quot;, &quot;Neon&quot;},
+				{&quot;Torso&quot;, V3(0.3,0.3,0.3), CF(-0.5,-0.5,-1.5), C3(170,255,80), &quot;Ball&quot;, &quot;Neon&quot;},
+			}},
+		Toxic = {Health = 60, Speed = 5, Damage = 6, Bounty = 10, Scale = 1, Glow = C3(90,255,90),
+			Skin = C3(110,140,90), Shirt = C3(220,190,40), Pants = C3(210,180,35), Arms = C3(220,190,40),
+			Extras = {
+				{&quot;Head&quot;, V3(1.05,0.75,0.35), CF(0,-0.1,-0.6), C3(25,25,25)},
+				{&quot;Head&quot;, V3(0.35,0.35,0.35), CF(0,-0.25,-0.85), C3(60,60,60), &quot;Ball&quot;, &quot;Metal&quot;},
+				{&quot;Torso&quot;, V3(0.9,1.6,0.9), CF(0,0.1,0.95), C3(90,255,90), &quot;Block&quot;, &quot;Neon&quot;},
+			}},
+		Armored = {Health = 120, Speed = 4, Damage = 8, Bounty = 15, Scale = 1.05,
+			Skin = C3(105,130,90), Shirt = C3(30,40,70), Pants = C3(30,35,50),
+			Extras = {
+				{&quot;Head&quot;, V3(1.45,0.55,1.45), CF(0,0.45,0), C3(55,60,65), &quot;Block&quot;, &quot;Metal&quot;},
+				{&quot;Head&quot;, V3(1.25,0.3,0.1), CF(0,0.05,-0.68), C3(20,20,25), &quot;Block&quot;, &quot;Glass&quot;},
+				{&quot;Torso&quot;, V3(2.2,1.7,1.2), CF(0,0.1,0), C3(35,45,60), &quot;Block&quot;, &quot;Fabric&quot;},
+			}},
+		Butcher = {Health = 650, Speed = 3, Damage = 30, Bounty = 100, Scale = 1.9, Fat = 1.2,
+			MiniBoss = true, Title = &quot;BUTCHER (Mini-Boss)&quot;,
+			Skin = C3(130,145,105), Shirt = C3(200,200,190), Pants = C3(40,40,45),
+			Extras = {
+				{&quot;Torso&quot;, V3(2.1,2.3,0.08), CF(0,-0.45,-0.66), C3(225,220,205)},
+				{&quot;Torso&quot;, V3(0.8,0.6,0.1), CF(-0.3,-0.2,-0.7), C3(120,15,15)},
+				{&quot;Torso&quot;, V3(0.5,0.9,0.1), CF(0.5,-0.9,-0.7), C3(120,15,15)},
+				{&quot;RArm&quot;, V3(0.25,0.25,0.7), CF(0,-1,0.35), C3(70,45,25), &quot;Block&quot;, &quot;Wood&quot;},
+				{&quot;RArm&quot;, V3(0.1,1,1.1), CF(0,-1.2,1.15), C3(150,150,155), &quot;Block&quot;, &quot;Metal&quot;},
+			}},
+		Groundkeeper = {Health = 3500, Speed = 2, Damage = 100, Bounty = 500, Scale = 2.7, Fat = 1.3,
+			Boss = true, Title = &quot;THE GROUNDKEEPER&quot;,
+			Skin = C3(115,125,90), Shirt = C3(120,90,60), Pants = C3(45,60,80), Eyes = C3(255,90,40),
+			Extras = {
+				{&quot;Torso&quot;, V3(0.3,2.05,1.35), CF(-0.6,0,0), C3(45,60,80)},
+				{&quot;Torso&quot;, V3(0.3,2.05,1.35), CF(0.6,0,0), C3(45,60,80)},
+				{&quot;Torso&quot;, V3(1,0.8,0.06), CF(-0.5,0.4,-0.68), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;Torso&quot;, V3(0.8,0.6,0.06), CF(0.6,-0.6,-0.68), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;LLeg&quot;, V3(1.06,0.9,1.06), CF(0,-0.5,0), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;RLeg&quot;, V3(1.06,0.7,1.06), CF(0,-0.6,0), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;Head&quot;, V3(1.6,0.15,1.6), CF(0,0.55,0), C3(150,130,80), &quot;Block&quot;, &quot;Fabric&quot;},
+				{&quot;Head&quot;, V3(1.1,0.45,1.1), CF(0,0.8,0), C3(150,130,80), &quot;Block&quot;, &quot;Fabric&quot;},
+				{&quot;RArm&quot;, V3(0.25,0.25,3.2), CF(0,-1,1.4), C3(110,80,50), &quot;Block&quot;, &quot;Wood&quot;},
+				{&quot;RArm&quot;, V3(1.1,0.1,1.2), CF(0,-1,3.4), C3(120,120,125), &quot;Block&quot;, &quot;Metal&quot;},
+			}},
+	},
+	Waves = {
+		{Walker = 6, Crawler = 2},                                           -- 1
+		{Walker = 5, Crawler = 3},                                           -- 2
+		{Walker = 5, Runner = 2, Crawler = 2},                               -- 3
+		{Walker = 4, Runner = 3, Bloater = 2},                               -- 4
+		{Walker = 4, Runner = 3, Bloater = 3},                               -- 5
+		{Walker = 3, Runner = 2, Bloater = 2, Butcher = 1},                  -- 6
+		{Runner = 3, Bloater = 3, Toxic = 2, Butcher = 1},                   -- 7
+		{Walker = 4, Runner = 3, Toxic = 3, Butcher = 1},                    -- 8
+		{Runner = 4, Bloater = 3, Toxic = 2, Armored = 2, Butcher = 1},      -- 9
+		{Walker = 4, Runner = 4, Toxic = 3, Armored = 2, Butcher = 1},       -- 10
+		{Runner = 5, Bloater = 3, Toxic = 3, Armored = 3, Butcher = 1},      -- 11
+		{Walker = 4, Runner = 5, Toxic = 4, Armored = 3, Butcher = 1},       -- 12
+		{Runner = 5, Bloater = 4, Toxic = 3, Armored = 3},                   -- 13
+		{Crawler = 4, Runner = 6, Toxic = 5, Armored = 5},                   -- 14
+		{Crawler = 6, Runner = 7, Toxic = 6, Armored = 6, Groundkeeper = 1}, -- 15 BOSS
+	},
+}
+
+-- levels copy stats from the level before if not written
+for _, t in pairs(CONFIG.Towers) do
+	local prev = {}
+	for _, lv in ipairs(t.Levels) do
+		for k, v in pairs(prev) do
+			if lv[k] == nil and k ~= &quot;Cost&quot; then lv[k] = v end
+		end
+		prev = lv
+	end
+end
+for name, d in pairs(CONFIG.Zombies) do d.Name = name end
+
+------------------------------------------------------------
+-- WORLD SETUP
+------------------------------------------------------------
+local MAP_HALF = 80
+local PATH = {
+	V3(-78,0,-60), V3(40,0,-60), V3(40,0,-20), V3(-40,0,-20), V3(-40,0,20),
+	V3(40,0,20), V3(40,0,60), V3(70,0,60), V3(70,0,68),
+}
+local SPAWN_CF = CF(-60, 4, 0)
+
+local function folder(name, parent)
+	local old = parent:FindFirstChild(name)
+	if old then old:Destroy() end
+	local f = Instance.new(&quot;Folder&quot;)
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+local mapFolder = folder(&quot;TZD_Map&quot;, workspace)
+local enemiesFolder = folder(&quot;TZD_Enemies&quot;, workspace)
+local towersFolder = folder(&quot;TZD_Towers&quot;, workspace)
+local fxFolder = folder(&quot;TZD_FX&quot;, workspace)
+local remotes = folder(&quot;TZD&quot;, RS)
+local function remote(class, name)
+	local r = Instance.new(class)
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local R_GetConfig = remote(&quot;RemoteFunction&quot;, &quot;GetConfig&quot;)
+local R_Buy = remote(&quot;RemoteFunction&quot;, &quot;BuyTower&quot;)
+local R_Place = remote(&quot;RemoteFunction&quot;, &quot;PlaceTower&quot;)
+local R_Upgrade = remote(&quot;RemoteFunction&quot;, &quot;UpgradeTower&quot;)
+local R_Sell = remote(&quot;RemoteFunction&quot;, &quot;SellTower&quot;)
+local R_Play = remote(&quot;RemoteEvent&quot;, &quot;Play&quot;)
+local R_Notify = remote(&quot;RemoteEvent&quot;, &quot;Notify&quot;)
+
+local function newPart(props)
+	local p = Instance.new(&quot;Part&quot;)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	local parent = props.Parent
+	props.Parent = nil
+	if props.Shape then p.Shape = props.Shape; props.Shape = nil end
+	for k, v in pairs(props) do p[k] = v end
+	p.Parent = parent
+	return p
+end
+local function mapPart(props)
+	if props.CanCollide == nil then props.CanCollide = true end
+	props.CanQuery = true
+	props.Parent = mapFolder
+	return newPart(props)
+end
+
+-- path segments
+local segs, pathLen = {}, 0
+for i = 1, #PATH - 1 do
+	local a, b = PATH[i], PATH[i + 1]
+	local len = (b - a).Magnitude
+	table.insert(segs, {a = a, b = b, len = len, dir = (b - a).Unit, start = pathLen})
+	pathLen += len
+end
+local function pathAt(d)
+	for _, sg in ipairs(segs) do
+		if d &lt;= sg.start + sg.len then
+			return sg.a + sg.dir * (d - sg.start), sg.dir
+		end
+	end
+	local last = segs[#segs]
+	return last.b, last.dir
+end
+local function distToPath(p)
+	local best = math.huge
+	p = V3(p.X, 0, p.Z)
+	for _, sg in ipairs(segs) do
+		local t = math.clamp((p - sg.a):Dot(sg.dir), 0, sg.len)
+		best = math.min(best, (p - (sg.a + sg.dir * t)).Magnitude)
+	end
+	return best
+end
+
+local function setupLighting()
+	Lighting.ClockTime = 16
+	Lighting.Brightness = 2.5
+	Lighting.GlobalShadows = true
+	Lighting.Ambient = C3(70,70,80)
+	Lighting.OutdoorAmbient = C3(130,130,140)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
+	for _, c in ipairs(Lighting:GetChildren()) do
+		if c:IsA(&quot;Atmosphere&quot;) or c:IsA(&quot;PostEffect&quot;) then c:Destroy() end
+	end
+	local atm = Instance.new(&quot;Atmosphere&quot;)
+	atm.Density, atm.Offset, atm.Haze, atm.Glare = 0.32, 0.2, 1.6, 0.3
+	atm.Color, atm.Decay = C3(199,206,214), C3(106,112,125)
+	atm.Parent = Lighting
+	local bloom = Instance.new(&quot;BloomEffect&quot;)
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.6, 30, 1.6
+	bloom.Parent = Lighting
+	local rays = Instance.new(&quot;SunRaysEffect&quot;)
+	rays.Intensity, rays.Spread = 0.08, 0.6
+	rays.Parent = Lighting
+	local cc = Instance.new(&quot;ColorCorrectionEffect&quot;)
+	cc.Contrast, cc.Saturation, cc.TintColor = 0.08, 0.08, C3(255,250,240)
+	cc.Parent = Lighting
+	if not Lighting:FindFirstChildOfClass(&quot;Sky&quot;) then Instance.new(&quot;Sky&quot;).Parent = Lighting end
+end
+
+local function buildMap()
+	for _, o in ipairs(workspace:GetChildren()) do
+		if o.Name == &quot;Baseplate&quot; or o:IsA(&quot;SpawnLocation&quot;) then o:Destroy() end
+	end
+	local T = workspace.Terrain
+	T:Clear()
+	T:FillBlock(CF(0, -6, 0), V3(420, 12, 420), Enum.Material.Grass)
+	for _, sg in ipairs(segs) do
+		local mid = (sg.a + sg.b) / 2
+		local size = math.abs(sg.dir.X) &gt; 0.5 and V3(sg.len + 8, 12, 8) or V3(8, 12, sg.len + 8)
+		T:FillBlock(CF(mid.X, -6, mid.Z), size, Enum.Material.Ground)
+	end
+	T:SetMaterialColor(Enum.Material.Grass, C3(84,124,48))
+	T:SetMaterialColor(Enum.Material.Ground, C3(102,84,60))
+	pcall(function() T.Decoration = true end)
+
+	-- wooden fence
+	local wood = C3(110,78,48)
+	local F = MAP_HALF + 2
+	for k = 0, 20 do
+		local i = -F + k * (F * 2 / 20)
+		for _, p in ipairs({V3(i,0,-F), V3(i,0,F), V3(-F,0,i), V3(F,0,i)}) do
+			mapPart({Size = V3(0.8,5,0.8), CFrame = CF(p + V3(0,2.5,0)), Color = wood, Material = Enum.Material.Wood})
+		end
+	end
+	for _, y in ipairs({1.6, 3.6}) do
+		mapPart({Size = V3(F*2,0.4,0.3), CFrame = CF(0,y,-F), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(F*2,0.4,0.3), CFrame = CF(0,y,F), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(0.3,0.4,F*2), CFrame = CF(-F,y,0), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(0.3,0.4,F*2), CFrame = CF(F,y,0), Color = wood, Material = Enum.Material.WoodPlanks})
+	end
+
+	-- graveyard where zombies spawn
+	local rng = Random.new(11)
+	for _, row in ipairs({{-74, -70}, {-50, -48}}) do
+		for x = -77, -63, 4 do
+			local z = rng:NextNumber(row[1], row[2])
+			local tilt = ANG(rad(rng:NextNumber(-10,10)), 0, rad(rng:NextNumber(-8,8)))
+			mapPart({Size = V3(2,2.6,0.5), CFrame = CF(x,1.1,z) * tilt, Color = C3(120,120,125), Material = Enum.Material.Slate})
+			mapPart({Shape = Enum.PartType.Cylinder, Size = V3(0.5,2,2), CFrame = CF(x,2.4,z) * tilt * ANG(0,PI/2,0), Color = C3(120,120,125), Material = Enum.Material.Slate})
+			mapPart({Size = V3(2.2,0.3,4), CFrame = CF(x,0.1,z + (row[1] &lt; -60 and 2.4 or -2.4)), Color = C3(80,62,45), Material = Enum.Material.Ground})
+		end
+	end
+	for _, z in ipairs({-65, -55}) do
+		mapPart({Size = V3(1.6,7,1.6), CFrame = CF(-79,3.5,z), Color = C3(90,90,95), Material = Enum.Material.Cobblestone})
+	end
+
+	-- red barn (your base)
+	local red, trim = C3(140,35,30), C3(235,235,230)
+	local function wall(size, pos) mapPart({Size = size, CFrame = CF(pos), Color = red, Material = Enum.Material.WoodPlanks}) end
+	wall(V3(14,9,0.6), V3(70,4.5,78))
+	wall(V3(0.6,9,12), V3(63,4.5,72))
+	wall(V3(0.6,9,12), V3(77,4.5,72))
+	wall(V3(4,9,0.6), V3(65,4.5,66))
+	wall(V3(4,9,0.6), V3(75,4.5,66))
+	wall(V3(6,2.5,0.6), V3(70,7.75,66))
+	mapPart({Size = V3(14,0.3,12), CFrame = CF(70,0.15,72), Color = C3(70,55,40), Material = Enum.Material.WoodPlanks})
+	for _, x in ipairs({67, 73}) do
+		mapPart({Size = V3(0.4,6.5,0.7), CFrame = CF(x,3.25,65.9), Color = trim, Material = Enum.Material.Wood})
+	end
+	mapPart({Size = V3(6.4,0.4,0.7), CFrame = CF(70,6.5,65.9), Color = trim, Material = Enum.Material.Wood})
+	for _, side in ipairs({-1, 1}) do
+		mapPart({Size = V3(8.8,0.5,13.5), CFrame = CF(70 + side*3.5, 11.4, 72) * ANG(0,0,rad(-35*side)), Color = C3(70,70,75), Material = Enum.Material.CorrugatedSteel})
+	end
+	for _, p in ipairs({V3(58,0.9,70), V3(58,0.9,74), V3(58,2.7,72)}) do
+		mapPart({Size = V3(3,1.8,4), CFrame = CF(p), Color = C3(210,180,90), Material = Enum.Material.Fabric})
+	end
+
+	-- trees outside the fence
+	local trng = Random.new(7)
+	for _ = 1, 45 do
+		local a = trng:NextNumber(0, PI * 2)
+		local d = trng:NextNumber(95, 170)
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		local h = trng:NextNumber(10, 18)
+		mapPart({Shape = Enum.PartType.Cylinder, Size = V3(h,1.6,1.6), CFrame = CF(x,h/2,z) * ANG(0,0,PI/2), Color = C3(90,64,40), Material = Enum.Material.Wood})
+		for _ = 1, 3 do
+			local sz = trng:NextNumber(7, 11)
+			mapPart({Shape = Enum.PartType.Ball, Size = V3(sz,sz,sz), CanCollide = false,
+				CFrame = CF(x + trng:NextNumber(-2.5,2.5), h + trng:NextNumber(-1,3), z + trng:NextNumber(-2.5,2.5)),
+				Color = C3(50 + trng:NextInteger(0,20), 95 + trng:NextInteger(0,25), 38), Material = Enum.Material.Grass})
+		end
+	end
+end
+
+------------------------------------------------------------
+-- ZOMBIES
+------------------------------------------------------------
+local enemies, towers = {}, {}
+local baseHealth = CONFIG.BaseHealth
+local match = {running = false, ending = false}
+
+local function buildZombie(def)
+	local s = def.Scale
+	local model = Instance.new(&quot;Model&quot;)
+	model.Name = def.Name
+	local entries, limbs = {}, {}
+	local function P(x, y, z, rx, ry, rz)
+		return CF(x * s, y * s, z * s) * ANG(rx or 0, ry or 0, rz or 0)
+	end
+	local function add(name, size, color, pivot, post, amp, phase)
+		local p = newPart({Name = name, Size = size * s, Color = color, Parent = model})
+		local e = {part = p, pivot = pivot, post = post or CFrame.identity, amp = amp or 0, phase = phase or 0}
+		table.insert(entries, e)
+		limbs[name] = e
+		return e
+	end
+	local fat = def.Fat or 1
+	local arms = def.Arms or def.Skin
+	if def.Crawl then
+		add(&quot;Torso&quot;, V3(2,2,1), def.Shirt, P(0,0.75,0, -PI/2,0,0))
+		add(&quot;Head&quot;, V3(2,1,1), def.Skin, P(0,1,-1.6, 0.4,0,0))
+		add(&quot;LArm&quot;, V3(1,2,1), arms, P(-1.5,0.9,-0.9, PI/2,0,0), CF(0,-0.7*s,0), 0.6, 0)
+		add(&quot;RArm&quot;, V3(1,2,1), arms, P(1.5,0.9,-0.9, PI/2,0,0), CF(0,-0.7*s,0), 0.6, PI)
+		add(&quot;LLeg&quot;, V3(1,2,1), def.Pants, P(-0.5,0.5,1, -PI/2,0,0), CF(0,-1*s,0), 0.15, PI)
+		add(&quot;RLeg&quot;, V3(1,2,1), def.Pants, P(0.5,0.5,1, -PI/2,0,0), CF(0,-1*s,0), 0.15, 0)
+	else
+		add(&quot;Torso&quot;, V3(2*fat,2,fat), def.Shirt, P(0,3,0, 0.12,0,0))
+		add(&quot;Head&quot;, V3(2,1,1), def.Skin, P(0,4.5,-0.15, 0.25,0,0.15))
+		add(&quot;LArm&quot;, V3(1,2,1), arms, P(-(fat+0.5),3.6,0, rad(80),0,0), CF(0,-0.6*s,0), 0.12, 0)
+		add(&quot;RArm&quot;, V3(1,2,1), arms, P(fat+0.5,3.6,0, rad(80),0,0), CF(0,-0.6*s,0), 0.12, PI)
+		add(&quot;LLeg&quot;, V3(1,2,1), def.Pants, P(-0.5*fat,2,0), CF(0,-1*s,0), 0.55, 0)
+		add(&quot;RLeg&quot;, V3(1,2,1), def.Pants, P(0.5*fat,2,0), CF(0,-1*s,0), 0.55, PI)
+	end
+	local mesh = Instance.new(&quot;SpecialMesh&quot;)
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = V3(1.25,1.25,1.25)
+	mesh.Parent = limbs.Head.part
+	local head = limbs.Head
+	for _, x in ipairs({-0.25, 0.25}) do
+		local p = newPart({Size = V3(0.18,0.12,0.05) * s, Color = def.Eyes or C3(255,230,80), Material = Enum.Material.Neon, Parent = model})
+		table.insert(entries, {part = p, pivot = head.pivot, post = CF(x*s, 0.12*s, -0.6*s), amp = 0, phase = 0})
+	end
+	for _, ex in ipairs(def.Extras or {}) do
+		local at = limbs[ex[1]]
+		local off = ex[3]
+		local p = newPart({Size = ex[2] * s, Color = ex[4], Parent = model,
+			Shape = ex[5] and Enum.PartType[ex[5]] or Enum.PartType.Block,
+			Material = ex[6] and Enum.Material[ex[6]] or Enum.Material.SmoothPlastic})
+		table.insert(entries, {part = p, pivot = at.pivot, post = at.post * (CF(off.Position * s) * off.Rotation), amp = at.amp, phase = at.phase})
+	end
+	local torso = limbs.Torso.part
+	if def.Glow then
+		local l = Instance.new(&quot;PointLight&quot;)
+		l.Color, l.Range, l.Brightness = def.Glow, 10 * s, 2
+		l.Parent = torso
+	end
+	local blood = Instance.new(&quot;ParticleEmitter&quot;)
+	blood.Rate = 0
+	blood.Color = ColorSequence.new(C3(120,10,10))
+	blood.Size = NumberSequence.new(0.25 * s, 0.05)
+	blood.Lifetime = NumberRange.new(0.3, 0.5)
+	blood.Speed = NumberRange.new(6, 10)
+	blood.SpreadAngle = Vector2.new(60, 60)
+	blood.Acceleration = V3(0, -40, 0)
+	blood.Parent = torso
+	-- health bar
+	local big = def.Boss or def.MiniBoss
+	local bb = Instance.new(&quot;BillboardGui&quot;)
+	bb.Size = UDim2.new(big and 8 or 3, 0, big and 1.2 or 0.35, 0)
+	bb.StudsOffsetWorldSpace = V3(0, 1.3 * s + (big and 1 or 0), 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 250
+	bb.LightInfluence = 0
+	bb.Parent = head.part
+	local bar = Instance.new(&quot;Frame&quot;)
+	bar.BackgroundColor3 = C3(20,20,20)
+	bar.BorderSizePixel = 0
+	bar.Size = big and UDim2.new(1,0,0.4,0) or UDim2.new(1,0,1,0)
+	bar.Position = big and UDim2.new(0,0,0.6,0) or UDim2.new()
+	bar.Parent = bb
+	local fill = Instance.new(&quot;Frame&quot;)
+	fill.Size = UDim2.new(1,0,1,0)
+	fill.BackgroundColor3 = C3(80,220,80)
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+	if big then
+		local t = Instance.new(&quot;TextLabel&quot;)
+		t.Size = UDim2.new(1,0,0.6,0)
+		t.BackgroundTransparency = 1
+		t.Text = def.Title
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = def.Boss and C3(255,70,50) or C3(255,170,50)
+		t.TextStrokeTransparency = 0
+		t.Parent = bb
+	end
+	return model, entries, fill, torso, blood
+end
+
+local function poseEnemy(e, parts, cfs)
+	local pos, dir = pathAt(e.dist)
+	pos += dir:Cross(Vector3.yAxis) * e.lane
+	e.pos = pos
+	local root = CFrame.lookAt(pos, pos + dir)
+	for _, en in ipairs(e.entries) do
+		local cf = root * en.pivot
+		if en.amp ~= 0 then cf *= ANG(en.amp * math.sin(e.t + en.phase), 0, 0) end
+		cf *= en.post
+		if parts then
+			table.insert(parts, en.part)
+			table.insert(cfs, cf)
+		else
+			en.part.CFrame = cf
+		end
+	end
+end
+
+local function spawnEnemy(name)
+	local def = CONFIG.Zombies[name]
+	local model, entries, fill, torso, blood = buildZombie(def)
+	local e = {def = def, model = model, entries = entries, fill = fill, torso = torso, blood = blood,
+		hp = def.Health, maxHp = def.Health, dist = 0, t = math.random() * 6, alive = true,
+		lane = (def.Boss or def.MiniBoss) and 0 or (math.random() - 0.5) * 3}
+	poseEnemy(e)
+	model.Parent = enemiesFolder
+	table.insert(enemies, e)
+	return e
+end
+
+local function giveCash(plr, amt)
+	if plr and plr.Parent then
+		plr:SetAttribute(&quot;Cash&quot;, (plr:GetAttribute(&quot;Cash&quot;) or 0) + amt)
+	end
+end
+
+local function killEnemy(e, killer)
+	e.alive = false
+	giveCash(killer, e.def.Bounty)
+	local bb = e.model:FindFirstChildWhichIsA(&quot;BillboardGui&quot;, true)
+	if bb then bb:Destroy() end
+	local torso = e.torso
+	for _, en in ipairs(e.entries) do
+		if en.part ~= torso then
+			local w = Instance.new(&quot;WeldConstraint&quot;)
+			w.Part0, w.Part1 = torso, en.part
+			w.Parent = en.part
+		end
+	end
+	for _, en in ipairs(e.entries) do
+		en.part.Anchored = false
+		en.part.CanCollide = true
+	end
+	local _, dir = pathAt(e.dist)
+	torso.AssemblyLinearVelocity = -dir * 8 + V3(0, 6, 0)
+	torso.AssemblyAngularVelocity = dir:Cross(Vector3.yAxis) * 4
+	Debris:AddItem(e.model, 3)
+end
+
+local function damageEnemy(e, dmg, plr)
+	if not e.alive then return end
+	e.hp -= dmg
+	e.blood:Emit(3)
+	local f = math.clamp(e.hp / e.maxHp, 0, 1)
+	e.fill.Size = UDim2.new(f, 0, 1, 0)
+	e.fill.BackgroundColor3 = Color3.fromHSV(0.33 * f, 0.85, 0.9)
+	if e.hp &lt;= 0 then killEnemy(e, plr) end
+end
+
+local function flatDist(a, b)
+	return V3(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+------------------------------------------------------------
+-- TOWERS
+------------------------------------------------------------
+local function buildTowerModel(tw)
+	local keepCF = tw.model and tw.model:GetPivot()
+	if tw.model then tw.model:Destroy() end
+	if not keepCF then
+		local nearest, best = PATH[1], math.huge
+		for _, sg in ipairs(segs) do
+			local t = math.clamp((tw.pos - sg.a):Dot(sg.dir), 0, sg.len)
+			local p = sg.a + sg.dir * t
+			if (p - tw.pos).Magnitude &lt; best then best, nearest = (p - tw.pos).Magnitude, p end
+		end
+		keepCF = CFrame.lookAt(tw.pos, V3(nearest.X, tw.pos.Y, nearest.Z))
+	end
+	local lv = CONFIG.Towers[tw.type].Levels[tw.level]
+	local m = Instance.new(&quot;Model&quot;)
+	m.Name = tw.id
+	local base = CF(tw.pos)
+	local isRobber = tw.type == &quot;Robber&quot;
+	local body = (lv.AllBlack or not isRobber) and C3(17,17,17) or C3(150,150,150)
+	local function part(props) props.Parent = m; return newPart(props) end
+	local function at(x, y, z) return base * CF(x, y, z) end
+	local function limb(a, b, thick, color)
+		local dir = b - a
+		local up = math.abs(dir.Unit.Y) &gt; 0.98 and Vector3.zAxis or Vector3.yAxis
+		return part({Size = V3(thick, thick, dir.Magnitude), CFrame = base * CFrame.lookAt((a + b) / 2, b, up), Color = color})
+	end
+	part({Shape = Enum.PartType.Cylinder, Size = V3(0.5,3.6,3.6), CFrame = at(0,0.25,0) * ANG(0,0,PI/2), Color = C3(70,70,70), Material = Enum.Material.Concrete})
+	limb(V3(-0.55,0.5,0.1), V3(-0.15,2.8,0), 0.3, body)
+	limb(V3(0.55,0.5,-0.1), V3(0.15,2.8,0), 0.3, body)
+	limb(V3(0,2.75,0), V3(0,4.9,0), 0.38, body)
+	part({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), CFrame = at(0,5.55,0), Color = body})
+	local rHand = V3(0.3,4.55,-1.75)
+	local lHand = lv.Dual and V3(-0.55,4.55,-1.75) or V3(0.1,4.45,-1.55)
+	limb(V3(0.15,4.7,0), rHand, 0.25, body)
+	limb(V3(-0.15,4.7,0), lHand, 0.25, body)
+	local muzzles = {}
+	local function gun(hand, deagle)
+		local slide = deagle and (lv.AllBlack and C3(25,25,25) or C3(170,170,175)) or C3(25,25,25)
+		local L = deagle and 1.25 or 0.85
+		local W = deagle and 0.28 or 0.22
+		local H = deagle and 0.36 or 0.28
+		part({Size = V3(W,H,L), CFrame = at(hand.X, hand.Y + 0.2, hand.Z - L/2 + 0.15), Color = slide, Material = Enum.Material.Metal})
+		part({Size = V3(W*0.9,0.5,0.28), CFrame = at(hand.X, hand.Y - 0.05, hand.Z + 0.05) * ANG(rad(-15),0,0), Color = C3(20,20,20), Material = Enum.Material.Metal})
+		local mz = part({Size = V3(0.1,0.1,0.1), Transparency = 1, CFrame = at(hand.X, hand.Y + 0.2, hand.Z - L + 0.1)})
+		local light = Instance.new(&quot;PointLight&quot;)
+		light.Color, light.Range, light.Brightness, light.Enabled = C3(255,180,80), 10, 5, false
+		light.Parent = mz
+		table.insert(muzzles, mz)
+	end
+	if isRobber then
+		gun(rHand, true)
+		if lv.Dual then gun(lHand, true) end
+		local black = C3(17,17,17)
+		part({Shape = Enum.PartType.Ball, Size = V3(1.36,1.36,1.36), CFrame = at(0,5.85,0), Color = black, Material = Enum.Material.Fabric})
+		part({Shape = Enum.PartType.Cylinder, Size = V3(0.28,1.34,1.34), CFrame = at(0,5.5,0) * ANG(0,0,PI/2), Color = black, Material = Enum.Material.Fabric})
+		for _, x in ipairs({-0.22, 0.22}) do
+			part({Size = V3(0.2,0.1,0.05), CFrame = at(x,5.5,-0.68), Color = C3(240,240,240), Material = Enum.Material.Neon})
+		end
+		local bag = lv.AllBlack and black or C3(150,120,70)
+		part({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), CFrame = at(0,4,0.7), Color = bag, Material = Enum.Material.Fabric})
+		part({Shape = Enum.PartType.Ball, Size = V3(0.4,0.4,0.4), CFrame = at(0,4.7,0.7), Color = bag, Material = Enum.Material.Fabric})
+	else
+		gun(rHand, false)
+	end
+	newPart({Name = &quot;Hitbox&quot;, Size = V3(3.2,6.6,3.2), CFrame = at(0,3.3,0), Transparency = 1, CanQuery = true, Parent = m})
+	m.WorldPivot = base
+	m:SetAttribute(&quot;TowerId&quot;, tw.id)
+	m:SetAttribute(&quot;Type&quot;, tw.type)
+	m:SetAttribute(&quot;Level&quot;, tw.level)
+	m:SetAttribute(&quot;Owner&quot;, tw.owner.UserId)
+	m:SetAttribute(&quot;OwnerName&quot;, tw.owner.Name)
+	m:SetAttribute(&quot;Spent&quot;, tw.spent)
+	m:SetAttribute(&quot;AbilityReady&quot;, tw.abilityReady)
+	m.Parent = towersFolder
+	m:PivotTo(keepCF)
+	tw.model, tw.muzzles, tw.gun = m, muzzles, 1
+end
+
+local function findTarget(tw, lv)
+	local r = lv.Range * CONFIG.RangeScale
+	local best
+	for _, e in ipairs(enemies) do
+		if e.alive and flatDist(e.pos, tw.pos) &lt;= r and (not best or e.dist &gt; best.dist) then best = e end
+	end
+	return best
+end
+
+local function shoot(tw, lv, target)
+	local tp = target.torso.Position
+	if flatDist(tp, tw.pos) &gt; 0.1 then
+		tw.model:PivotTo(CFrame.lookAt(tw.pos, V3(tp.X, tw.pos.Y, tp.Z)))
+	end
+	tw.gun = (tw.gun % #tw.muzzles) + 1
+	local muzzle = tw.muzzles[tw.gun]
+	local from = muzzle.Position
+	local tracer = newPart({Size = V3(0.07,0.07,(tp - from).Magnitude), CFrame = CFrame.lookAt((from + tp) / 2, tp),
+		Color = C3(255,214,120), Material = Enum.Material.Neon, Transparency = 0.2, CastShadow = false, Parent = fxFolder})
+	Debris:AddItem(tracer, 0.05)
+	local flash = newPart({Shape = Enum.PartType.Ball, Size = V3(0.6,0.6,0.6), CFrame = CF(from),
+		Color = C3(255,190,80), Material = Enum.Material.Neon, CastShadow = false, Parent = fxFolder})
+	Debris:AddItem(flash, 0.04)
+	local light = muzzle:FindFirstChildOfClass(&quot;PointLight&quot;)
+	if light then
+		light.Enabled = true
+		task.delay(0.05, function() if light.Parent then light.Enabled = false end end)
+	end
+	damageEnemy(target, lv.Damage, tw.owner)
+end
+
+local function throwBags(tw, lv)
+	local mb = CONFIG.MoneyBags
+	local r = lv.Range * CONFIG.RangeScale
+	local list = {}
+	for _, e in ipairs(enemies) do
+		if e.alive and flatDist(e.pos, tw.pos) &lt;= r then table.insert(list, e) end
+	end
+	if #list == 0 then return end
+	table.sort(list, function(a, b) return a.hp &gt; b.hp end)
+	tw.abilityReady = workspace:GetServerTimeNow() + mb.Cooldown
+	tw.model:SetAttribute(&quot;AbilityReady&quot;, tw.abilityReady)
+	for i = 1, mb.Count do
+		local target = list[((i - 1) % #list) + 1]
+		task.delay((i - 1) * 0.15, function()
+			local bag = newPart({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), Color = C3(150,120,70), Material = Enum.Material.Fabric, Parent = fxFolder})
+			local gui = Instance.new(&quot;BillboardGui&quot;)
+			gui.Size = UDim2.new(1.5,0,1.5,0)
+			gui.AlwaysOnTop = true
+			gui.Parent = bag
+			local tl = Instance.new(&quot;TextLabel&quot;)
+			tl.Size = UDim2.fromScale(1,1)
+			tl.BackgroundTransparency = 1
+			tl.Text = &quot;$&quot;
+			tl.TextScaled = true
+			tl.Font = Enum.Font.GothamBlack
+			tl.TextColor3 = C3(60,200,60)
+			tl.Parent = gui
+			local start = tw.pos + V3(0,6,0)
+			local goal = start
+			local t0, flight = 0, 0.7
+			while t0 &lt; flight do
+				t0 += RunService.Heartbeat:Wait()
+				local a = math.min(t0 / flight, 1)
+				goal = target.pos + V3(0, 2 * target.def.Scale, 0)
+				bag.CFrame = CF(start:Lerp(goal, a) + V3(0, math.sin(a * PI) * 8, 0))
+			end
+			bag:Destroy()
+			if target.alive then damageEnemy(target, mb.Damage, tw.owner) end
+			local poof = newPart({Shape = Enum.PartType.Ball, Size = V3(4,4,4), CFrame = CF(goal), Color = C3(80,200,80),
+				Material = Enum.Material.Neon, Transparency = 0.5, CastShadow = false, Parent = fxFolder})
+			Debris:AddItem(poof, 0.15)
+		end)
+	end
+end
+
+------------------------------------------------------------
+-- MAIN LOOP (moves zombies, towers shoot)
+------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	if #enemies &gt; 0 then
+		local parts, cfs = {}, {}
+		local i = 1
+		while i &lt;= #enemies do
+			local e = enemies[i]
+			if not e.alive then
+				table.remove(enemies, i)
+			else
+				e.dist += e.def.Speed * dt
+				e.t += dt * e.def.Speed * 1.4 / e.def.Scale
+				if e.dist &gt;= pathLen then
+					e.alive = false
+					e.model:Destroy()
+					baseHealth = math.max(0, baseHealth - e.def.Damage)
+					remotes:SetAttribute(&quot;BaseHealth&quot;, baseHealth)
+					table.remove(enemies, i)
+				else
+					poseEnemy(e, parts, cfs)
+					i += 1
+				end
+			end
+		end
+		if #parts &gt; 0 then
+			workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end
+	local now = workspace:GetServerTimeNow()
+	for _, tw in pairs(towers) do
+		tw.cd -= dt
+		if tw.cd &lt;= 0 then
+			local lv = CONFIG.Towers[tw.type].Levels[tw.level]
+			local target = findTarget(tw, lv)
+			if target then
+				tw.cd = lv.FireRate
+				shoot(tw, lv, target)
+				if lv.Ability and now &gt;= tw.abilityReady then throwBags(tw, lv) end
+			end
+		end
+	end
+end)
+
+------------------------------------------------------------
+-- MATCH FLOW
+------------------------------------------------------------
+local function notify(p, msg) R_Notify:FireClient(p, msg) end
+local function setStatus(t) remotes:SetAttribute(&quot;Status&quot;, t) end
+local function matchPlayers()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute(&quot;InMatch&quot;) then table.insert(list, p) end
+	end
+	return list
+end
+local function aliveCount()
+	local n = 0
+	for _, e in ipairs(enemies) do if e.alive then n += 1 end end
+	return n
+end
+
+local store
+pcall(function() store = DataStoreService:GetDataStore(&quot;TZD_Data_v1&quot;) end)
+local function saveData(plr)
+	if not store or not plr:GetAttribute(&quot;Loaded&quot;) then return end
+	local data = {Credits = plr:GetAttribute(&quot;Credits&quot;), Owned = {}}
+	for _, n in ipairs(CONFIG.TowerOrder) do data.Owned[n] = plr:GetAttribute(&quot;Own_&quot; .. n) end
+	pcall(function() store:SetAsync(&quot;u&quot; .. plr.UserId, data) end)
+end
+
+local function clearBoard()
+	for _, e in ipairs(enemies) do
+		e.alive = false
+		if e.model then e.model:Destroy() end
+	end
+	table.clear(enemies)
+	for id, tw in pairs(towers) do
+		tw.model:Destroy()
+		towers[id] = nil
+	end
+	fxFolder:ClearAllChildren()
+end
+
+local function endMatch(won, quick)
+	match.ending = true
+	if won then
+		setStatus(&quot;VICTORY! The farm is safe!&quot;)
+		for _, p in ipairs(matchPlayers()) do
+			p:SetAttribute(&quot;Credits&quot;, (p:GetAttribute(&quot;Credits&quot;) or 0) + CONFIG.CreditsForWin)
+			notify(p, &quot;You won! +&quot; .. CONFIG.CreditsForWin .. &quot; credits&quot;)
+		end
+	elseif not quick then
+		setStatus(&quot;GAME OVER - The zombies broke into the barn!&quot;)
+	end
+	if not quick then task.wait(7) end
+	clearBoard()
+	for _, p in ipairs(matchPlayers()) do
+		p:SetAttribute(&quot;InMatch&quot;, false)
+		p:SetAttribute(&quot;Cash&quot;, 0)
+		task.spawn(saveData, p)
+	end
+	remotes:SetAttribute(&quot;Wave&quot;, 0)
+	setStatus(&quot;&quot;)
+	match.running, match.ending = false, false
+end
+
+local function buildWaveList(w)
+	local list, bosses = {}, {}
+	for name, n in pairs(CONFIG.Waves[w]) do
+		local d = CONFIG.Zombies[name]
+		for _ = 1, n do
+			table.insert((d.Boss or d.MiniBoss) and bosses or list, name)
+		end
+	end
+	for i = #list, 2, -1 do
+		local j = math.random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+	for _, b in ipairs(bosses) do table.insert(list, b) end
+	return list
+end
+
+local function runMatch()
+	match.running = true
+	baseHealth = CONFIG.BaseHealth
+	remotes:SetAttribute(&quot;BaseHealth&quot;, baseHealth)
+	remotes:SetAttribute(&quot;MaxBaseHealth&quot;, baseHealth)
+	remotes:SetAttribute(&quot;Wave&quot;, 0)
+	local function ok() return #matchPlayers() &gt; 0 and baseHealth &gt; 0 end
+	for t = CONFIG.Intermission, 1, -1 do
+		if not ok() then break end
+		setStatus(&quot;Place your towers! Wave 1 starts in &quot; .. t)
+		task.wait(1)
+	end
+	local total = #CONFIG.Waves
+	for w = 1, total do
+		if not ok() then break end
+		remotes:SetAttribute(&quot;Wave&quot;, w)
+		local list = buildWaveList(w)
+		local interval = w &lt;= 5 and 1.5 or (w &lt;= 12 and 1 or 0.8)
+		for i, name in ipairs(list) do
+			if not ok() then break end
+			spawnEnemy(name)
+			local d = CONFIG.Zombies[name]
+			if d.Boss or d.MiniBoss then
+				for _, p in ipairs(matchPlayers()) do
+					notify(p, d.Boss and &quot;THE GROUNDKEEPER HAS ARRIVED!&quot; or &quot;A Mini-Boss is coming: the BUTCHER!&quot;)
+				end
+			end
+			setStatus((&quot;Wave %d/%d  |  Zombies left: %d&quot;):format(w, total, aliveCount() + #list - i))
+			task.wait(interval)
+		end
+		while aliveCount() &gt; 0 and ok() do
+			setStatus((&quot;Wave %d/%d  |  Zombies left: %d&quot;):format(w, total, aliveCount()))
+			task.wait(0.25)
+		end
+		if not ok() then break end
+		local bonus = 100 + 25 * w
+		for _, p in ipairs(matchPlayers()) do
+			giveCash(p, bonus)
+			p:SetAttribute(&quot;Credits&quot;, (p:GetAttribute(&quot;Credits&quot;) or 0) + CONFIG.CreditsPerWave)
+			notify(p, (&quot;Wave %d cleared! +$%d  +%d credits&quot;):format(w, bonus, CONFIG.CreditsPerWave))
+		end
+		if w &lt; total then
+			for t = CONFIG.WaveBreak, 1, -1 do
+				if not ok() then break end
+				setStatus(&quot;Next wave in &quot; .. t)
+				task.wait(1)
+			end
+		end
+	end
+	if #matchPlayers() == 0 then
+		endMatch(false, true)
+	elseif baseHealth &lt;= 0 then
+		endMatch(false)
+	else
+		endMatch(true)
+	end
+end
+
+------------------------------------------------------------
+-- REMOTES
+------------------------------------------------------------
+R_GetConfig.OnServerInvoke = function()
+	return {Towers = CONFIG.Towers, TowerOrder = CONFIG.TowerOrder, RangeScale = CONFIG.RangeScale,
+		MaxWave = #CONFIG.Waves, SellRefund = CONFIG.SellRefund}
+end
+
+R_Buy.OnServerInvoke = function(plr, name)
+	local t = CONFIG.Towers[name]
+	if type(name) ~= &quot;string&quot; or not t then return false, &quot;Unknown tower.&quot; end
+	if plr:GetAttribute(&quot;Own_&quot; .. name) then return false, &quot;You already own &quot; .. name .. &quot;.&quot; end
+	local c = plr:GetAttribute(&quot;Credits&quot;) or 0
+	if c &lt; t.Price then return false, &quot;Not enough credits! Play matches to earn more.&quot; end
+	plr:SetAttribute(&quot;Credits&quot;, c - t.Price)
+	plr:SetAttribute(&quot;Own_&quot; .. name, true)
+	task.spawn(saveData, plr)
+	return true, &quot;You bought &quot; .. name .. &quot;!&quot;
+end
+
+local function teleport(plr)
+	local c = plr.Character
+	if c then c:PivotTo(SPAWN_CF) end
+end
+
+R_Play.OnServerEvent:Connect(function(plr)
+	if plr:GetAttribute(&quot;InMatch&quot;) then return end
+	local any = false
+	for _, n in ipairs(CONFIG.TowerOrder) do
+		if plr:GetAttribute(&quot;Own_&quot; .. n) then any = true end
+	end
+	if not any then return notify(plr, &quot;Buy a tower in the Shop first!&quot;) end
+	if match.ending then return notify(plr, &quot;A match is ending. Try again in a few seconds.&quot;) end
+	plr:SetAttribute(&quot;Cash&quot;, CONFIG.StartCash)
+	plr:SetAttribute(&quot;InMatch&quot;, true)
+	teleport(plr)
+	if not match.running then task.spawn(runMatch) end
+end)
+
+local function rayParams()
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	local list = {enemiesFolder, fxFolder}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(list, pl.Character) end
+	end
+	p.FilterDescendantsInstances = list
+	return p
+end
+
+local nextId = 0
+R_Place.OnServerInvoke = function(plr, name, pos)
+	if not match.running or match.ending or not plr:GetAttribute(&quot;InMatch&quot;) then return false, &quot;You are not in a match.&quot; end
+	local t = CONFIG.Towers[name]
+	if type(name) ~= &quot;string&quot; or not t then return false, &quot;Unknown tower.&quot; end
+	if typeof(pos) ~= &quot;Vector3&quot; then return false, &quot;Bad position.&quot; end
+	if not plr:GetAttribute(&quot;Own_&quot; .. name) then return false, &quot;Buy it in the Shop first.&quot; end
+	if (plr:GetAttribute(&quot;Cash&quot;) or 0) &lt; t.Price then return false, &quot;Not enough cash!&quot; end
+	if math.abs(pos.X) &gt; MAP_HALF - 3 or math.abs(pos.Z) &gt; MAP_HALF - 3 then return false, &quot;Too close to the fence.&quot; end
+	local hit = workspace:Raycast(V3(pos.X, 60, pos.Z), V3(0, -120, 0), rayParams())
+	if not hit or hit.Instance ~= workspace.Terrain then return false, &quot;Can&#x27;t place there.&quot; end
+	if hit.Material ~= Enum.Material.Grass or distToPath(hit.Position) &lt; 6.5 then return false, &quot;Too close to the path.&quot; end
+	local count = 0
+	for _, o in pairs(towers) do
+		if o.owner == plr then count += 1 end
+		if flatDist(o.pos, hit.Position) &lt; 3.8 then return false, &quot;Too close to another tower.&quot; end
+	end
+	if count &gt;= CONFIG.MaxTowersPerPlayer then return false, &quot;Tower limit reached.&quot; end
+	plr:SetAttribute(&quot;Cash&quot;, plr:GetAttribute(&quot;Cash&quot;) - t.Price)
+	nextId += 1
+	local tw = {id = &quot;T&quot; .. nextId, owner = plr, type = name, level = 1, pos = hit.Position,
+		cd = 0.3, abilityReady = 0, spent = t.Price}
+	buildTowerModel(tw)
+	towers[tw.id] = tw
+	return true
+end
+
+R_Upgrade.OnServerInvoke = function(plr, id)
+	local tw = towers[id]
+	if not tw or tw.owner ~= plr then return false, &quot;Not your tower.&quot; end
+	local nextLv = CONFIG.Towers[tw.type].Levels[tw.level + 1]
+	if not nextLv then return false, &quot;Already max level!&quot; end
+	if (plr:GetAttribute(&quot;Cash&quot;) or 0) &lt; nextLv.Cost then return false, &quot;Not enough cash!&quot; end
+	plr:SetAttribute(&quot;Cash&quot;, plr:GetAttribute(&quot;Cash&quot;) - nextLv.Cost)
+	tw.level += 1
+	tw.spent += nextLv.Cost
+	buildTowerModel(tw)
+	return true
+end
+
+R_Sell.OnServerInvoke = function(plr, id)
+	local tw = towers[id]
+	if not tw or tw.owner ~= plr then return false, &quot;Not your tower.&quot; end
+	giveCash(plr, math.floor(tw.spent * CONFIG.SellRefund))
+	tw.model:Destroy()
+	towers[id] = nil
+	return true
+end
+
+------------------------------------------------------------
+-- PLAYERS + SAVING
+------------------------------------------------------------
+local function onPlayerAdded(plr)
+	local data = {Credits = CONFIG.StartCredits, Owned = {}}
+	if store then
+		local ok, res = pcall(function() return store:GetAsync(&quot;u&quot; .. plr.UserId) end)
+		if ok and type(res) == &quot;table&quot; then
+			data = res
+			data.Owned = data.Owned or {}
+		end
+	end
+	plr:SetAttribute(&quot;Credits&quot;, data.Credits or CONFIG.StartCredits)
+	for _, n in ipairs(CONFIG.TowerOrder) do
+		plr:SetAttribute(&quot;Own_&quot; .. n, data.Owned[n] == true)
+	end
+	plr:SetAttribute(&quot;Cash&quot;, 0)
+	plr:SetAttribute(&quot;InMatch&quot;, false)
+	plr:SetAttribute(&quot;Loaded&quot;, true)
+	plr.CharacterAdded:Connect(function()
+		if plr:GetAttribute(&quot;InMatch&quot;) then
+			task.wait(0.2)
+			teleport(plr)
+		end
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+	for id, tw in pairs(towers) do
+		if tw.owner == plr then
+			tw.model:Destroy()
+			towers[id] = nil
+		end
+	end
+	saveData(plr)
+end)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do saveData(p) end
+end)
+
+setupLighting()
+buildMap()
+remotes:SetAttribute(&quot;Wave&quot;, 0)
+remotes:SetAttribute(&quot;BaseHealth&quot;, CONFIG.BaseHealth)
+remotes:SetAttribute(&quot;MaxBaseHealth&quot;, CONFIG.BaseHealth)
+remotes:SetAttribute(&quot;Status&quot;, &quot;&quot;)
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+print(&quot;Tower Zombie Defense Demo V1.00 loaded!&quot;)
+</code></pre></section><section class="card" data-g="parts" id="p1">
+<div class="head"><div><h2>Server part 1 of 4</h2><p class="where">Paste first into the Script · 339 lines</p></div>
+<button class="copy" data-t="c1">Copy</button></div>
+<pre><code id="c1">-- PART 1 of 4 (SERVER). Paste this FIRST into the Script.
+--[[ =========================================================
+	TOWER ZOMBIE DEFENSE  |  Demo V1.00  |  SERVER SCRIPT
+	Where: ServerScriptService -&gt; insert a &quot;Script&quot; -&gt; paste this.
+	Also needs the CLIENT LocalScript in StarterPlayer &gt; StarterPlayerScripts.
+========================================================= ]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local RS = game:GetService(&quot;ReplicatedStorage&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+local DataStoreService = game:GetService(&quot;DataStoreService&quot;)
+local Lighting = game:GetService(&quot;Lighting&quot;)
+local Debris = game:GetService(&quot;Debris&quot;)
+
+local V3, CF, C3 = Vector3.new, CFrame.new, Color3.fromRGB
+local ANG, rad, PI = CFrame.Angles, math.rad, math.pi
+
+------------------------------------------------------------
+-- CONFIG  (change any number here)
+------------------------------------------------------------
+local CONFIG = {
+	StartCredits = 500,   -- shop credits for new players
+	StartCash = 600,      -- $ you get when a match starts
+	BaseHealth = 100,
+	RangeScale = 2.5,     -- 1 range = 2.5 studs
+	MaxTowersPerPlayer = 15,
+	Intermission = 20,
+	WaveBreak = 6,
+	SellRefund = 0.5,
+	CreditsPerWave = 15,
+	CreditsForWin = 250,
+	TowerOrder = {&quot;Sniper&quot;, &quot;Robber&quot;},
+	Towers = {
+		Sniper = {
+			Price = 150, -- credits to unlock in shop AND $ to place
+			Desc = &quot;Black stickman with a Glock. Cheap and quick.&quot;,
+			Levels = {
+				{Damage = 1, FireRate = 0.75, Range = 8},
+				{Damage = 3, FireRate = 0.5, Range = 11, Cost = 100},
+				{FireRate = 0.45, Range = 12, Cost = 225},
+				{Damage = 4, FireRate = 0.35, Cost = 450},
+			},
+		},
+		Robber = {
+			Price = 400,
+			Desc = &quot;Desert Eagle. Lvl 4: two Deagles. Lvl 5: all black + Money Bags!&quot;,
+			Levels = {
+				{Damage = 3, FireRate = 1.2, Range = 6.5},
+				{Damage = 5, FireRate = 1, Range = 14, Cost = 300},
+				{Damage = 7, FireRate = 0.85, Cost = 550},
+				{Damage = 10, FireRate = 0.4, Range = 19, Cost = 1100, Dual = true},
+				{Damage = 12, FireRate = 0.35, Cost = 2000, AllBlack = true, Ability = true},
+			},
+		},
+	},
+	MoneyBags = {Count = 3, Damage = 50, Cooldown = 60},
+	-- Extras = {attachTo, size, offset, color, shape, material}
+	Zombies = {
+		Crawler = {Health = 5, Speed = 6, Damage = 1, Bounty = 2, Scale = 0.9, Crawl = true,
+			Skin = C3(120,135,95), Shirt = C3(85,75,65), Pants = C3(55,55,65)},
+		Walker = {Health = 12, Speed = 5, Damage = 2, Bounty = 3, Scale = 1,
+			Skin = C3(110,140,90), Shirt = C3(125,98,70), Pants = C3(70,75,85),
+			Extras = {{&quot;Torso&quot;, V3(0.9,0.7,0.05), CF(0.4,0.3,-0.53), C3(110,20,20)}}},
+		Runner = {Health = 9, Speed = 9, Damage = 2, Bounty = 4, Scale = 0.95,
+			Skin = C3(125,145,100), Shirt = C3(160,40,40), Pants = C3(50,60,110)},
+		Bloater = {Health = 40, Speed = 3.5, Damage = 5, Bounty = 8, Scale = 1.15, Fat = 1.5,
+			Skin = C3(150,165,95), Shirt = C3(150,165,95), Pants = C3(80,70,60),
+			Extras = {
+				{&quot;Torso&quot;, V3(2.2,2.2,2.2), CF(0,-0.2,-0.5), C3(155,170,100), &quot;Ball&quot;},
+				{&quot;Torso&quot;, V3(0.4,0.4,0.4), CF(0.6,0.3,-1.55), C3(170,255,80), &quot;Ball&quot;, &quot;Neon&quot;},
+				{&quot;Torso&quot;, V3(0.3,0.3,0.3), CF(-0.5,-0.5,-1.5), C3(170,255,80), &quot;Ball&quot;, &quot;Neon&quot;},
+			}},
+		Toxic = {Health = 60, Speed = 5, Damage = 6, Bounty = 10, Scale = 1, Glow = C3(90,255,90),
+			Skin = C3(110,140,90), Shirt = C3(220,190,40), Pants = C3(210,180,35), Arms = C3(220,190,40),
+			Extras = {
+				{&quot;Head&quot;, V3(1.05,0.75,0.35), CF(0,-0.1,-0.6), C3(25,25,25)},
+				{&quot;Head&quot;, V3(0.35,0.35,0.35), CF(0,-0.25,-0.85), C3(60,60,60), &quot;Ball&quot;, &quot;Metal&quot;},
+				{&quot;Torso&quot;, V3(0.9,1.6,0.9), CF(0,0.1,0.95), C3(90,255,90), &quot;Block&quot;, &quot;Neon&quot;},
+			}},
+		Armored = {Health = 120, Speed = 4, Damage = 8, Bounty = 15, Scale = 1.05,
+			Skin = C3(105,130,90), Shirt = C3(30,40,70), Pants = C3(30,35,50),
+			Extras = {
+				{&quot;Head&quot;, V3(1.45,0.55,1.45), CF(0,0.45,0), C3(55,60,65), &quot;Block&quot;, &quot;Metal&quot;},
+				{&quot;Head&quot;, V3(1.25,0.3,0.1), CF(0,0.05,-0.68), C3(20,20,25), &quot;Block&quot;, &quot;Glass&quot;},
+				{&quot;Torso&quot;, V3(2.2,1.7,1.2), CF(0,0.1,0), C3(35,45,60), &quot;Block&quot;, &quot;Fabric&quot;},
+			}},
+		Butcher = {Health = 650, Speed = 3, Damage = 30, Bounty = 100, Scale = 1.9, Fat = 1.2,
+			MiniBoss = true, Title = &quot;BUTCHER (Mini-Boss)&quot;,
+			Skin = C3(130,145,105), Shirt = C3(200,200,190), Pants = C3(40,40,45),
+			Extras = {
+				{&quot;Torso&quot;, V3(2.1,2.3,0.08), CF(0,-0.45,-0.66), C3(225,220,205)},
+				{&quot;Torso&quot;, V3(0.8,0.6,0.1), CF(-0.3,-0.2,-0.7), C3(120,15,15)},
+				{&quot;Torso&quot;, V3(0.5,0.9,0.1), CF(0.5,-0.9,-0.7), C3(120,15,15)},
+				{&quot;RArm&quot;, V3(0.25,0.25,0.7), CF(0,-1,0.35), C3(70,45,25), &quot;Block&quot;, &quot;Wood&quot;},
+				{&quot;RArm&quot;, V3(0.1,1,1.1), CF(0,-1.2,1.15), C3(150,150,155), &quot;Block&quot;, &quot;Metal&quot;},
+			}},
+		Groundkeeper = {Health = 3500, Speed = 2, Damage = 100, Bounty = 500, Scale = 2.7, Fat = 1.3,
+			Boss = true, Title = &quot;THE GROUNDKEEPER&quot;,
+			Skin = C3(115,125,90), Shirt = C3(120,90,60), Pants = C3(45,60,80), Eyes = C3(255,90,40),
+			Extras = {
+				{&quot;Torso&quot;, V3(0.3,2.05,1.35), CF(-0.6,0,0), C3(45,60,80)},
+				{&quot;Torso&quot;, V3(0.3,2.05,1.35), CF(0.6,0,0), C3(45,60,80)},
+				{&quot;Torso&quot;, V3(1,0.8,0.06), CF(-0.5,0.4,-0.68), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;Torso&quot;, V3(0.8,0.6,0.06), CF(0.6,-0.6,-0.68), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;LLeg&quot;, V3(1.06,0.9,1.06), CF(0,-0.5,0), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;RLeg&quot;, V3(1.06,0.7,1.06), CF(0,-0.6,0), C3(95,75,50), &quot;Block&quot;, &quot;Ground&quot;},
+				{&quot;Head&quot;, V3(1.6,0.15,1.6), CF(0,0.55,0), C3(150,130,80), &quot;Block&quot;, &quot;Fabric&quot;},
+				{&quot;Head&quot;, V3(1.1,0.45,1.1), CF(0,0.8,0), C3(150,130,80), &quot;Block&quot;, &quot;Fabric&quot;},
+				{&quot;RArm&quot;, V3(0.25,0.25,3.2), CF(0,-1,1.4), C3(110,80,50), &quot;Block&quot;, &quot;Wood&quot;},
+				{&quot;RArm&quot;, V3(1.1,0.1,1.2), CF(0,-1,3.4), C3(120,120,125), &quot;Block&quot;, &quot;Metal&quot;},
+			}},
+	},
+	Waves = {
+		{Walker = 6, Crawler = 2},                                           -- 1
+		{Walker = 5, Crawler = 3},                                           -- 2
+		{Walker = 5, Runner = 2, Crawler = 2},                               -- 3
+		{Walker = 4, Runner = 3, Bloater = 2},                               -- 4
+		{Walker = 4, Runner = 3, Bloater = 3},                               -- 5
+		{Walker = 3, Runner = 2, Bloater = 2, Butcher = 1},                  -- 6
+		{Runner = 3, Bloater = 3, Toxic = 2, Butcher = 1},                   -- 7
+		{Walker = 4, Runner = 3, Toxic = 3, Butcher = 1},                    -- 8
+		{Runner = 4, Bloater = 3, Toxic = 2, Armored = 2, Butcher = 1},      -- 9
+		{Walker = 4, Runner = 4, Toxic = 3, Armored = 2, Butcher = 1},       -- 10
+		{Runner = 5, Bloater = 3, Toxic = 3, Armored = 3, Butcher = 1},      -- 11
+		{Walker = 4, Runner = 5, Toxic = 4, Armored = 3, Butcher = 1},       -- 12
+		{Runner = 5, Bloater = 4, Toxic = 3, Armored = 3},                   -- 13
+		{Crawler = 4, Runner = 6, Toxic = 5, Armored = 5},                   -- 14
+		{Crawler = 6, Runner = 7, Toxic = 6, Armored = 6, Groundkeeper = 1}, -- 15 BOSS
+	},
+}
+
+-- levels copy stats from the level before if not written
+for _, t in pairs(CONFIG.Towers) do
+	local prev = {}
+	for _, lv in ipairs(t.Levels) do
+		for k, v in pairs(prev) do
+			if lv[k] == nil and k ~= &quot;Cost&quot; then lv[k] = v end
+		end
+		prev = lv
+	end
+end
+for name, d in pairs(CONFIG.Zombies) do d.Name = name end
+
+------------------------------------------------------------
+-- WORLD SETUP
+------------------------------------------------------------
+local MAP_HALF = 80
+local PATH = {
+	V3(-78,0,-60), V3(40,0,-60), V3(40,0,-20), V3(-40,0,-20), V3(-40,0,20),
+	V3(40,0,20), V3(40,0,60), V3(70,0,60), V3(70,0,68),
+}
+local SPAWN_CF = CF(-60, 4, 0)
+
+local function folder(name, parent)
+	local old = parent:FindFirstChild(name)
+	if old then old:Destroy() end
+	local f = Instance.new(&quot;Folder&quot;)
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+local mapFolder = folder(&quot;TZD_Map&quot;, workspace)
+local enemiesFolder = folder(&quot;TZD_Enemies&quot;, workspace)
+local towersFolder = folder(&quot;TZD_Towers&quot;, workspace)
+local fxFolder = folder(&quot;TZD_FX&quot;, workspace)
+local remotes = folder(&quot;TZD&quot;, RS)
+local function remote(class, name)
+	local r = Instance.new(class)
+	r.Name = name
+	r.Parent = remotes
+	return r
+end
+local R_GetConfig = remote(&quot;RemoteFunction&quot;, &quot;GetConfig&quot;)
+local R_Buy = remote(&quot;RemoteFunction&quot;, &quot;BuyTower&quot;)
+local R_Place = remote(&quot;RemoteFunction&quot;, &quot;PlaceTower&quot;)
+local R_Upgrade = remote(&quot;RemoteFunction&quot;, &quot;UpgradeTower&quot;)
+local R_Sell = remote(&quot;RemoteFunction&quot;, &quot;SellTower&quot;)
+local R_Play = remote(&quot;RemoteEvent&quot;, &quot;Play&quot;)
+local R_Notify = remote(&quot;RemoteEvent&quot;, &quot;Notify&quot;)
+
+local function newPart(props)
+	local p = Instance.new(&quot;Part&quot;)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Material = Enum.Material.SmoothPlastic
+	local parent = props.Parent
+	props.Parent = nil
+	if props.Shape then p.Shape = props.Shape; props.Shape = nil end
+	for k, v in pairs(props) do p[k] = v end
+	p.Parent = parent
+	return p
+end
+local function mapPart(props)
+	if props.CanCollide == nil then props.CanCollide = true end
+	props.CanQuery = true
+	props.Parent = mapFolder
+	return newPart(props)
+end
+
+-- path segments
+local segs, pathLen = {}, 0
+for i = 1, #PATH - 1 do
+	local a, b = PATH[i], PATH[i + 1]
+	local len = (b - a).Magnitude
+	table.insert(segs, {a = a, b = b, len = len, dir = (b - a).Unit, start = pathLen})
+	pathLen += len
+end
+local function pathAt(d)
+	for _, sg in ipairs(segs) do
+		if d &lt;= sg.start + sg.len then
+			return sg.a + sg.dir * (d - sg.start), sg.dir
+		end
+	end
+	local last = segs[#segs]
+	return last.b, last.dir
+end
+local function distToPath(p)
+	local best = math.huge
+	p = V3(p.X, 0, p.Z)
+	for _, sg in ipairs(segs) do
+		local t = math.clamp((p - sg.a):Dot(sg.dir), 0, sg.len)
+		best = math.min(best, (p - (sg.a + sg.dir * t)).Magnitude)
+	end
+	return best
+end
+
+local function setupLighting()
+	Lighting.ClockTime = 16
+	Lighting.Brightness = 2.5
+	Lighting.GlobalShadows = true
+	Lighting.Ambient = C3(70,70,80)
+	Lighting.OutdoorAmbient = C3(130,130,140)
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
+	for _, c in ipairs(Lighting:GetChildren()) do
+		if c:IsA(&quot;Atmosphere&quot;) or c:IsA(&quot;PostEffect&quot;) then c:Destroy() end
+	end
+	local atm = Instance.new(&quot;Atmosphere&quot;)
+	atm.Density, atm.Offset, atm.Haze, atm.Glare = 0.32, 0.2, 1.6, 0.3
+	atm.Color, atm.Decay = C3(199,206,214), C3(106,112,125)
+	atm.Parent = Lighting
+	local bloom = Instance.new(&quot;BloomEffect&quot;)
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.6, 30, 1.6
+	bloom.Parent = Lighting
+	local rays = Instance.new(&quot;SunRaysEffect&quot;)
+	rays.Intensity, rays.Spread = 0.08, 0.6
+	rays.Parent = Lighting
+	local cc = Instance.new(&quot;ColorCorrectionEffect&quot;)
+	cc.Contrast, cc.Saturation, cc.TintColor = 0.08, 0.08, C3(255,250,240)
+	cc.Parent = Lighting
+	if not Lighting:FindFirstChildOfClass(&quot;Sky&quot;) then Instance.new(&quot;Sky&quot;).Parent = Lighting end
+end
+
+local function buildMap()
+	for _, o in ipairs(workspace:GetChildren()) do
+		if o.Name == &quot;Baseplate&quot; or o:IsA(&quot;SpawnLocation&quot;) then o:Destroy() end
+	end
+	local T = workspace.Terrain
+	T:Clear()
+	T:FillBlock(CF(0, -6, 0), V3(420, 12, 420), Enum.Material.Grass)
+	for _, sg in ipairs(segs) do
+		local mid = (sg.a + sg.b) / 2
+		local size = math.abs(sg.dir.X) &gt; 0.5 and V3(sg.len + 8, 12, 8) or V3(8, 12, sg.len + 8)
+		T:FillBlock(CF(mid.X, -6, mid.Z), size, Enum.Material.Ground)
+	end
+	T:SetMaterialColor(Enum.Material.Grass, C3(84,124,48))
+	T:SetMaterialColor(Enum.Material.Ground, C3(102,84,60))
+	pcall(function() T.Decoration = true end)
+
+	-- wooden fence
+	local wood = C3(110,78,48)
+	local F = MAP_HALF + 2
+	for k = 0, 20 do
+		local i = -F + k * (F * 2 / 20)
+		for _, p in ipairs({V3(i,0,-F), V3(i,0,F), V3(-F,0,i), V3(F,0,i)}) do
+			mapPart({Size = V3(0.8,5,0.8), CFrame = CF(p + V3(0,2.5,0)), Color = wood, Material = Enum.Material.Wood})
+		end
+	end
+	for _, y in ipairs({1.6, 3.6}) do
+		mapPart({Size = V3(F*2,0.4,0.3), CFrame = CF(0,y,-F), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(F*2,0.4,0.3), CFrame = CF(0,y,F), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(0.3,0.4,F*2), CFrame = CF(-F,y,0), Color = wood, Material = Enum.Material.WoodPlanks})
+		mapPart({Size = V3(0.3,0.4,F*2), CFrame = CF(F,y,0), Color = wood, Material = Enum.Material.WoodPlanks})
+	end
+
+	-- graveyard where zombies spawn
+	local rng = Random.new(11)
+	for _, row in ipairs({{-74, -70}, {-50, -48}}) do
+		for x = -77, -63, 4 do
+			local z = rng:NextNumber(row[1], row[2])
+			local tilt = ANG(rad(rng:NextNumber(-10,10)), 0, rad(rng:NextNumber(-8,8)))
+			mapPart({Size = V3(2,2.6,0.5), CFrame = CF(x,1.1,z) * tilt, Color = C3(120,120,125), Material = Enum.Material.Slate})
+			mapPart({Shape = Enum.PartType.Cylinder, Size = V3(0.5,2,2), CFrame = CF(x,2.4,z) * tilt * ANG(0,PI/2,0), Color = C3(120,120,125), Material = Enum.Material.Slate})
+			mapPart({Size = V3(2.2,0.3,4), CFrame = CF(x,0.1,z + (row[1] &lt; -60 and 2.4 or -2.4)), Color = C3(80,62,45), Material = Enum.Material.Ground})
+		end
+	end
+	for _, z in ipairs({-65, -55}) do
+		mapPart({Size = V3(1.6,7,1.6), CFrame = CF(-79,3.5,z), Color = C3(90,90,95), Material = Enum.Material.Cobblestone})
+	end
+
+	-- red barn (your base)
+	local red, trim = C3(140,35,30), C3(235,235,230)
+	local function wall(size, pos) mapPart({Size = size, CFrame = CF(pos), Color = red, Material = Enum.Material.WoodPlanks}) end
+	wall(V3(14,9,0.6), V3(70,4.5,78))
+	wall(V3(0.6,9,12), V3(63,4.5,72))
+	wall(V3(0.6,9,12), V3(77,4.5,72))
+	wall(V3(4,9,0.6), V3(65,4.5,66))
+	wall(V3(4,9,0.6), V3(75,4.5,66))
+	wall(V3(6,2.5,0.6), V3(70,7.75,66))
+	mapPart({Size = V3(14,0.3,12), CFrame = CF(70,0.15,72), Color = C3(70,55,40), Material = Enum.Material.WoodPlanks})
+	for _, x in ipairs({67, 73}) do
+		mapPart({Size = V3(0.4,6.5,0.7), CFrame = CF(x,3.25,65.9), Color = trim, Material = Enum.Material.Wood})
+	end
+	mapPart({Size = V3(6.4,0.4,0.7), CFrame = CF(70,6.5,65.9), Color = trim, Material = Enum.Material.Wood})
+	for _, side in ipairs({-1, 1}) do
+		mapPart({Size = V3(8.8,0.5,13.5), CFrame = CF(70 + side*3.5, 11.4, 72) * ANG(0,0,rad(-35*side)), Color = C3(70,70,75), Material = Enum.Material.CorrugatedSteel})
+	end
+	for _, p in ipairs({V3(58,0.9,70), V3(58,0.9,74), V3(58,2.7,72)}) do
+		mapPart({Size = V3(3,1.8,4), CFrame = CF(p), Color = C3(210,180,90), Material = Enum.Material.Fabric})
+	end
+
+	-- trees outside the fence
+	local trng = Random.new(7)
+	for _ = 1, 45 do
+		local a = trng:NextNumber(0, PI * 2)
+		local d = trng:NextNumber(95, 170)
+		local x, z = math.cos(a) * d, math.sin(a) * d
+		local h = trng:NextNumber(10, 18)
+		mapPart({Shape = Enum.PartType.Cylinder, Size = V3(h,1.6,1.6), CFrame = CF(x,h/2,z) * ANG(0,0,PI/2), Color = C3(90,64,40), Material = Enum.Material.Wood})
+		for _ = 1, 3 do
+			local sz = trng:NextNumber(7, 11)
+			mapPart({Shape = Enum.PartType.Ball, Size = V3(sz,sz,sz), CanCollide = false,
+				CFrame = CF(x + trng:NextNumber(-2.5,2.5), h + trng:NextNumber(-1,3), z + trng:NextNumber(-2.5,2.5)),
+				Color = C3(50 + trng:NextInteger(0,20), 95 + trng:NextInteger(0,25), 38), Material = Enum.Material.Grass})
+		end
+	end
+end
+
+</code></pre></section><section class="card" data-g="parts" id="p2">
+<div class="head"><div><h2>Server part 2 of 4</h2><p class="where">Paste under part 1 · 180 lines</p></div>
+<button class="copy" data-t="c2">Copy</button></div>
+<pre><code id="c2">-- PART 2 of 4 (SERVER). Paste UNDER Part 1, same Script.
+------------------------------------------------------------
+-- ZOMBIES
+------------------------------------------------------------
+local enemies, towers = {}, {}
+local baseHealth = CONFIG.BaseHealth
+local match = {running = false, ending = false}
+
+local function buildZombie(def)
+	local s = def.Scale
+	local model = Instance.new(&quot;Model&quot;)
+	model.Name = def.Name
+	local entries, limbs = {}, {}
+	local function P(x, y, z, rx, ry, rz)
+		return CF(x * s, y * s, z * s) * ANG(rx or 0, ry or 0, rz or 0)
+	end
+	local function add(name, size, color, pivot, post, amp, phase)
+		local p = newPart({Name = name, Size = size * s, Color = color, Parent = model})
+		local e = {part = p, pivot = pivot, post = post or CFrame.identity, amp = amp or 0, phase = phase or 0}
+		table.insert(entries, e)
+		limbs[name] = e
+		return e
+	end
+	local fat = def.Fat or 1
+	local arms = def.Arms or def.Skin
+	if def.Crawl then
+		add(&quot;Torso&quot;, V3(2,2,1), def.Shirt, P(0,0.75,0, -PI/2,0,0))
+		add(&quot;Head&quot;, V3(2,1,1), def.Skin, P(0,1,-1.6, 0.4,0,0))
+		add(&quot;LArm&quot;, V3(1,2,1), arms, P(-1.5,0.9,-0.9, PI/2,0,0), CF(0,-0.7*s,0), 0.6, 0)
+		add(&quot;RArm&quot;, V3(1,2,1), arms, P(1.5,0.9,-0.9, PI/2,0,0), CF(0,-0.7*s,0), 0.6, PI)
+		add(&quot;LLeg&quot;, V3(1,2,1), def.Pants, P(-0.5,0.5,1, -PI/2,0,0), CF(0,-1*s,0), 0.15, PI)
+		add(&quot;RLeg&quot;, V3(1,2,1), def.Pants, P(0.5,0.5,1, -PI/2,0,0), CF(0,-1*s,0), 0.15, 0)
+	else
+		add(&quot;Torso&quot;, V3(2*fat,2,fat), def.Shirt, P(0,3,0, 0.12,0,0))
+		add(&quot;Head&quot;, V3(2,1,1), def.Skin, P(0,4.5,-0.15, 0.25,0,0.15))
+		add(&quot;LArm&quot;, V3(1,2,1), arms, P(-(fat+0.5),3.6,0, rad(80),0,0), CF(0,-0.6*s,0), 0.12, 0)
+		add(&quot;RArm&quot;, V3(1,2,1), arms, P(fat+0.5,3.6,0, rad(80),0,0), CF(0,-0.6*s,0), 0.12, PI)
+		add(&quot;LLeg&quot;, V3(1,2,1), def.Pants, P(-0.5*fat,2,0), CF(0,-1*s,0), 0.55, 0)
+		add(&quot;RLeg&quot;, V3(1,2,1), def.Pants, P(0.5*fat,2,0), CF(0,-1*s,0), 0.55, PI)
+	end
+	local mesh = Instance.new(&quot;SpecialMesh&quot;)
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = V3(1.25,1.25,1.25)
+	mesh.Parent = limbs.Head.part
+	local head = limbs.Head
+	for _, x in ipairs({-0.25, 0.25}) do
+		local p = newPart({Size = V3(0.18,0.12,0.05) * s, Color = def.Eyes or C3(255,230,80), Material = Enum.Material.Neon, Parent = model})
+		table.insert(entries, {part = p, pivot = head.pivot, post = CF(x*s, 0.12*s, -0.6*s), amp = 0, phase = 0})
+	end
+	for _, ex in ipairs(def.Extras or {}) do
+		local at = limbs[ex[1]]
+		local off = ex[3]
+		local p = newPart({Size = ex[2] * s, Color = ex[4], Parent = model,
+			Shape = ex[5] and Enum.PartType[ex[5]] or Enum.PartType.Block,
+			Material = ex[6] and Enum.Material[ex[6]] or Enum.Material.SmoothPlastic})
+		table.insert(entries, {part = p, pivot = at.pivot, post = at.post * (CF(off.Position * s) * off.Rotation), amp = at.amp, phase = at.phase})
+	end
+	local torso = limbs.Torso.part
+	if def.Glow then
+		local l = Instance.new(&quot;PointLight&quot;)
+		l.Color, l.Range, l.Brightness = def.Glow, 10 * s, 2
+		l.Parent = torso
+	end
+	local blood = Instance.new(&quot;ParticleEmitter&quot;)
+	blood.Rate = 0
+	blood.Color = ColorSequence.new(C3(120,10,10))
+	blood.Size = NumberSequence.new(0.25 * s, 0.05)
+	blood.Lifetime = NumberRange.new(0.3, 0.5)
+	blood.Speed = NumberRange.new(6, 10)
+	blood.SpreadAngle = Vector2.new(60, 60)
+	blood.Acceleration = V3(0, -40, 0)
+	blood.Parent = torso
+	-- health bar
+	local big = def.Boss or def.MiniBoss
+	local bb = Instance.new(&quot;BillboardGui&quot;)
+	bb.Size = UDim2.new(big and 8 or 3, 0, big and 1.2 or 0.35, 0)
+	bb.StudsOffsetWorldSpace = V3(0, 1.3 * s + (big and 1 or 0), 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 250
+	bb.LightInfluence = 0
+	bb.Parent = head.part
+	local bar = Instance.new(&quot;Frame&quot;)
+	bar.BackgroundColor3 = C3(20,20,20)
+	bar.BorderSizePixel = 0
+	bar.Size = big and UDim2.new(1,0,0.4,0) or UDim2.new(1,0,1,0)
+	bar.Position = big and UDim2.new(0,0,0.6,0) or UDim2.new()
+	bar.Parent = bb
+	local fill = Instance.new(&quot;Frame&quot;)
+	fill.Size = UDim2.new(1,0,1,0)
+	fill.BackgroundColor3 = C3(80,220,80)
+	fill.BorderSizePixel = 0
+	fill.Parent = bar
+	if big then
+		local t = Instance.new(&quot;TextLabel&quot;)
+		t.Size = UDim2.new(1,0,0.6,0)
+		t.BackgroundTransparency = 1
+		t.Text = def.Title
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = def.Boss and C3(255,70,50) or C3(255,170,50)
+		t.TextStrokeTransparency = 0
+		t.Parent = bb
+	end
+	return model, entries, fill, torso, blood
+end
+
+local function poseEnemy(e, parts, cfs)
+	local pos, dir = pathAt(e.dist)
+	pos += dir:Cross(Vector3.yAxis) * e.lane
+	e.pos = pos
+	local root = CFrame.lookAt(pos, pos + dir)
+	for _, en in ipairs(e.entries) do
+		local cf = root * en.pivot
+		if en.amp ~= 0 then cf *= ANG(en.amp * math.sin(e.t + en.phase), 0, 0) end
+		cf *= en.post
+		if parts then
+			table.insert(parts, en.part)
+			table.insert(cfs, cf)
+		else
+			en.part.CFrame = cf
+		end
+	end
+end
+
+local function spawnEnemy(name)
+	local def = CONFIG.Zombies[name]
+	local model, entries, fill, torso, blood = buildZombie(def)
+	local e = {def = def, model = model, entries = entries, fill = fill, torso = torso, blood = blood,
+		hp = def.Health, maxHp = def.Health, dist = 0, t = math.random() * 6, alive = true,
+		lane = (def.Boss or def.MiniBoss) and 0 or (math.random() - 0.5) * 3}
+	poseEnemy(e)
+	model.Parent = enemiesFolder
+	table.insert(enemies, e)
+	return e
+end
+
+local function giveCash(plr, amt)
+	if plr and plr.Parent then
+		plr:SetAttribute(&quot;Cash&quot;, (plr:GetAttribute(&quot;Cash&quot;) or 0) + amt)
+	end
+end
+
+local function killEnemy(e, killer)
+	e.alive = false
+	giveCash(killer, e.def.Bounty)
+	local bb = e.model:FindFirstChildWhichIsA(&quot;BillboardGui&quot;, true)
+	if bb then bb:Destroy() end
+	local torso = e.torso
+	for _, en in ipairs(e.entries) do
+		if en.part ~= torso then
+			local w = Instance.new(&quot;WeldConstraint&quot;)
+			w.Part0, w.Part1 = torso, en.part
+			w.Parent = en.part
+		end
+	end
+	for _, en in ipairs(e.entries) do
+		en.part.Anchored = false
+		en.part.CanCollide = true
+	end
+	local _, dir = pathAt(e.dist)
+	torso.AssemblyLinearVelocity = -dir * 8 + V3(0, 6, 0)
+	torso.AssemblyAngularVelocity = dir:Cross(Vector3.yAxis) * 4
+	Debris:AddItem(e.model, 3)
+end
+
+local function damageEnemy(e, dmg, plr)
+	if not e.alive then return end
+	e.hp -= dmg
+	e.blood:Emit(3)
+	local f = math.clamp(e.hp / e.maxHp, 0, 1)
+	e.fill.Size = UDim2.new(f, 0, 1, 0)
+	e.fill.BackgroundColor3 = Color3.fromHSV(0.33 * f, 0.85, 0.9)
+	if e.hp &lt;= 0 then killEnemy(e, plr) end
+end
+
+local function flatDist(a, b)
+	return V3(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+</code></pre></section><section class="card" data-g="parts" id="p3">
+<div class="head"><div><h2>Server part 3 of 4</h2><p class="where">Paste under part 2 · 203 lines</p></div>
+<button class="copy" data-t="c3">Copy</button></div>
+<pre><code id="c3">-- PART 3 of 4 (SERVER). Paste UNDER Part 2, same Script.
+------------------------------------------------------------
+-- TOWERS
+------------------------------------------------------------
+local function buildTowerModel(tw)
+	local keepCF = tw.model and tw.model:GetPivot()
+	if tw.model then tw.model:Destroy() end
+	if not keepCF then
+		local nearest, best = PATH[1], math.huge
+		for _, sg in ipairs(segs) do
+			local t = math.clamp((tw.pos - sg.a):Dot(sg.dir), 0, sg.len)
+			local p = sg.a + sg.dir * t
+			if (p - tw.pos).Magnitude &lt; best then best, nearest = (p - tw.pos).Magnitude, p end
+		end
+		keepCF = CFrame.lookAt(tw.pos, V3(nearest.X, tw.pos.Y, nearest.Z))
+	end
+	local lv = CONFIG.Towers[tw.type].Levels[tw.level]
+	local m = Instance.new(&quot;Model&quot;)
+	m.Name = tw.id
+	local base = CF(tw.pos)
+	local isRobber = tw.type == &quot;Robber&quot;
+	local body = (lv.AllBlack or not isRobber) and C3(17,17,17) or C3(150,150,150)
+	local function part(props) props.Parent = m; return newPart(props) end
+	local function at(x, y, z) return base * CF(x, y, z) end
+	local function limb(a, b, thick, color)
+		local dir = b - a
+		local up = math.abs(dir.Unit.Y) &gt; 0.98 and Vector3.zAxis or Vector3.yAxis
+		return part({Size = V3(thick, thick, dir.Magnitude), CFrame = base * CFrame.lookAt((a + b) / 2, b, up), Color = color})
+	end
+	part({Shape = Enum.PartType.Cylinder, Size = V3(0.5,3.6,3.6), CFrame = at(0,0.25,0) * ANG(0,0,PI/2), Color = C3(70,70,70), Material = Enum.Material.Concrete})
+	limb(V3(-0.55,0.5,0.1), V3(-0.15,2.8,0), 0.3, body)
+	limb(V3(0.55,0.5,-0.1), V3(0.15,2.8,0), 0.3, body)
+	limb(V3(0,2.75,0), V3(0,4.9,0), 0.38, body)
+	part({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), CFrame = at(0,5.55,0), Color = body})
+	local rHand = V3(0.3,4.55,-1.75)
+	local lHand = lv.Dual and V3(-0.55,4.55,-1.75) or V3(0.1,4.45,-1.55)
+	limb(V3(0.15,4.7,0), rHand, 0.25, body)
+	limb(V3(-0.15,4.7,0), lHand, 0.25, body)
+	local muzzles = {}
+	local function gun(hand, deagle)
+		local slide = deagle and (lv.AllBlack and C3(25,25,25) or C3(170,170,175)) or C3(25,25,25)
+		local L = deagle and 1.25 or 0.85
+		local W = deagle and 0.28 or 0.22
+		local H = deagle and 0.36 or 0.28
+		part({Size = V3(W,H,L), CFrame = at(hand.X, hand.Y + 0.2, hand.Z - L/2 + 0.15), Color = slide, Material = Enum.Material.Metal})
+		part({Size = V3(W*0.9,0.5,0.28), CFrame = at(hand.X, hand.Y - 0.05, hand.Z + 0.05) * ANG(rad(-15),0,0), Color = C3(20,20,20), Material = Enum.Material.Metal})
+		local mz = part({Size = V3(0.1,0.1,0.1), Transparency = 1, CFrame = at(hand.X, hand.Y + 0.2, hand.Z - L + 0.1)})
+		local light = Instance.new(&quot;PointLight&quot;)
+		light.Color, light.Range, light.Brightness, light.Enabled = C3(255,180,80), 10, 5, false
+		light.Parent = mz
+		table.insert(muzzles, mz)
+	end
+	if isRobber then
+		gun(rHand, true)
+		if lv.Dual then gun(lHand, true) end
+		local black = C3(17,17,17)
+		part({Shape = Enum.PartType.Ball, Size = V3(1.36,1.36,1.36), CFrame = at(0,5.85,0), Color = black, Material = Enum.Material.Fabric})
+		part({Shape = Enum.PartType.Cylinder, Size = V3(0.28,1.34,1.34), CFrame = at(0,5.5,0) * ANG(0,0,PI/2), Color = black, Material = Enum.Material.Fabric})
+		for _, x in ipairs({-0.22, 0.22}) do
+			part({Size = V3(0.2,0.1,0.05), CFrame = at(x,5.5,-0.68), Color = C3(240,240,240), Material = Enum.Material.Neon})
+		end
+		local bag = lv.AllBlack and black or C3(150,120,70)
+		part({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), CFrame = at(0,4,0.7), Color = bag, Material = Enum.Material.Fabric})
+		part({Shape = Enum.PartType.Ball, Size = V3(0.4,0.4,0.4), CFrame = at(0,4.7,0.7), Color = bag, Material = Enum.Material.Fabric})
+	else
+		gun(rHand, false)
+	end
+	newPart({Name = &quot;Hitbox&quot;, Size = V3(3.2,6.6,3.2), CFrame = at(0,3.3,0), Transparency = 1, CanQuery = true, Parent = m})
+	m.WorldPivot = base
+	m:SetAttribute(&quot;TowerId&quot;, tw.id)
+	m:SetAttribute(&quot;Type&quot;, tw.type)
+	m:SetAttribute(&quot;Level&quot;, tw.level)
+	m:SetAttribute(&quot;Owner&quot;, tw.owner.UserId)
+	m:SetAttribute(&quot;OwnerName&quot;, tw.owner.Name)
+	m:SetAttribute(&quot;Spent&quot;, tw.spent)
+	m:SetAttribute(&quot;AbilityReady&quot;, tw.abilityReady)
+	m.Parent = towersFolder
+	m:PivotTo(keepCF)
+	tw.model, tw.muzzles, tw.gun = m, muzzles, 1
+end
+
+local function findTarget(tw, lv)
+	local r = lv.Range * CONFIG.RangeScale
+	local best
+	for _, e in ipairs(enemies) do
+		if e.alive and flatDist(e.pos, tw.pos) &lt;= r and (not best or e.dist &gt; best.dist) then best = e end
+	end
+	return best
+end
+
+local function shoot(tw, lv, target)
+	local tp = target.torso.Position
+	if flatDist(tp, tw.pos) &gt; 0.1 then
+		tw.model:PivotTo(CFrame.lookAt(tw.pos, V3(tp.X, tw.pos.Y, tp.Z)))
+	end
+	tw.gun = (tw.gun % #tw.muzzles) + 1
+	local muzzle = tw.muzzles[tw.gun]
+	local from = muzzle.Position
+	local tracer = newPart({Size = V3(0.07,0.07,(tp - from).Magnitude), CFrame = CFrame.lookAt((from + tp) / 2, tp),
+		Color = C3(255,214,120), Material = Enum.Material.Neon, Transparency = 0.2, CastShadow = false, Parent = fxFolder})
+	Debris:AddItem(tracer, 0.05)
+	local flash = newPart({Shape = Enum.PartType.Ball, Size = V3(0.6,0.6,0.6), CFrame = CF(from),
+		Color = C3(255,190,80), Material = Enum.Material.Neon, CastShadow = false, Parent = fxFolder})
+	Debris:AddItem(flash, 0.04)
+	local light = muzzle:FindFirstChildOfClass(&quot;PointLight&quot;)
+	if light then
+		light.Enabled = true
+		task.delay(0.05, function() if light.Parent then light.Enabled = false end end)
+	end
+	damageEnemy(target, lv.Damage, tw.owner)
+end
+
+local function throwBags(tw, lv)
+	local mb = CONFIG.MoneyBags
+	local r = lv.Range * CONFIG.RangeScale
+	local list = {}
+	for _, e in ipairs(enemies) do
+		if e.alive and flatDist(e.pos, tw.pos) &lt;= r then table.insert(list, e) end
+	end
+	if #list == 0 then return end
+	table.sort(list, function(a, b) return a.hp &gt; b.hp end)
+	tw.abilityReady = workspace:GetServerTimeNow() + mb.Cooldown
+	tw.model:SetAttribute(&quot;AbilityReady&quot;, tw.abilityReady)
+	for i = 1, mb.Count do
+		local target = list[((i - 1) % #list) + 1]
+		task.delay((i - 1) * 0.15, function()
+			local bag = newPart({Shape = Enum.PartType.Ball, Size = V3(1.3,1.3,1.3), Color = C3(150,120,70), Material = Enum.Material.Fabric, Parent = fxFolder})
+			local gui = Instance.new(&quot;BillboardGui&quot;)
+			gui.Size = UDim2.new(1.5,0,1.5,0)
+			gui.AlwaysOnTop = true
+			gui.Parent = bag
+			local tl = Instance.new(&quot;TextLabel&quot;)
+			tl.Size = UDim2.fromScale(1,1)
+			tl.BackgroundTransparency = 1
+			tl.Text = &quot;$&quot;
+			tl.TextScaled = true
+			tl.Font = Enum.Font.GothamBlack
+			tl.TextColor3 = C3(60,200,60)
+			tl.Parent = gui
+			local start = tw.pos + V3(0,6,0)
+			local goal = start
+			local t0, flight = 0, 0.7
+			while t0 &lt; flight do
+				t0 += RunService.Heartbeat:Wait()
+				local a = math.min(t0 / flight, 1)
+				goal = target.pos + V3(0, 2 * target.def.Scale, 0)
+				bag.CFrame = CF(start:Lerp(goal, a) + V3(0, math.sin(a * PI) * 8, 0))
+			end
+			bag:Destroy()
+			if target.alive then damageEnemy(target, mb.Damage, tw.owner) end
+			local poof = newPart({Shape = Enum.PartType.Ball, Size = V3(4,4,4), CFrame = CF(goal), Color = C3(80,200,80),
+				Material = Enum.Material.Neon, Transparency = 0.5, CastShadow = false, Parent = fxFolder})
+			Debris:AddItem(poof, 0.15)
+		end)
+	end
+end
+
+------------------------------------------------------------
+-- MAIN LOOP (moves zombies, towers shoot)
+------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	if #enemies &gt; 0 then
+		local parts, cfs = {}, {}
+		local i = 1
+		while i &lt;= #enemies do
+			local e = enemies[i]
+			if not e.alive then
+				table.remove(enemies, i)
+			else
+				e.dist += e.def.Speed * dt
+				e.t += dt * e.def.Speed * 1.4 / e.def.Scale
+				if e.dist &gt;= pathLen then
+					e.alive = false
+					e.model:Destroy()
+					baseHealth = math.max(0, baseHealth - e.def.Damage)
+					remotes:SetAttribute(&quot;BaseHealth&quot;, baseHealth)
+					table.remove(enemies, i)
+				else
+					poseEnemy(e, parts, cfs)
+					i += 1
+				end
+			end
+		end
+		if #parts &gt; 0 then
+			workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end
+	local now = workspace:GetServerTimeNow()
+	for _, tw in pairs(towers) do
+		tw.cd -= dt
+		if tw.cd &lt;= 0 then
+			local lv = CONFIG.Towers[tw.type].Levels[tw.level]
+			local target = findTarget(tw, lv)
+			if target then
+				tw.cd = lv.FireRate
+				shoot(tw, lv, target)
+				if lv.Ability and now &gt;= tw.abilityReady then throwBags(tw, lv) end
+			end
+		end
+	end
+end)
+
+</code></pre></section><section class="card" data-g="parts" id="p4">
+<div class="head"><div><h2>Server part 4 of 4</h2><p class="where">Paste under part 3 · 288 lines</p></div>
+<button class="copy" data-t="c4">Copy</button></div>
+<pre><code id="c4">-- PART 4 of 4 (SERVER). Paste UNDER Part 3, same Script. Done!
+------------------------------------------------------------
+-- MATCH FLOW
+------------------------------------------------------------
+local function notify(p, msg) R_Notify:FireClient(p, msg) end
+local function setStatus(t) remotes:SetAttribute(&quot;Status&quot;, t) end
+local function matchPlayers()
+	local list = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p:GetAttribute(&quot;InMatch&quot;) then table.insert(list, p) end
+	end
+	return list
+end
+local function aliveCount()
+	local n = 0
+	for _, e in ipairs(enemies) do if e.alive then n += 1 end end
+	return n
+end
+
+local store
+pcall(function() store = DataStoreService:GetDataStore(&quot;TZD_Data_v1&quot;) end)
+local function saveData(plr)
+	if not store or not plr:GetAttribute(&quot;Loaded&quot;) then return end
+	local data = {Credits = plr:GetAttribute(&quot;Credits&quot;), Owned = {}}
+	for _, n in ipairs(CONFIG.TowerOrder) do data.Owned[n] = plr:GetAttribute(&quot;Own_&quot; .. n) end
+	pcall(function() store:SetAsync(&quot;u&quot; .. plr.UserId, data) end)
+end
+
+local function clearBoard()
+	for _, e in ipairs(enemies) do
+		e.alive = false
+		if e.model then e.model:Destroy() end
+	end
+	table.clear(enemies)
+	for id, tw in pairs(towers) do
+		tw.model:Destroy()
+		towers[id] = nil
+	end
+	fxFolder:ClearAllChildren()
+end
+
+local function endMatch(won, quick)
+	match.ending = true
+	if won then
+		setStatus(&quot;VICTORY! The farm is safe!&quot;)
+		for _, p in ipairs(matchPlayers()) do
+			p:SetAttribute(&quot;Credits&quot;, (p:GetAttribute(&quot;Credits&quot;) or 0) + CONFIG.CreditsForWin)
+			notify(p, &quot;You won! +&quot; .. CONFIG.CreditsForWin .. &quot; credits&quot;)
+		end
+	elseif not quick then
+		setStatus(&quot;GAME OVER - The zombies broke into the barn!&quot;)
+	end
+	if not quick then task.wait(7) end
+	clearBoard()
+	for _, p in ipairs(matchPlayers()) do
+		p:SetAttribute(&quot;InMatch&quot;, false)
+		p:SetAttribute(&quot;Cash&quot;, 0)
+		task.spawn(saveData, p)
+	end
+	remotes:SetAttribute(&quot;Wave&quot;, 0)
+	setStatus(&quot;&quot;)
+	match.running, match.ending = false, false
+end
+
+local function buildWaveList(w)
+	local list, bosses = {}, {}
+	for name, n in pairs(CONFIG.Waves[w]) do
+		local d = CONFIG.Zombies[name]
+		for _ = 1, n do
+			table.insert((d.Boss or d.MiniBoss) and bosses or list, name)
+		end
+	end
+	for i = #list, 2, -1 do
+		local j = math.random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+	for _, b in ipairs(bosses) do table.insert(list, b) end
+	return list
+end
+
+local function runMatch()
+	match.running = true
+	baseHealth = CONFIG.BaseHealth
+	remotes:SetAttribute(&quot;BaseHealth&quot;, baseHealth)
+	remotes:SetAttribute(&quot;MaxBaseHealth&quot;, baseHealth)
+	remotes:SetAttribute(&quot;Wave&quot;, 0)
+	local function ok() return #matchPlayers() &gt; 0 and baseHealth &gt; 0 end
+	for t = CONFIG.Intermission, 1, -1 do
+		if not ok() then break end
+		setStatus(&quot;Place your towers! Wave 1 starts in &quot; .. t)
+		task.wait(1)
+	end
+	local total = #CONFIG.Waves
+	for w = 1, total do
+		if not ok() then break end
+		remotes:SetAttribute(&quot;Wave&quot;, w)
+		local list = buildWaveList(w)
+		local interval = w &lt;= 5 and 1.5 or (w &lt;= 12 and 1 or 0.8)
+		for i, name in ipairs(list) do
+			if not ok() then break end
+			spawnEnemy(name)
+			local d = CONFIG.Zombies[name]
+			if d.Boss or d.MiniBoss then
+				for _, p in ipairs(matchPlayers()) do
+					notify(p, d.Boss and &quot;THE GROUNDKEEPER HAS ARRIVED!&quot; or &quot;A Mini-Boss is coming: the BUTCHER!&quot;)
+				end
+			end
+			setStatus((&quot;Wave %d/%d  |  Zombies left: %d&quot;):format(w, total, aliveCount() + #list - i))
+			task.wait(interval)
+		end
+		while aliveCount() &gt; 0 and ok() do
+			setStatus((&quot;Wave %d/%d  |  Zombies left: %d&quot;):format(w, total, aliveCount()))
+			task.wait(0.25)
+		end
+		if not ok() then break end
+		local bonus = 100 + 25 * w
+		for _, p in ipairs(matchPlayers()) do
+			giveCash(p, bonus)
+			p:SetAttribute(&quot;Credits&quot;, (p:GetAttribute(&quot;Credits&quot;) or 0) + CONFIG.CreditsPerWave)
+			notify(p, (&quot;Wave %d cleared! +$%d  +%d credits&quot;):format(w, bonus, CONFIG.CreditsPerWave))
+		end
+		if w &lt; total then
+			for t = CONFIG.WaveBreak, 1, -1 do
+				if not ok() then break end
+				setStatus(&quot;Next wave in &quot; .. t)
+				task.wait(1)
+			end
+		end
+	end
+	if #matchPlayers() == 0 then
+		endMatch(false, true)
+	elseif baseHealth &lt;= 0 then
+		endMatch(false)
+	else
+		endMatch(true)
+	end
+end
+
+------------------------------------------------------------
+-- REMOTES
+------------------------------------------------------------
+R_GetConfig.OnServerInvoke = function()
+	return {Towers = CONFIG.Towers, TowerOrder = CONFIG.TowerOrder, RangeScale = CONFIG.RangeScale,
+		MaxWave = #CONFIG.Waves, SellRefund = CONFIG.SellRefund}
+end
+
+R_Buy.OnServerInvoke = function(plr, name)
+	local t = CONFIG.Towers[name]
+	if type(name) ~= &quot;string&quot; or not t then return false, &quot;Unknown tower.&quot; end
+	if plr:GetAttribute(&quot;Own_&quot; .. name) then return false, &quot;You already own &quot; .. name .. &quot;.&quot; end
+	local c = plr:GetAttribute(&quot;Credits&quot;) or 0
+	if c &lt; t.Price then return false, &quot;Not enough credits! Play matches to earn more.&quot; end
+	plr:SetAttribute(&quot;Credits&quot;, c - t.Price)
+	plr:SetAttribute(&quot;Own_&quot; .. name, true)
+	task.spawn(saveData, plr)
+	return true, &quot;You bought &quot; .. name .. &quot;!&quot;
+end
+
+local function teleport(plr)
+	local c = plr.Character
+	if c then c:PivotTo(SPAWN_CF) end
+end
+
+R_Play.OnServerEvent:Connect(function(plr)
+	if plr:GetAttribute(&quot;InMatch&quot;) then return end
+	local any = false
+	for _, n in ipairs(CONFIG.TowerOrder) do
+		if plr:GetAttribute(&quot;Own_&quot; .. n) then any = true end
+	end
+	if not any then return notify(plr, &quot;Buy a tower in the Shop first!&quot;) end
+	if match.ending then return notify(plr, &quot;A match is ending. Try again in a few seconds.&quot;) end
+	plr:SetAttribute(&quot;Cash&quot;, CONFIG.StartCash)
+	plr:SetAttribute(&quot;InMatch&quot;, true)
+	teleport(plr)
+	if not match.running then task.spawn(runMatch) end
+end)
+
+local function rayParams()
+	local p = RaycastParams.new()
+	p.FilterType = Enum.RaycastFilterType.Exclude
+	local list = {enemiesFolder, fxFolder}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(list, pl.Character) end
+	end
+	p.FilterDescendantsInstances = list
+	return p
+end
+
+local nextId = 0
+R_Place.OnServerInvoke = function(plr, name, pos)
+	if not match.running or match.ending or not plr:GetAttribute(&quot;InMatch&quot;) then return false, &quot;You are not in a match.&quot; end
+	local t = CONFIG.Towers[name]
+	if type(name) ~= &quot;string&quot; or not t then return false, &quot;Unknown tower.&quot; end
+	if typeof(pos) ~= &quot;Vector3&quot; then return false, &quot;Bad position.&quot; end
+	if not plr:GetAttribute(&quot;Own_&quot; .. name) then return false, &quot;Buy it in the Shop first.&quot; end
+	if (plr:GetAttribute(&quot;Cash&quot;) or 0) &lt; t.Price then return false, &quot;Not enough cash!&quot; end
+	if math.abs(pos.X) &gt; MAP_HALF - 3 or math.abs(pos.Z) &gt; MAP_HALF - 3 then return false, &quot;Too close to the fence.&quot; end
+	local hit = workspace:Raycast(V3(pos.X, 60, pos.Z), V3(0, -120, 0), rayParams())
+	if not hit or hit.Instance ~= workspace.Terrain then return false, &quot;Can&#x27;t place there.&quot; end
+	if hit.Material ~= Enum.Material.Grass or distToPath(hit.Position) &lt; 6.5 then return false, &quot;Too close to the path.&quot; end
+	local count = 0
+	for _, o in pairs(towers) do
+		if o.owner == plr then count += 1 end
+		if flatDist(o.pos, hit.Position) &lt; 3.8 then return false, &quot;Too close to another tower.&quot; end
+	end
+	if count &gt;= CONFIG.MaxTowersPerPlayer then return false, &quot;Tower limit reached.&quot; end
+	plr:SetAttribute(&quot;Cash&quot;, plr:GetAttribute(&quot;Cash&quot;) - t.Price)
+	nextId += 1
+	local tw = {id = &quot;T&quot; .. nextId, owner = plr, type = name, level = 1, pos = hit.Position,
+		cd = 0.3, abilityReady = 0, spent = t.Price}
+	buildTowerModel(tw)
+	towers[tw.id] = tw
+	return true
+end
+
+R_Upgrade.OnServerInvoke = function(plr, id)
+	local tw = towers[id]
+	if not tw or tw.owner ~= plr then return false, &quot;Not your tower.&quot; end
+	local nextLv = CONFIG.Towers[tw.type].Levels[tw.level + 1]
+	if not nextLv then return false, &quot;Already max level!&quot; end
+	if (plr:GetAttribute(&quot;Cash&quot;) or 0) &lt; nextLv.Cost then return false, &quot;Not enough cash!&quot; end
+	plr:SetAttribute(&quot;Cash&quot;, plr:GetAttribute(&quot;Cash&quot;) - nextLv.Cost)
+	tw.level += 1
+	tw.spent += nextLv.Cost
+	buildTowerModel(tw)
+	return true
+end
+
+R_Sell.OnServerInvoke = function(plr, id)
+	local tw = towers[id]
+	if not tw or tw.owner ~= plr then return false, &quot;Not your tower.&quot; end
+	giveCash(plr, math.floor(tw.spent * CONFIG.SellRefund))
+	tw.model:Destroy()
+	towers[id] = nil
+	return true
+end
+
+------------------------------------------------------------
+-- PLAYERS + SAVING
+------------------------------------------------------------
+local function onPlayerAdded(plr)
+	local data = {Credits = CONFIG.StartCredits, Owned = {}}
+	if store then
+		local ok, res = pcall(function() return store:GetAsync(&quot;u&quot; .. plr.UserId) end)
+		if ok and type(res) == &quot;table&quot; then
+			data = res
+			data.Owned = data.Owned or {}
+		end
+	end
+	plr:SetAttribute(&quot;Credits&quot;, data.Credits or CONFIG.StartCredits)
+	for _, n in ipairs(CONFIG.TowerOrder) do
+		plr:SetAttribute(&quot;Own_&quot; .. n, data.Owned[n] == true)
+	end
+	plr:SetAttribute(&quot;Cash&quot;, 0)
+	plr:SetAttribute(&quot;InMatch&quot;, false)
+	plr:SetAttribute(&quot;Loaded&quot;, true)
+	plr.CharacterAdded:Connect(function()
+		if plr:GetAttribute(&quot;InMatch&quot;) then
+			task.wait(0.2)
+			teleport(plr)
+		end
+	end)
+end
+
+Players.PlayerRemoving:Connect(function(plr)
+	for id, tw in pairs(towers) do
+		if tw.owner == plr then
+			tw.model:Destroy()
+			towers[id] = nil
+		end
+	end
+	saveData(plr)
+end)
+
+game:BindToClose(function()
+	for _, p in ipairs(Players:GetPlayers()) do saveData(p) end
+end)
+
+setupLighting()
+buildMap()
+remotes:SetAttribute(&quot;Wave&quot;, 0)
+remotes:SetAttribute(&quot;BaseHealth&quot;, CONFIG.BaseHealth)
+remotes:SetAttribute(&quot;MaxBaseHealth&quot;, CONFIG.BaseHealth)
+remotes:SetAttribute(&quot;Status&quot;, &quot;&quot;)
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, p in ipairs(Players:GetPlayers()) do task.spawn(onPlayerAdded, p) end
+print(&quot;Tower Zombie Defense Demo V1.00 loaded!&quot;)
+</code></pre></section><section class="card" data-g="client" id="client">
+<div class="head"><div><h2>Client LocalScript</h2><p class="where">StarterPlayer → StarterPlayerScripts → LocalScript · 352 lines</p></div>
+<button class="copy" data-t="c5">Copy</button></div>
+<pre><code id="c5">--[[ =========================================================
+	TOWER ZOMBIE DEFENSE  |  Demo V1.00  |  CLIENT SCRIPT
+	Where: StarterPlayer &gt; StarterPlayerScripts -&gt; insert a &quot;LocalScript&quot; -&gt; paste this.
+	(Menu, Shop, HUD, placing / upgrading / selling towers. Works on phone + PC.)
+========================================================= ]]
+
+local Players = game:GetService(&quot;Players&quot;)
+local RS = game:GetService(&quot;ReplicatedStorage&quot;)
+local UIS = game:GetService(&quot;UserInputService&quot;)
+local RunService = game:GetService(&quot;RunService&quot;)
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local R = RS:WaitForChild(&quot;TZD&quot;)
+local CFG = R:WaitForChild(&quot;GetConfig&quot;):InvokeServer()
+local towersFolder = workspace:WaitForChild(&quot;TZD_Towers&quot;)
+local enemiesFolder = workspace:WaitForChild(&quot;TZD_Enemies&quot;)
+
+local C3, U2, V2 = Color3.fromRGB, UDim2.new, Vector2.new
+local MID = V2(0.5, 0.5)
+
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function round(o, r) new(&quot;UICorner&quot;, {CornerRadius = UDim.new(0, r or 12)}, o) end
+local function text(parent, str, props)
+	local l = new(&quot;TextLabel&quot;, {BackgroundTransparency = 1, Text = str, Font = Enum.Font.GothamBold,
+		TextScaled = true, TextColor3 = C3(30,30,30), Size = U2(1,0,0.1,0)}, parent)
+	for k, v in pairs(props or {}) do l[k] = v end
+	return l
+end
+local function btn(parent, str, color, props)
+	local b = new(&quot;TextButton&quot;, {Text = str, BackgroundColor3 = color, TextColor3 = C3(255,255,255),
+		Font = Enum.Font.GothamBlack, TextScaled = true, AutoButtonColor = true, BorderSizePixel = 0}, parent)
+	for k, v in pairs(props or {}) do b[k] = v end
+	round(b, 14)
+	new(&quot;UIPadding&quot;, {PaddingTop = UDim.new(0.15,0), PaddingBottom = UDim.new(0.15,0),
+		PaddingLeft = UDim.new(0.05,0), PaddingRight = UDim.new(0.05,0)}, b)
+	return b
+end
+
+local gui = new(&quot;ScreenGui&quot;, {Name = &quot;TZD_UI&quot;, ResetOnSpawn = false, IgnoreGuiInset = true,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, player:WaitForChild(&quot;PlayerGui&quot;))
+
+------------------------------------------------------------
+-- MAIN MENU (white background)
+------------------------------------------------------------
+local menu = new(&quot;Frame&quot;, {Size = U2(1,0,1,0), BackgroundColor3 = C3(255,255,255), BorderSizePixel = 0}, gui)
+text(menu, &quot;TOWER ZOMBIE DEFENSE&quot;, {Size = U2(0.85,0,0.14,0), Position = U2(0.5,0,0.16,0), AnchorPoint = MID,
+	Font = Enum.Font.GothamBlack, TextColor3 = C3(40,90,40)})
+text(menu, &quot;DEMO V1.00&quot;, {Size = U2(0.3,0,0.05,0), Position = U2(0.5,0,0.27,0), AnchorPoint = MID, TextColor3 = C3(120,120,120)})
+local creditsLbl = text(menu, &quot;Credits: ...&quot;, {Size = U2(0.4,0,0.06,0), Position = U2(0.5,0,0.36,0), AnchorPoint = MID, TextColor3 = C3(200,150,0)})
+local playBtn = btn(menu, &quot;PLAY&quot;, C3(60,170,70), {Size = U2(0.32,0,0.13,0), Position = U2(0.5,0,0.53,0), AnchorPoint = MID})
+local shopBtn = btn(menu, &quot;SHOP&quot;, C3(50,120,210), {Size = U2(0.32,0,0.13,0), Position = U2(0.5,0,0.69,0), AnchorPoint = MID})
+local menuMsg = text(menu, &quot;&quot;, {Size = U2(0.7,0,0.05,0), Position = U2(0.5,0,0.84,0), AnchorPoint = MID, TextColor3 = C3(200,50,50)})
+
+-- SHOP
+local shop = new(&quot;Frame&quot;, {Size = U2(1,0,1,0), BackgroundColor3 = C3(255,255,255), BorderSizePixel = 0, Visible = false, ZIndex = 5}, menu)
+text(shop, &quot;SHOP&quot;, {Size = U2(0.4,0,0.1,0), Position = U2(0.5,0,0.08,0), AnchorPoint = MID, Font = Enum.Font.GothamBlack})
+local shopCredits = text(shop, &quot;Credits: ...&quot;, {Size = U2(0.4,0,0.05,0), Position = U2(0.5,0,0.16,0), AnchorPoint = MID, TextColor3 = C3(200,150,0)})
+local shopMsg = text(shop, &quot;&quot;, {Size = U2(0.7,0,0.045,0), Position = U2(0.5,0,0.79,0), AnchorPoint = MID, TextColor3 = C3(200,50,50)})
+local cards = new(&quot;Frame&quot;, {Size = U2(0.9,0,0.55,0), Position = U2(0.5,0,0.48,0), AnchorPoint = MID, BackgroundTransparency = 1}, shop)
+new(&quot;UIListLayout&quot;, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0.04,0), SortOrder = Enum.SortOrder.LayoutOrder}, cards)
+local shopButtons = {}
+for i, name in ipairs(CFG.TowerOrder) do
+	local t = CFG.Towers[name]
+	local l1, mx = t.Levels[1], t.Levels[#t.Levels]
+	local card = new(&quot;Frame&quot;, {Size = U2(0.38,0,1,0), BackgroundColor3 = C3(235,235,235), LayoutOrder = i}, cards)
+	round(card, 16)
+	text(card, name, {Size = U2(0.9,0,0.16,0), Position = U2(0.05,0,0.03,0), Font = Enum.Font.GothamBlack})
+	text(card, &quot;Place cost: $&quot; .. t.Price, {Size = U2(0.9,0,0.09,0), Position = U2(0.05,0,0.2,0), TextColor3 = C3(40,140,40)})
+	text(card, t.Desc, {Size = U2(0.9,0,0.2,0), Position = U2(0.05,0,0.31,0), Font = Enum.Font.Gotham, TextWrapped = true})
+	text(card, (&quot;Lvl 1: %s dmg | %ss | %s range\nMax: %s dmg | %ss | %s range&quot;):format(l1.Damage, l1.FireRate, l1.Range, mx.Damage, mx.FireRate, mx.Range),
+		{Size = U2(0.9,0,0.16,0), Position = U2(0.05,0,0.53,0), Font = Enum.Font.Gotham, TextColor3 = C3(80,80,80)})
+	local b = btn(card, &quot;BUY&quot;, C3(60,170,70), {Size = U2(0.85,0,0.2,0), Position = U2(0.5,0,0.86,0), AnchorPoint = MID})
+	shopButtons[name] = b
+	b.Activated:Connect(function()
+		local _, msg = R.BuyTower:InvokeServer(name)
+		shopMsg.Text = msg or &quot;&quot;
+	end)
+end
+local backBtn = btn(shop, &quot;BACK&quot;, C3(120,120,120), {Size = U2(0.22,0,0.09,0), Position = U2(0.5,0,0.9,0), AnchorPoint = MID})
+shopBtn.Activated:Connect(function() shop.Visible = true; shopMsg.Text = &quot;&quot; end)
+backBtn.Activated:Connect(function() shop.Visible = false end)
+
+------------------------------------------------------------
+-- IN-GAME HUD
+------------------------------------------------------------
+local hud = new(&quot;Frame&quot;, {Size = U2(1,0,1,0), BackgroundTransparency = 1, Visible = false}, gui)
+local top = new(&quot;Frame&quot;, {Size = U2(0.56,0,0.08,0), Position = U2(0.5,0,0.015,0), AnchorPoint = V2(0.5,0),
+	BackgroundColor3 = C3(20,20,20), BackgroundTransparency = 0.3}, hud)
+round(top, 12)
+local waveLbl = text(top, &quot;Wave 0/15&quot;, {Size = U2(0.25,0,0.8,0), Position = U2(0.02,0,0.1,0), TextColor3 = C3(255,255,255)})
+local cashLbl = text(top, &quot;$0&quot;, {Size = U2(0.22,0,0.8,0), Position = U2(0.28,0,0.1,0), TextColor3 = C3(110,240,110)})
+local hpBack = new(&quot;Frame&quot;, {Size = U2(0.46,0,0.6,0), Position = U2(0.52,0,0.2,0), BackgroundColor3 = C3(60,20,20), BorderSizePixel = 0}, top)
+round(hpBack, 8)
+local hpFill = new(&quot;Frame&quot;, {Size = U2(1,0,1,0), BackgroundColor3 = C3(200,50,50), BorderSizePixel = 0}, hpBack)
+round(hpFill, 8)
+local hpText = text(hpBack, &quot;Barn: 100&quot;, {Size = U2(1,0,1,0), TextColor3 = C3(255,255,255), ZIndex = 2})
+local statusLbl = text(hud, &quot;&quot;, {Size = U2(0.6,0,0.045,0), Position = U2(0.5,0,0.12,0), AnchorPoint = V2(0.5,0), TextColor3 = C3(255,255,255)})
+new(&quot;UIStroke&quot;, {Thickness = 2}, statusLbl)
+local notifyLbl = text(hud, &quot;&quot;, {Size = U2(0.6,0,0.045,0), Position = U2(0.5,0,0.175,0), AnchorPoint = V2(0.5,0), TextColor3 = C3(255,220,80)})
+new(&quot;UIStroke&quot;, {Thickness = 2}, notifyLbl)
+local hotbar = new(&quot;Frame&quot;, {Size = U2(0.36,0,0.13,0), Position = U2(0.5,0,0.97,0), AnchorPoint = V2(0.5,1), BackgroundTransparency = 1}, hud)
+new(&quot;UIListLayout&quot;, {FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0.04,0), SortOrder = Enum.SortOrder.LayoutOrder}, hotbar)
+local cancelBtn = btn(hud, &quot;CANCEL&quot;, C3(200,60,60), {Size = U2(0.16,0,0.07,0), Position = U2(0.5,0,0.8,0), AnchorPoint = MID, Visible = false})
+
+-- tower panel
+local panel = new(&quot;Frame&quot;, {Size = U2(0.25,0,0.52,0), Position = U2(0.99,0,0.45,0), AnchorPoint = V2(1,0.5),
+	BackgroundColor3 = C3(25,25,25), BackgroundTransparency = 0.15, Visible = false}, hud)
+round(panel, 14)
+local titleLbl = text(panel, &quot;&quot;, {Size = U2(0.75,0,0.11,0), Position = U2(0.05,0,0.03,0), TextColor3 = C3(255,255,255),
+	Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left})
+local closeBtn = btn(panel, &quot;X&quot;, C3(150,50,50), {Size = U2(0.14,0,0.1,0), Position = U2(0.82,0,0.03,0)})
+local levelLbl = text(panel, &quot;&quot;, {Size = U2(0.9,0,0.07,0), Position = U2(0.05,0,0.15,0), TextColor3 = C3(255,210,80), TextXAlignment = Enum.TextXAlignment.Left})
+local statsLbl = text(panel, &quot;&quot;, {Size = U2(0.9,0,0.3,0), Position = U2(0.05,0,0.24,0), TextColor3 = C3(230,230,230),
+	Font = Enum.Font.Gotham, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top})
+local abilityLbl = text(panel, &quot;&quot;, {Size = U2(0.9,0,0.07,0), Position = U2(0.05,0,0.56,0), TextColor3 = C3(120,240,120), TextXAlignment = Enum.TextXAlignment.Left})
+local upgradeBtn = btn(panel, &quot;UPGRADE&quot;, C3(60,170,70), {Size = U2(0.9,0,0.15,0), Position = U2(0.05,0,0.65,0)})
+local sellBtn = btn(panel, &quot;SELL&quot;, C3(200,120,40), {Size = U2(0.9,0,0.12,0), Position = U2(0.05,0,0.83,0)})
+
+------------------------------------------------------------
+-- LOGIC
+------------------------------------------------------------
+local function owns(n) return player:GetAttribute(&quot;Own_&quot; .. n) == true end
+
+local function notify(msg)
+	notifyLbl.Text, menuMsg.Text = msg, msg
+	task.delay(3, function()
+		if notifyLbl.Text == msg then notifyLbl.Text = &quot;&quot; end
+		if menuMsg.Text == msg then menuMsg.Text = &quot;&quot; end
+	end)
+end
+R:WaitForChild(&quot;Notify&quot;).OnClientEvent:Connect(notify)
+
+local function refreshShop()
+	local c = player:GetAttribute(&quot;Credits&quot;)
+	creditsLbl.Text = &quot;Credits: &quot; .. tostring(c or &quot;...&quot;)
+	shopCredits.Text = creditsLbl.Text
+	for n, b in pairs(shopButtons) do
+		if owns(n) then
+			b.Text, b.BackgroundColor3 = &quot;OWNED&quot;, C3(130,130,130)
+		else
+			b.Text, b.BackgroundColor3 = &quot;BUY - &quot; .. CFG.Towers[n].Price .. &quot; credits&quot;, C3(60,170,70)
+		end
+	end
+end
+
+local function refreshHUD()
+	waveLbl.Text = &quot;Wave &quot; .. (R:GetAttribute(&quot;Wave&quot;) or 0) .. &quot;/&quot; .. CFG.MaxWave
+	cashLbl.Text = &quot;$&quot; .. (player:GetAttribute(&quot;Cash&quot;) or 0)
+	local hp, max = R:GetAttribute(&quot;BaseHealth&quot;) or 100, R:GetAttribute(&quot;MaxBaseHealth&quot;) or 100
+	hpFill.Size = U2(math.clamp(hp / max, 0, 1), 0, 1, 0)
+	hpText.Text = &quot;Barn: &quot; .. hp
+	statusLbl.Text = R:GetAttribute(&quot;Status&quot;) or &quot;&quot;
+end
+
+local function disc(radius, color, transp)
+	return new(&quot;Part&quot;, {Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, radius * 2, radius * 2), Anchored = true,
+		CanCollide = false, CanQuery = false, CanTouch = false, Material = Enum.Material.Neon, Color = color,
+		Transparency = transp, CastShadow = false})
+end
+
+local placing, ghost, selectedId, rangePart
+local lastPointer = V2(0, 0)
+
+local function closePanel()
+	selectedId = nil
+	panel.Visible = false
+	if rangePart then rangePart:Destroy(); rangePart = nil end
+end
+local function stopPlacing()
+	placing = nil
+	if ghost then ghost:Destroy(); ghost = nil end
+	cancelBtn.Visible = false
+end
+local function startPlacing(n)
+	stopPlacing()
+	closePanel()
+	placing = n
+	ghost = Instance.new(&quot;Model&quot;)
+	ghost.Name = &quot;TZD_Ghost&quot;
+	local ring = disc(CFG.Towers[n].Levels[1].Range * CFG.RangeScale, C3(80,200,255), 0.75)
+	ring.Name = &quot;Ring&quot;
+	ring.Parent = ghost
+	local pad = disc(1.8, C3(255,255,255), 0.3)
+	pad.Size = Vector3.new(0.5, 3.6, 3.6)
+	pad.Name = &quot;Pad&quot;
+	pad.Parent = ghost
+	ghost.Parent = workspace
+	cancelBtn.Visible = true
+	notify((UIS.TouchEnabled and &quot;Tap&quot; or &quot;Click&quot;) .. &quot; the grass to place your &quot; .. n)
+end
+
+local function rebuildHotbar()
+	for _, c in ipairs(hotbar:GetChildren()) do
+		if c:IsA(&quot;TextButton&quot;) then c:Destroy() end
+	end
+	for i, n in ipairs(CFG.TowerOrder) do
+		if owns(n) then
+			local b = btn(hotbar, n .. &quot;\n$&quot; .. CFG.Towers[n].Price, C3(45,45,50), {Size = U2(0.46,0,1,0), LayoutOrder = i})
+			b.Activated:Connect(function()
+				if placing == n then stopPlacing() else startPlacing(n) end
+			end)
+		end
+	end
+end
+
+local function updatePanel()
+	if not selectedId then return end
+	local m = towersFolder:FindFirstChild(selectedId)
+	if not m then closePanel() return end
+	local tName, lvl = m:GetAttribute(&quot;Type&quot;), m:GetAttribute(&quot;Level&quot;)
+	local t = CFG.Towers[tName]
+	if not t or not lvl then return end
+	local cur, nxt = t.Levels[lvl], t.Levels[lvl + 1]
+	local mine = m:GetAttribute(&quot;Owner&quot;) == player.UserId
+	titleLbl.Text = tName
+	levelLbl.Text = &quot;Level &quot; .. lvl .. &quot;/&quot; .. #t.Levels .. (mine and &quot;&quot; or &quot;  (&quot; .. tostring(m:GetAttribute(&quot;OwnerName&quot;)) .. &quot;)&quot;)
+	local s = (&quot;Damage: %s\nFire rate: %ss\nRange: %s&quot;):format(cur.Damage, cur.FireRate, cur.Range)
+	if nxt then
+		s ..= (&quot;\nNEXT: %s dmg, %ss, %s range&quot;):format(nxt.Damage, nxt.FireRate, nxt.Range)
+		if nxt.Dual and not cur.Dual then s ..= &quot;\n+ Second Desert Eagle!&quot; end
+		if nxt.Ability and not cur.Ability then s ..= &quot;\n+ All black + Money Bags!&quot; end
+	end
+	statsLbl.Text = s
+	abilityLbl.Visible = cur.Ability == true
+	if cur.Ability then
+		local left = math.ceil((m:GetAttribute(&quot;AbilityReady&quot;) or 0) - workspace:GetServerTimeNow())
+		abilityLbl.Text = left &gt; 0 and (&quot;Money Bags: &quot; .. left .. &quot;s&quot;) or &quot;Money Bags: READY&quot;
+	end
+	upgradeBtn.Visible, sellBtn.Visible = mine, mine
+	upgradeBtn.Text = nxt and (&quot;UPGRADE  $&quot; .. nxt.Cost) or &quot;MAX LEVEL&quot;
+	sellBtn.Text = &quot;SELL  $&quot; .. math.floor((m:GetAttribute(&quot;Spent&quot;) or 0) * CFG.SellRefund)
+	local r = cur.Range * CFG.RangeScale
+	if not rangePart then
+		rangePart = disc(r, C3(80,200,255), 0.75)
+		rangePart.Parent = workspace
+	end
+	rangePart.Size = Vector3.new(0.2, r * 2, r * 2)
+	rangePart.CFrame = CFrame.new(m:GetPivot().Position + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+end
+
+local function selectTower(id)
+	stopPlacing()
+	closePanel()
+	selectedId = id
+	panel.Visible = true
+	updatePanel()
+end
+
+local function rayAt(pos)
+	local ray = camera:ScreenPointToRay(pos.X, pos.Y)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = {enemiesFolder}
+	if player.Character then table.insert(ex, player.Character) end
+	if ghost then table.insert(ex, ghost) end
+	if rangePart then table.insert(ex, rangePart) end
+	params.FilterDescendantsInstances = ex
+	return workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+end
+
+local function setMode()
+	local inMatch = player:GetAttribute(&quot;InMatch&quot;) == true
+	menu.Visible = not inMatch
+	hud.Visible = inMatch
+	shop.Visible = false
+	if not inMatch then stopPlacing(); closePanel() end
+end
+
+-- buttons
+playBtn.Activated:Connect(function()
+	local any = false
+	for _, n in ipairs(CFG.TowerOrder) do if owns(n) then any = true end end
+	if not any then return notify(&quot;Buy a tower in the Shop first!&quot;) end
+	R.Play:FireServer()
+end)
+cancelBtn.Activated:Connect(stopPlacing)
+closeBtn.Activated:Connect(closePanel)
+upgradeBtn.Activated:Connect(function()
+	if not selectedId then return end
+	local ok, msg = R.UpgradeTower:InvokeServer(selectedId)
+	if not ok then notify(msg) end
+	task.wait(0.15)
+	updatePanel()
+end)
+sellBtn.Activated:Connect(function()
+	if not selectedId then return end
+	local ok, msg = R.SellTower:InvokeServer(selectedId)
+	if ok then closePanel() else notify(msg) end
+end)
+
+-- tap / click in the world
+UIS.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		lastPointer = V2(input.Position.X, input.Position.Y)
+	end
+end)
+UIS.InputBegan:Connect(function(input, gp)
+	if gp or not player:GetAttribute(&quot;InMatch&quot;) then return end
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+	lastPointer = V2(input.Position.X, input.Position.Y)
+	local hit = rayAt(lastPointer)
+	if placing then
+		if hit then
+			local ok, msg = R.PlaceTower:InvokeServer(placing, hit.Position)
+			if ok then stopPlacing() else notify(msg) end
+		end
+	elseif hit and hit.Instance.Parent and hit.Instance.Parent.Parent == towersFolder then
+		selectTower(hit.Instance.Parent.Name)
+	end
+end)
+
+-- placement preview
+RunService.RenderStepped:Connect(function()
+	if placing and ghost then
+		local hit = rayAt(lastPointer)
+		if hit then
+			local ok = hit.Instance == workspace.Terrain and hit.Material == Enum.Material.Grass
+			for _, p in ipairs(ghost:GetChildren()) do
+				p.CFrame = CFrame.new(hit.Position + Vector3.new(0, p.Name == &quot;Pad&quot; and 0.25 or 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			end
+			ghost.Ring.Color = ok and C3(80,200,255) or C3(255,60,60)
+		end
+	end
+end)
+
+R.AttributeChanged:Connect(refreshHUD)
+player.AttributeChanged:Connect(function(attr)
+	refreshHUD()
+	refreshShop()
+	if attr:sub(1, 4) == &quot;Own_&quot; then rebuildHotbar() end
+	if attr == &quot;InMatch&quot; then setMode() end
+end)
+
+refreshShop()
+refreshHUD()
+rebuildHotbar()
+setMode()
+task.spawn(function()
+	while true do
+		task.wait(0.2)
+		pcall(updatePanel)
+	end
+end)
+</code></pre></section></main>
+<script>{
+const show=f=>{document.querySelectorAll('.card').forEach(c=>c.classList.toggle('hidden',c.dataset.g!==f));document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));};
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{show(b.dataset.f);window.scrollTo({top:0})}));
+const selectEl=el=>{const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);};
+const fallback=txt=>{const t=document.createElement('textarea');t.value=txt;t.setAttribute('readonly','');t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();t.setSelectionRange(0,txt.length);let ok=false;try{ok=document.execCommand('copy')}catch(e){}t.remove();return ok;};
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{
+  const el=document.getElementById(b.dataset.t),txt=el.textContent;let ok=false;
+  try{await navigator.clipboard.writeText(txt);ok=true}catch(e){ok=fallback(txt)}
+  if(ok){b.textContent='Copied!';b.classList.add('done');setTimeout(()=>{b.textContent='Copy';b.classList.remove('done')},2000)}
+  else{selectEl(el);b.textContent='Selected';document.getElementById('hint').textContent='Selected! Long-press the code and tap Copy.'}
+}));
+show('server');
+}</script></body></html>
