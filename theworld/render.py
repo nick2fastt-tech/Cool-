@@ -4,6 +4,8 @@
     python3 render.py SANDS --still 12       # one frame as JPG (for checking)
     python3 render.py SANDS --clip 10 20     # a test clip
 
+Build the layers once first: matte.py, then build_sky.py, then build_earth.py.
+
 Layers: generated sky (cover in the middle), atmosphere glow, rotating Earth,
 figure, title, PA label. Stars glow and twinkle and the bloom follows the kick.
 SANDS fades in (stars, then Earth, then figure, then title). CROWN OF THORNS

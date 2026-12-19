@@ -7,7 +7,10 @@ import os
 import numpy as np
 import cv2
 
-WORK = os.environ.get('WORLD_DIR', '/tmp/claude-0/-home-user-Cool-/f24170b4-2498-5a05-9a07-2c98b393197e/scratchpad/world')
+# Working folder (not in git): cover.png, dl/ with the downloaded sources
+# (bmng_jul.jpg, blackmarble.jpg, clouds8k.jpg, spec8k.tif, birefnet.onnx),
+# the mattes, and cache/ with the built layers.
+WORK = os.environ.get('WORLD_DIR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work'))
 CACHE = os.path.join(WORK, 'cache')
 DL = os.path.join(WORK, 'dl')
 COVER_PNG = os.path.join(WORK, 'cover.png')
