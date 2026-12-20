@@ -7,8 +7,8 @@ Reference: Flamingo, "Roblox BANNED these games after I played them.." (https://
 - Hook text at the top for the first ~3 s that sums up the story.
 - Big bold captions (Luckiest Guy font, thick black outline, drop shadow), 1–4 words at a time,
   popping in on each phrase. Key words in colour: red for danger/death/"bro", yellow for action, green for wins/zombie.
-- Punch-in zooms on the punchlines, a bass hit on the biggest ones, a quick white flash on each cut.
-- Gameplay in the middle with a white border over a blurred, darkened copy of itself.
+- Punch-in zooms on the punchlines and a bass hit on the biggest ones. Straight cuts, no white flash.
+- Gameplay in the middle with a white border on a plain black background (no blurred background).
 - Audio loudness normalized to −14 LUFS.
 
 Script: `zombieshort/make.py`.

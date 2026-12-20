@@ -1,5 +1,5 @@
 """Roblox zombie Short: best clips from the screen recording, 9:16 4K 60 fps,
-bold pop-in captions, punch-in zooms and hit sounds (Flamingo-style edit).
+bold pop-in captions, punch-in zooms and hit sounds on a black background (Flamingo-style edit).
 
     python3 make.py SOURCE.mp4 OUT.mp4
 """
@@ -185,14 +185,7 @@ for si, (t0, a, b, cw, pz) in enumerate(timeline):
         t = fi / FPS
         ts = a + (t - t0)
         src = next(gen)
-        # blurred background
-        bh = 480
-        bw = int(SW * bh / SH)
-        small = cv2.resize(src, (bw, bh), interpolation=cv2.INTER_AREA)
-        cx = bw // 2
-        small = small[:, cx - 135:cx + 135]
-        small = cv2.GaussianBlur(small, (0, 0), 6)
-        frame = cv2.resize(small, (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32) * 0.42
+        frame = np.zeros((H, W, 3), np.float32)          # plain black background
         # foreground with zoom
         z = zoom_at(ts, a, b, pz)
         crw, crh = cw / z, SH / z
@@ -205,9 +198,6 @@ for si, (t0, a, b, cw, pz) in enumerate(timeline):
         y = FG_CY - fh // 2
         frame[y:y + fh] = fg
         cv2.rectangle(frame, (0, y), (W - 1, y + fh - 1), (255, 255, 255), 6)
-        # white flash on each cut
-        if si > 0 and t - t0 < 0.05:
-            frame = frame * 0.6 + 255 * 0.4
         # hook title for the first 3 s
         if t < 3.2:
             over(frame, hook_img, W / 2, HOOK_CY, pop_scale(t), min(1.0, (3.2 - t) / 0.2))
