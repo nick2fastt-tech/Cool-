@@ -98,12 +98,21 @@ J0 = joints[0]
 for kind in ('tee', 'tank'):
     g = G[kind]; P, W, F = g[f'{kind}_P'].astype(float), g[f'{kind}_W'], g[f'{kind}_F']; p = P[0]
     arm = W[:, [ID[b + s] for b in ('uarm', 'larm') for s in 'LR']].sum(1); sleeve = (arm[F].mean(1) > .55) if kind == 'tee' else np.zeros(len(F), bool)
-    z = np.median(p[arm < .2, 2]); y0, y1 = p[:, 1].min(), p[:, 1].max(); u = cyl(p, F, 0, z); v = (y1 - p[:, 1][F]) / (y1 - y0)
+    z = np.median(p[arm < .2, 2]); ys = p[np.unique(F), 1]; y0, y1 = ys.min(), ys.max(); u = cyl(p, F, 0, z); v = (y1 - p[:, 1][F]) / (y1 - y0)
     U = to_rect('top', u * .98 + .005, v)
     if sleeve.any():
         for s, sg in (('L', 1), ('R', -1)):
             m = sleeve & (p[F].mean(1)[:, 0] * sg > 0); us, t = limb_uv(p, F[m], J0[ID['uarm' + s]], J0[ID['larm' + s]]); L = np.linalg.norm(J0[ID['larm' + s]] - J0[ID['uarm' + s]])
             U[m] = to_rect('sleeve', us * .98 + .005, t / (L * .72) + .08)
+    if kind == 'tee':   # settle the shoulder caps onto the deltoid so lowered arms do not look padded
+        P = P.copy()
+        for i, v in enumerate(bodies):
+            t = BVHTree.FromPolygons(v.tolist(), quads.tolist())
+            for s in 'LR':
+                j = joints[i][ID['uarm' + s]]; dj = np.linalg.norm(P[i] - j, axis=1); k = np.clip((.17 - dj) / .06, 0, 1) * np.clip((P[i][:, 1] - j[1] + .05) / .05, 0, 1)
+                for q in np.nonzero(k > 0)[0]:
+                    n = t.find_nearest(Vector(P[i][q])); o = P[i][q] - np.array(n[0]); r = np.linalg.norm(o)
+                    if r > .009: P[i][q] -= o * (1 - .009 / r) * k[q]
     add(kind, 2, P, W, F, U)
 g = G['shorts']; P, W, F = g['shorts_P'].astype(float), g['shorts_W'], g['shorts_F']; p = P[0]; U = np.zeros((len(F), 3, 2)); y0, y1 = p[:, 1].min(), p[:, 1].max()
 for s, sg in (('L', 1), ('R', -1)):
@@ -156,8 +165,10 @@ for nme, path in styles:
     # bleed colour under transparent texels so mipmaps do not get dark fringes
     g = np.where(al > .15, g, 110); Image.fromarray(np.concatenate([g, g, g, al * 255], -1).astype('u1'), 'RGBA').save(f'{out}/tex/hair_{nme}.webp', quality=82, method=6)
 # original shell hair grown from the scalp: real volume for buzz cuts, fades, curls and afros
-ref = mh.Proxy(f'{HS}/short04/short04.mhclo'); t = BVHTree.FromPolygons(ref.fit(bodies[0]).tolist(), ref.f.tolist()); hm = B.W[:, ID['head']] > .9
-d = np.array([(t.find_nearest(Vector(bodies[0][k]))[3] or 9) if hm[k] and k < 13380 else 9 for k in range(len(B.v))]); mask = np.clip((.013 - d) / .006, 0, 1)
+hm = B.W[:, ID['head']] > .5; ev = e.fit(bodies[0])[np.unique(e.f)]; ey, ez = ev[:, 1].mean(), ev[:, 2].max()   # natural hairline: forehead, temple, sideburn, ear, nape
+def hairline(p): return np.interp(p[:, 2] - ez, [-.21, -.165, -.125, -.112, -.085, -.072, -.05, -.02], [-.078, -.070, -.045, .012, .006, -.012, .035, .064]) + ey
+ear = (np.abs(bodies[0][:, 0]) > .0785) & (np.abs(bodies[0][:, 1] - ey + .012) < .04)
+mask = np.clip((bodies[0][:, 1] - hairline(bodies[0])) / .012 + .4, 0, 1) * hm * ~ear * (np.arange(len(B.v)) < 13380)
 sq = quads[(mask[quads] > .02).all(1)]; su = np.unique(sq); rm = -np.ones(len(B.v), int); rm[su] = range(len(su)); sf = np.concatenate([rm[sq][:, [0, 1, 2]], rm[sq][:, [0, 2, 3]]])
 for nme, layers, h_top, h_side, rnd in (('buzz', 4, .0045, .0030, 0), ('curls', 9, .034, .006, .25), ('afro', 13, .075, .062, .75), ('fade', 7, .020, .0025, .1)):
     Ps, Ns, L, F = [], [], [], []
@@ -166,7 +177,7 @@ for nme, layers, h_top, h_side, rnd in (('buzz', 4, .0045, .0030, 0), ('curls', 
         for i, v in enumerate(bodies):
             p, n = v[su], bodyN[i][su]; c = head[i] + [0, .085, -.005]; rad = p - c; rad /= np.linalg.norm(rad, axis=1, keepdims=True); up = np.clip((p[:, 1] - (c[1] + .02)) / .055, 0, 1); up = up * up * (3 - 2 * up)
             H = (h_side + (h_top - h_side) * up) * np.minimum(mask[su] * 1.6, 1) ** .7; dr = n * (1 - rnd) + rad * rnd; row.append(p + dr / np.linalg.norm(dr, axis=1, keepdims=True) * (H * x)[:, None])
-        Ps.append(row); Ns.append([bodyN[i][su] for i in range(NP)]); L.append(np.full(len(su), (k + 1) / layers)); F.append(sf + k * len(su))
+        Ps.append(row); Ns.append([bodyN[i][su] for i in range(NP)]); L.append((.3 + .7 * (k + 1) / layers) * mask[su]); F.append(sf + k * len(su))
     uvs = np.tile(B.uv1[su], (layers, 1)); add_hair(nme, np.concatenate(Ps, 1) - head[:, None], np.concatenate(Ns, 1), uvs, np.concatenate(L), np.concatenate(F), None)
 HP, HN = np.concatenate(hv, 1), np.concatenate(hn, 1); meta['hairVerts'] = int(HP.shape[1])
 np.concatenate(hi).astype('<u4').tofile(f'{out}/raw/hair_index.bin'); (np.clip(np.concatenate(huv), 0, 1) * 65535).round().astype('<u2').tofile(f'{out}/raw/hair_uv.bin'); (np.concatenate(hl) * 255).astype('u1').tofile(f'{out}/raw/hair_layer.bin')

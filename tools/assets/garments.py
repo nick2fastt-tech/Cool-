@@ -157,7 +157,7 @@ def loosen_top(P, F, W, J, kind):
     N = normals(P, F); y0, y1 = P[:, 1].min(), J[ID['uarmL']][1]
     t = np.clip((y1 - P[:, 1]) / (y1 - y0), 0, 1)
     armw = W[:, [ID['uarmL'], ID['uarmR'], ID['larmL'], ID['larmR']]].sum(1)
-    d = .012 + .034 * t ** .7 + .026 * np.clip(armw * 1.2, 0, 1)
+    d = .007 + .030 * t ** .8 + .009 * np.clip(armw * 1.2, 0, 1)
     P = P + N * d[:, None]
     # below the chest a loose top hangs: no cross-section may be narrower than the ribcage
     tor = armw < .25; cz = np.median(P[tor, 2]); a = np.arctan2(P[:, 0], P[:, 2] - cz); r = np.hypot(P[:, 0], P[:, 2] - cz)
@@ -171,10 +171,10 @@ def loosen_top(P, F, W, J, kind):
 
 def loosen_shorts(P, F, W, J):
     N = normals(P, F); t = np.clip((J[ID['ulegL']][1] + .03 - P[:, 1]) / .33, 0, 1)
-    P = P + N * (.004 + .020 * t)[:, None]; P = P.copy()
+    P = P + N * (.004 + .013 * t)[:, None]; P = P.copy()
     for s, sg in (('L', 1), ('R', -1)):
         m = P[:, 0] * sg > 0; a, b = J[ID[f'uleg{s}']], J[ID[f'lleg{s}']]; k = np.clip((a[1] - P[:, 1]) / (a[1] - b[1]), 0, 1); c = a + (b - a) * k[:, None]
-        g = 1 + .52 * t; q = (P - c); q[:, 1] = 0; q *= (g - 1)[:, None]
+        g = 1 + .30 * t; q = (P - c); q[:, 1] = 0; q *= (g - 1)[:, None]
         # flare outward and forward, not into the other leg
         q[:, 0] = np.where(q[:, 0] * sg < 0, q[:, 0] * .25, q[:, 0]); P[m] += q[m]
     return smooth(P, F, 8)
@@ -215,12 +215,12 @@ for s, sg in (('L', 1), ('R', -1)):
     side = lambda c, sg=sg: c.x * sg > 0
     leg = body & (B.v[B.f].mean(1)[:, 0] * sg > 0) & (B.v[B.f].mean(1)[:, 1] < 0)
     armf = body & (B.W[B.f].mean(1)[:, [ID[f'uarm{s}'], ID[f'larm{s}'], ID[f'hand{s}']]].sum(1) > .5)
-    put(f'sock{s}', *tube(leg, [(kn + d * .12, -d), (an + d * .03, d)], .0045), 'tube')
-    put(f'knee{s}', *tube(leg, [(kn - d * .20, -d), (kn + d * .20, d)], .005), 'tube')
-    put(f'band{s}', *tube(armf, [(el + fa * .78, -fa), (el + fa * .97, fa)], .007), 'tube')
-    put(f'sleeve{s}', *tube(armf, [(a + ua * .45, -ua), (el + fa * .5 - fa * 2, -fa), (el + fa * .97, fa)][:1] + [(el + fa * .97, fa)], .003), 'tube')
+    put(f'sock{s}', *tube(leg, [(kn + d * .12, -d), (an + d * .03, d)], .0085), 'tube')
+    put(f'knee{s}', *tube(leg, [(kn - d * .20, -d), (kn + d * .20, d)], .0095), 'tube')
+    put(f'band{s}', *tube(armf, [(el + fa * .78, -fa), (el + fa * .97, fa)], .0085), 'tube')
+    put(f'sleeve{s}', *tube(armf, [(a + ua * .45, -ua), (el + fa * .97, fa)], .0075), 'tube')
 hd = body & (B.W[B.f].mean(1)[:, ID['head']] > .9)
 if job == 'trim':
     top_y = V0[np.unique(B.f[hd])][:, 1].max()
-    put('headband', *tube(hd, [((0, top_y - .062, .0), (0, 1, .16)), ((0, top_y - .098, 0), (0, -1, -.16))], .0075, sm=4), 'tube')
+    put('headband', *tube(hd, [((0, top_y - .066, .0), (0, 1, -.20)), ((0, top_y - .100, 0), (0, -1, .20))], .012, sm=4), 'tube')
 np.savez_compressed(f'{outdir}/{job}.npz', bones=np.array(mh.BONE_NAMES), joints=np.array(joints), **res)
