@@ -41,7 +41,7 @@ for z, side in ((Z0, -1), (Z1, 1)):
         box(a, b, WY0 + .97, WY0 + 1.03, d - .05, d + .05, 'wallTrim'); box(a, b, WY0, WY0 + .07, d - .05, d + .05, 'wallTrim')
         quad(*( [(a, WY0, d), (b, WY0, d), (b, WY1, d), (a, WY1, d)] if side < 0 else [(b, WY0, d), (a, WY0, d), (a, WY1, d), (b, WY1, d)] ), 'glass')
 for s in (-1, 1):
-    p = [(s * X, 0, Z0), (s * X, 0, Z1), (s * X, H, Z1), (s * X, H, Z0)]; quad(*(p[::-1] if s > 0 else p)[::1], 'wall')
+    p = [(s * X, 0, Z0), (s * X, 0, Z1), (s * X, H, Z1), (s * X, H, Z0)]; quad(*(p if s > 0 else p[::-1]), 'wall')
     for k in range(18): z = Z0 + k * 1.5; box(*sorted((s * X, s * (X - .07))), .12, 2.25, z + .02, z + 1.48, 'pad')      # crash pads behind each hoop
     box(*sorted((s * X, s * (X - .03))), 4.55, 4.8, Z0, Z1, 'wallTrim')
 for x0, x1 in ((-X, -DOOR - .2), (DOOR + .2, X)):
@@ -62,7 +62,7 @@ for k in range(9):
 for z in (-6.5, 0, 6.5): box(-X, X, H - 1.02, H - .96, z - .03, z + .03, 'steel', 'we')
 for z in (-10.6, 10.4):
     m = 14
-    for i in range(m): a, b = [2 * math.pi * k / m for k in (i, i + 1)]; quad((-X, 7.95 + .36 * math.sin(a), z + .36 * math.cos(a)), (-X, 7.95 + .36 * math.sin(b), z + .36 * math.cos(b)), (X, 7.95 + .36 * math.sin(b), z + .36 * math.cos(b)), (X, 7.95 + .36 * math.sin(a), z + .36 * math.cos(a)), 'duct')
+    for i in range(m): a, b = [2 * math.pi * k / m for k in (i, i + 1)]; quad((X, 7.95 + .36 * math.sin(a), z + .36 * math.cos(a)), (X, 7.95 + .36 * math.sin(b), z + .36 * math.cos(b)), (-X, 7.95 + .36 * math.sin(b), z + .36 * math.cos(b)), (-X, 7.95 + .36 * math.sin(a), z + .36 * math.cos(a)), 'duct')
     for x in range(-18, 19, 4): box(x - .25, x + .25, 7.52, 7.62, z - .16, z + .16, 'steel')
 LAMPS = [(x, z) for x in (-15.6, -9.3, -3.1, 3.1, 9.3, 15.6) for z in (-7.4, -2.5, 2.5, 7.4)]
 for x, z in LAMPS: box(x - .75, x + .75, 8.02, 8.12, z - .27, z + .27, 'steel', 'b'); quad((x - .7, 8.015, z - .23), (x + .7, 8.015, z - .23), (x + .7, 8.015, z + .23), (x - .7, 8.015, z + .23), 'lamp'); bar((x - .5, 8.12, z), (x - .5, H - .1, z), .012, 'steel', 3); bar((x + .5, 8.12, z), (x + .5, H - .1, z), .012, 'steel', 3)

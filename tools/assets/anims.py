@@ -84,10 +84,25 @@ def finish(c, loop=False, phase=None):
             k = int(np.argmax((c.feet[0, :-1, 2] - c.feet[1, :-1, 2]))); Q = np.roll(Q, -k, 0); R = np.roll(R, -k, 0)
     return Q, R
 
-def height0(R): return R
+def qrot(q, v): u = q[..., :3]; t = 2 * np.cross(u, v); return v + q[..., 3:] * t + np.cross(u, t)
+def qmul(a, b): w = a[..., 3:] * b[..., 3:] - (a[..., :3] * b[..., :3]).sum(-1, keepdims=True); return np.concatenate([a[..., 3:] * b[..., :3] + b[..., 3:] * a[..., :3] + np.cross(a[..., :3], b[..., :3]), w], -1)
+def soles(Q, R):
+    """lowest point of either shoe in every frame, by forward kinematics on the first body"""
+    n = len(Q); so = meta['presets'][0]['sole']; ank = J[ID['footL']][1] - so; P = {}; G = {}; low = np.full(n, 9.)
+    for i, b in enumerate(ANIM):
+        k = ID[b]; p = PAR[k]
+        if p < 0: G[k] = Q[:, i]; P[k] = R + [J[0][0], J[0][1] + ank, J[0][2]]
+        else: G[k] = qmul(G[p], Q[:, i]); P[k] = P[p] + qrot(G[p], np.broadcast_to(J[k] - J[p], (n, 3)))
+    for s in 'LR':
+        f, t = ID['foot' + s], ID['toe' + s]
+        for b, o in ((f, [0, so - J[f][1], -.055]), (t, [0, so - J[t][1], 0]), (t, [0, so - J[t][1] + .012, .085])): low = np.minimum(low, (P[b] + qrot(G[b], np.broadcast_to(np.array(o, float), (n, 3))))[:, 1])
+    return low
 clips = {}
 def put(name, c, loop=False, phase=False, **kw):
-    Q, R = finish(c, loop, phase); clips[name] = dict(Q=Q, R=R, loop=loop, speed=round(getattr(c, 'speed', 0), 3), vel=getattr(c, 'vel', [0, 0]), **kw); print(f'{name:10s} {len(Q):4d} frames {len(Q)/FPS:.2f}s speed {clips[name]["speed"]:.2f} hipY {R[:,1].min():.2f}..{R[:,1].max():.2f}')
+    Q, R = finish(c, loop, phase); low = soles(Q, R)
+    if loop: R[:, 1] -= np.percentile(low, 25)
+    else: R[:, 1] -= np.convolve(np.pad(low, 2, 'edge'), np.ones(5) / 5, 'valid')      # the simulation adds real jumps
+    clips[name] = dict(Q=Q, R=R, loop=loop, speed=round(getattr(c, 'speed', 0), 3), vel=getattr(c, 'vel', [0, 0]), **kw); print(f'{name:10s} {len(Q):4d} frames {len(Q)/FPS:.2f}s speed {clips[name]["speed"]:.2f} hipY {R[:,1].min():.2f}..{R[:,1].max():.2f}')
 sec = lambda f, lo: (f - lo) / 120
 put('idle', Clip('77_02', 40, 640).cycle(3.0, 4.6).inplace(), True)
 put('walk', Clip('16_15', 100, 460).cycle(.85, 1.3).inplace(), True, True)
