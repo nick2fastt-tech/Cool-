@@ -1,4 +1,4 @@
-// Street Sports Online server: serves the built client and runs every online room.
+// SportStreak (Demo) server: serves the built client and runs every online room.
 //   PORT (8080)  DATA_DIR (./data)  ALLOWED_ORIGINS (comma separated, empty = same host + the mobile app)
 //   TRUST_PROXY (1 when a hosting proxy sits in front, so connection limits count real visitors)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
@@ -67,5 +67,5 @@ export function createServer({ port = 8080, dataDir = null, origins = [], trustP
   return new Promise(res => web.listen(port, () => res({ port: web.address().port, hub, store, close: () => { clearInterval(beat); hub.stop(); store.flush(); for (const w of wss.clients) w.terminate(); return new Promise(r => web.close(r)); } })));
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await createServer({ port: +(process.env.PORT ?? 8080), dataDir: process.env.DATA_DIR ?? 'data', trustProxy: process.env.TRUST_PROXY === '1', origins: (process.env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean) }); console.log(`Street Sports Online on http://localhost:${s.port}`); for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => s.close().then(() => process.exit(0)));
+  const s = await createServer({ port: +(process.env.PORT ?? 8080), dataDir: process.env.DATA_DIR ?? 'data', trustProxy: process.env.TRUST_PROXY === '1', origins: (process.env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean) }); console.log(`SportStreak (Demo) on http://localhost:${s.port}`); for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => s.close().then(() => process.exit(0)));
 }

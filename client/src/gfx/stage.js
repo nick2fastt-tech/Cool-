@@ -1,10 +1,10 @@
 // Owns the renderer, both venues, lighting, players and balls. Knows nothing about rules or networking.
 import * as THREE from 'three'; import { BALL_R, EV, HOOPS, SOCCER, clamp, venueOf } from '../../../shared/constants.js'; import { CharacterLib, Character } from './character.js'; import { Gym } from './gym.js'; import { Field, SUN } from './field.js'; import { makeCrowd } from './crowd.js'; import { basketball, soccerball, canvas, tex, FONT } from './paint.js';
 export const QUALITY = {
-  low: { dpr: 1, shadow: 0, refl: 0, atlas: 512, blades: 0, crowd: 0, trees: .5, lod: [3.2, 9] },
-  medium: { dpr: 1.35, shadow: 1024, refl: 0, atlas: 1024, blades: 0, crowd: 14, trees: .8, lod: [5, 13] },
-  high: { dpr: 1.75, shadow: 2048, refl: .4, atlas: 1024, blades: 9000, crowd: 26, trees: 1, lod: [7, 18] },
-  ultra: { dpr: 2.5, shadow: 2048, refl: .6, atlas: 2048, blades: 24000, crowd: 44, trees: 1, lod: [11, 26] },
+  low: { dpr: 1, shadow: 0, refl: 0, atlas: 512, blades: 0, crowd: 0, trees: .5, lod: [3.2, 9], near: [2, 6] },
+  medium: { dpr: 1.35, shadow: 1024, refl: 0, atlas: 1024, blades: 0, crowd: 14, trees: .8, lod: [5, 13], near: [3, 9] },
+  high: { dpr: 1.75, shadow: 2048, refl: .4, atlas: 1024, blades: 9000, crowd: 26, trees: 1, lod: [7, 18], near: [6, 14] },
+  ultra: { dpr: 2.5, shadow: 2048, refl: .6, atlas: 2048, blades: 24000, crowd: 44, trees: 1, lod: [11, 26], near: [12, 24] },
 };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), IN = V(.16, 1, .20).normalize();
 
@@ -25,7 +25,7 @@ export class Stage {
   /** drop resolution when frames run long, restore it when there is headroom: keeps phones cool and smooth */
   adapt(ms, budget) { this.avg += (Math.min(ms, 120) - this.avg) * .05; if (++this.slow < 90) return; this.slow = 0; const s = this.avg > budget * 1.18 ? Math.max(.55, this.scale - .1) : this.avg < budget * 1.04 && this.scale < 1 ? Math.min(1, this.scale + .05) : this.scale; if (s !== this.scale) { this.scale = s; this.resize(this.w, this.h, this.dpr); } }
 
-  actor(id, look, opts) { let a = this.players.get(id); const key = JSON.stringify([look, opts]); if (!a) { a = new Character(this.lib, look, { atlas: this.q.atlas, seed: id * 1.37 }); a.key = key; a.setLook(look, opts).catch(e => console.warn('look', e)); this.scene.add(a.root); this.players.set(id, a); } else if (a.key !== key) { a.key = key; a.setLook(look, opts).catch(e => console.warn('look', e)); } return a; }
+  actor(id, look, opts, atlas = this.q.atlas) { let a = this.players.get(id); const key = JSON.stringify([look, opts]); if (!a) { a = new Character(this.lib, look, { atlas, seed: id * 1.37 }); a.key = key; a.setLook(look, opts).catch(e => console.warn('look', e)); this.scene.add(a.root); this.players.set(id, a); } else if (a.key !== key) { a.key = key; a.setLook(look, opts).catch(e => console.warn('look', e)); } return a; }
   tag(a, name, color) { const k = name + color; if (a.tagKey === k) return; a.tagKey = k; if (a.tag) { a.tag.material.map.dispose(); a.tag.material.dispose(); a.tag.removeFromParent(); a.tag = null; } if (!name) return; const c = canvas(512, 96, g => { g.font = `600 52px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = Math.min(490, g.measureText(name).width + 74); g.fillStyle = 'rgba(8,11,15,.58)'; g.beginPath(); g.roundRect(256 - w / 2, 12, w, 72, 20); g.fill(); g.fillStyle = color; g.beginPath(); g.arc(256 - w / 2 + 28, 48, 9, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(name, 268, 51, 420); }); a.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(c), transparent: true, depthWrite: false, toneMapped: false, sizeAttenuation: false })); a.tag.scale.set(.19, .0356, 1); a.tag.center.set(.5, 0); a.tag.renderOrder = 9; this.scene.add(a.tag); }
   drop(id) { const a = this.players.get(id); if (!a) return; if (a.tag) { a.tag.material.map.dispose(); a.tag.removeFromParent(); } a.dispose(); this.players.delete(id); }
   clear() { for (const id of [...this.players.keys()]) this.drop(id); for (const b of this.balls) b.removeFromParent(); this.balls = []; this.ring.visible = false; }

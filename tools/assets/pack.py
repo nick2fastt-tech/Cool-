@@ -145,46 +145,11 @@ for p in parts:
 np.concatenate(idx).astype('<u4').tofile(f'{out}/raw/index.bin'); (np.clip(UV, 0, 1) * 65535).round().astype('<u2').tofile(f'{out}/raw/uv.bin')
 top4.astype('u1').tofile(f'{out}/raw/skin_i.bin'); q.astype('u1').tofile(f'{out}/raw/skin_w.bin'); M.astype('u1').tofile(f'{out}/raw/mat.bin')
 
-# ---------------------------------------------------------------- hair, rigid to the head bone
-HS = f'{packs}/sys/hair'; H1 = f'{packs}/h1/hair'
-styles = [('waves', f'{HS}/afro01/afro01.mhclo'), ('crop', f'{HS}/short04/short04.mhclo'), ('side', f'{HS}/short02/short02.mhclo'), ('sweep', f'{HS}/short01/short01.mhclo'), ('fringe', f'{HS}/short03/short03.mhclo'),
-          ('ponytail', f'{HS}/ponytail01/ponytail01.mhclo'), ('bob', f'{HS}/bob01/bob01.mhclo'), ('braid', f'{HS}/braid01/braid01.mhclo'), ('bun', f'{H1}/rehmanpolanski_hair_bun_brown/rehmanpolanski_hair_bun_brown.mhclo')]
-hv = []; hn = []; huv = []; hl = []; hi = []; hoff = 0; hstart = 0
-def add_hair(nme, Ps, Ns, uv, layer, F, tex):
-    global hoff, hstart
-    hv.append(Ps); hn.append(Ns); huv.append(uv); hl.append(layer); hi.append((F + hoff).ravel()); meta['hair'].append(dict(name=nme, start=hstart, count=int(F.size), tex=tex)); hstart += F.size; hoff += Ps.shape[1]; print(f'hair {nme:9s} {Ps.shape[1]:6d} verts {len(F):6d} tris')
-head = joints[:, ID['head']]
-for nme, path in styles:
-    h = mh.Proxy(path); im = [f for f in glob.glob(os.path.dirname(h.obj) + '/*.png') if 'normal' not in f][0]
-    Ps = np.array([h.fit(v) for v in bodies]); Ns = np.array([vnormals(p, h.f) for p in Ps])
-    key = np.stack([h.f.ravel(), h.fu.ravel()], 1); u, inv = np.unique(key, axis=0, return_inverse=True); uv = h.vt[u[:, 1]].copy(); uv = uv % 1.00001; uv[:, 1] = 1 - uv[:, 1]
-    add_hair(nme, Ps[:, u[:, 0]] - head[:, None], Ns[:, u[:, 0]], uv, np.zeros(len(u)), inv.reshape(-1, 3), nme)
-    t = Image.open(im).convert('RGBA').resize((512, 512), Image.LANCZOS); a = np.asarray(t).astype(float); al = a[..., 3:] / 255
-    if al.min() > .98: al = np.ones_like(al)
-    l = a[..., :3].mean(-1, keepdims=True); m = (l * al).sum() / max(al.sum(), 1); g = np.clip(128 + (l - m) * min(70 / max((np.abs(l - m) * al).sum() / max(al.sum(), 1), 1), 3) * .55, 8, 250)
-    # bleed colour under transparent texels so mipmaps do not get dark fringes
-    g = np.where(al > .15, g, 110); Image.fromarray(np.concatenate([g, g, g, al * 255], -1).astype('u1'), 'RGBA').save(f'{out}/tex/hair_{nme}.webp', quality=82, method=6)
-# original shell hair grown from the scalp: real volume for buzz cuts, fades, curls and afros
-hm = B.W[:, ID['head']] > .5; ev = e.fit(bodies[0])[np.unique(e.f)]; ey, ez = ev[:, 1].mean(), ev[:, 2].max()   # natural hairline: forehead, temple, sideburn, ear, nape
-def hairline(p): return np.interp(p[:, 2] - ez, [-.21, -.165, -.125, -.112, -.085, -.072, -.05, -.02], [-.078, -.070, -.045, .012, .006, -.012, .035, .064]) + ey
-ear = (np.abs(bodies[0][:, 0]) > .0785) & (np.abs(bodies[0][:, 1] - ey + .012) < .04)
-mask = np.clip((bodies[0][:, 1] - hairline(bodies[0])) / .012 + .4, 0, 1) * hm * ~ear * (np.arange(len(B.v)) < 13380)
-sq = quads[(mask[quads] > .02).all(1)]; su = np.unique(sq); rm = -np.ones(len(B.v), int); rm[su] = range(len(su)); sf = np.concatenate([rm[sq][:, [0, 1, 2]], rm[sq][:, [0, 2, 3]]])
-for nme, layers, h_top, h_side, rnd in (('buzz', 4, .0045, .0030, 0), ('curls', 9, .034, .006, .25), ('afro', 13, .075, .062, .75), ('fade', 7, .020, .0025, .1)):
-    Ps, Ns, L, F = [], [], [], []
-    for k in range(layers):
-        x = (k + .35) / layers; row = []
-        for i, v in enumerate(bodies):
-            p, n = v[su], bodyN[i][su]; c = head[i] + [0, .085, -.005]; rad = p - c; rad /= np.linalg.norm(rad, axis=1, keepdims=True); up = np.clip((p[:, 1] - (c[1] + .02)) / .055, 0, 1); up = up * up * (3 - 2 * up)
-            H = (h_side + (h_top - h_side) * up) * np.minimum(mask[su] * 1.6, 1) ** .7; dr = n * (1 - rnd) + rad * rnd; row.append(p + dr / np.linalg.norm(dr, axis=1, keepdims=True) * (H * x)[:, None])
-        Ps.append(row); Ns.append([bodyN[i][su] for i in range(NP)]); L.append((.3 + .7 * (k + 1) / layers) * mask[su]); F.append(sf + k * len(su))
-    uvs = np.tile(B.uv1[su], (layers, 1)); add_hair(nme, np.concatenate(Ps, 1) - head[:, None], np.concatenate(Ns, 1), uvs, np.concatenate(L), np.concatenate(F), None)
-HP, HN = np.concatenate(hv, 1), np.concatenate(hn, 1); meta['hairVerts'] = int(HP.shape[1])
-np.concatenate(hi).astype('<u4').tofile(f'{out}/raw/hair_index.bin'); (np.clip(np.concatenate(huv), 0, 1) * 65535).round().astype('<u2').tofile(f'{out}/raw/hair_uv.bin'); (np.concatenate(hl) * 255).astype('u1').tofile(f'{out}/raw/hair_layer.bin')
+# hair is grown afterwards, strand by strand, by hair.py
 QS = 32767 / 1.25
 for i, p in enumerate(PRESETS):
     qn = lambda n: (n * 127).round().astype('i1')
-    (P[i] * QS).round().astype('<i2').tofile(f'{out}/raw/p{i}_pos.bin'); qn(N[i]).tofile(f'{out}/raw/p{i}_nrm.bin'); (HP[i] * QS).round().astype('<i2').tofile(f'{out}/raw/p{i}_hpos.bin'); qn(HN[i]).tofile(f'{out}/raw/p{i}_hnrm.bin')
+    (P[i] * QS).round().astype('<i2').tofile(f'{out}/raw/p{i}_pos.bin'); qn(N[i]).tofile(f'{out}/raw/p{i}_nrm.bin')
     sole = P[i][[k for k in range(len(M)) if M[k] == 5]][:, 1].min(); ht = bodies[i][np.unique(quads)][:, 1].max() - sole
     meta['presets'].append(dict(id=p['id'], sex=p['sex'], skin=p['skin'], joints=joints[i].round(5).tolist(), sole=round(float(sole), 5), height=p['height'], scale=round(p['height'] / float(ht), 4))); print(p['id'], 'height', round(ht, 3))
 
@@ -212,4 +177,4 @@ for sk in sorted({p['skin'] for p in PRESETS} | {'african_male', 'african_female
         im.paste(cr.resize((w, h), Image.LANCZOS), (x, y))
     x, y, w, h = RECTS['eye']; im.paste(eye.resize((w, h), Image.LANCZOS), (x, y)); im.save(f'{out}/tex/skin_{sk}.webp', quality=86, method=6)
 meta['skinTone'] = means; meta['rects'] = RECTS; meta['atlas'] = ATLAS; json.dump(meta, open(f'{out}/raw/meta.json', 'w'))
-print('verts', meta['verts'], 'hair verts', meta['hairVerts'])
+print('verts', meta['verts'])

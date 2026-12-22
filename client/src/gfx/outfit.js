@@ -6,7 +6,7 @@ let noiseTile;
 function weave() { if (noiseTile) return noiseTile; const c = noiseTile = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), d = g.createImageData(64, 64); for (let i = 0; i < 4096; i++) { const x = i & 63, y = i >> 6, v = 128 + ((x + y) % 4 < 2 ? 10 : -10) + (Math.random() - .5) * 26; d.data.set([v, v, v, 255], i * 4); } g.putImageData(d, 0, 0); return c; }
 
 export function paintAtlas(cv, size, look, skin, rects, opts = {}) {
-  cv.width = cv.height = size; const g = cv.getContext('2d'), K = size / 2048; g.imageSmoothingQuality = 'high'; g.setTransform(K, 0, 0, K, 0, 0); g.fillStyle = '#777'; g.fillRect(0, 0, 2048, 2048); if (skin) g.drawImage(skin, 0, 0, 1782, 1413);
+  cv.width = cv.height = size; const g = cv.getContext('2d'), K = size / 2048; g.imageSmoothingQuality = 'high'; g.setTransform(K, 0, 0, K, 0, 0); g.fillStyle = '#777'; g.fillRect(0, 0, 2048, 2048); if (skin) g.drawImage(skin, 0, 0, 1782, 1413); if (opts.scalp) { const [x, y, w, h] = rects.face, t = document.createElement('canvas'), W = t.width = Math.ceil(w * K), H = t.height = Math.ceil(h * K), q = t.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(opts.scalp.mask, 0, 0, W, H); q.globalCompositeOperation = 'source-in'; q.fillStyle = opts.scalp.color; q.fillRect(0, 0, W, H); g.globalAlpha = .93; g.drawImage(t, x, y, w, h); g.globalAlpha = 1; }
   const col = i => COLORS[i], cell = (n, f) => { const [x, y, w, h] = rects[n]; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y); f(w, h); g.restore(); };
   const fabric = (w, h, a = .16) => { g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = a * 2; g.scale(1.5, 1.5); g.fillStyle = g.createPattern(weave(), 'repeat'); g.fillRect(0, 0, w, h); g.restore(); };
   const A = col(look.topA), B = col(look.topB), num = opts.number ?? look.number, top = look.top, ink = Math.abs(lum(A) - lum(B)) > .25 ? B : lum(A) > .5 ? '#15161a' : '#f4f4f1';
@@ -20,8 +20,8 @@ export function paintAtlas(cv, size, look, skin, rects, opts = {}) {
     if (top === 4) { g.fillStyle = B; for (let i = 0; i < 5; i++) g.fillRect(0, h * (.12 + i * .2), w, h * .085); }
     if (top === 5) { g.fillStyle = B; g.beginPath(); g.moveTo(w * .32, 0); g.lineTo(w * .43, 0); g.lineTo(w * .72, h); g.lineTo(w * .60, h); g.fill(); }
     if (top === 6) { const q = g.createLinearGradient(0, h * .35, 0, h); q.addColorStop(0, A); q.addColorStop(1, B); g.fillStyle = q; g.fillRect(0, h * .35, w, h); }
-    if (top <= 1) { g.strokeStyle = shade(A, lum(A) > .5 ? -.12 : .10); g.lineWidth = 3; g.beginPath(); g.moveTo(0, h * .965); g.lineTo(w, h * .965); g.stroke(); text('SSO', F + w * .085, h * .27, 30, ink); }
-    else { const o = top >= 4 ? A : null; if (top <= 3) text('STREET', F, h * .33, 84, ink, o, 10); text(num, top <= 3 ? F : F - w * .07, h * (top <= 3 ? .47 : .33), top <= 3 ? 150 : 86, ink, o, 12); back(x => text(num, x, h * .42, 300, ink, o, 18)); g.fillStyle = ink; g.fillRect(0, h * .985, w, h * .015); }
+    if (top <= 1) { g.strokeStyle = shade(A, lum(A) > .5 ? -.12 : .10); g.lineWidth = 3; g.beginPath(); g.moveTo(0, h * .965); g.lineTo(w, h * .965); g.stroke(); text('STREAK', F + w * .085, h * .27, 21, ink); }
+    else { const o = top >= 4 ? A : null; if (top <= 3) text('STREAK', F, h * .33, 84, ink, o, 10); text(num, top <= 3 ? F : F - w * .07, h * (top <= 3 ? .47 : .33), top <= 3 ? 150 : 86, ink, o, 12); back(x => text(num, x, h * .42, 300, ink, o, 18)); g.fillStyle = ink; g.fillRect(0, h * .985, w, h * .015); }
     fabric(w, h);
   });
   cell('sleeve', (w, h) => { g.fillStyle = A; g.fillRect(0, 0, w, h); if (top === 1 || top >= 4) { g.fillStyle = B; g.fillRect(0, h * .84, w, h); } if (top === 4) { for (let i = 0; i < 3; i++) g.fillRect(0, h * (.1 + i * .27), w, h * .11); } g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h * .95, w, 3); fabric(w, h); });

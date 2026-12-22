@@ -2,7 +2,7 @@
 import { TICK, DT, COURT, FIELD, HOOPS, SOCCER, MODES, PERIODS, SHOT_CLOCK, BTN, ACT, DUR, SHOT, PH, EV, BALL_R, venueOf, clamp, wrap } from './constants.js';
 import { stepMotion, carryPos, inWalk } from './motion.js';
 import { stepBall, ballistic } from './ball.js';
-import { think } from './bots.js';
+import { think } from './bots.js'; import { react } from './hang.js';
 
 const IDLE = { mx: 0, mz: 0, btn: 0, face: NaN }, dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 const pos = { x: 0, y: 0, z: 0 };
@@ -44,7 +44,14 @@ export class World {
     if (!p.bot && c[t].length >= this.size) { const b = c[t].find(q => q.bot); if (b) { const { x, z } = b; this.remove(b.id); p.x = x; p.z = z; } }
     p.team = t;
   }
-  addBot(team, role = '') { const id = this.nextBot++; if (this.nextBot > 249) this.nextBot = 200; if (this.players.has(id)) return this.addBot(team, role); const p = this.add(id, { name: role === 'gk' ? 'KEEPER' : BOT_NAMES[id % BOT_NAMES.length], bot: true, role }); p.team = team; return p; }
+  /** Computer players who are only hanging out, until `total` people are here. More people, more balls. */
+  populate(total) {
+    const c = this.players.size, free = this.balls.filter(b => !this.isMatch(b) && b.owner === -1), n = s => free.filter(b => b.sport === s).length; while (this.players.size < Math.min(total, 24)) { const p = this.addBot(-1), away = this.size ? this.sport === HOOPS : this.rand() < .32; if (away) { p.x = (this.rand() - .5) * 36; p.z = 20 + this.rand() * 34; } else { p.x = (this.rand() - .5) * 26; p.z = -7 + this.rand() * 17; } p.yaw = this.rand() * 6.28 - 3.14; }
+    if (total > 9) { if (n(HOOPS)) for (const [x, z] of [[7, 4], [-7, -4], [11, 5]].slice(0, Math.max(0, 7 - n(HOOPS)))) this.addBall(HOOPS, x, z); if (n(SOCCER)) for (const [x, z] of [[-14, 38], [8, 50]].slice(0, Math.max(0, 5 - n(SOCCER)))) this.addBall(SOCCER, x, z); } return this.players.size - c;
+  }
+  /** one more person walks in through the main doors */
+  arrive() { const p = this.addBot(-1), gym = this.size ? this.sport !== HOOPS : this.rand() < .6; Object.assign(p, gym ? { x: (this.rand() - .5) * 2, z: 12.2, yaw: Math.PI } : { x: (this.rand() - .5) * 2, z: 16.5, yaw: 0 }); return p; }
+  addBot(team, role = '') { const id = this.nextBot++; if (this.nextBot > 249) this.nextBot = 200; if (this.players.has(id)) return this.addBot(team, role); const p = this.add(id, { name: this.cast?.(id) ?? (role === 'gk' ? 'KEEPER' : BOT_NAMES[id % BOT_NAMES.length]), bot: true, role }); p.team = team; return p; }
   fillBots() { for (const t of [0, 1]) while (this.team(t).length < this.size) this.addBot(t); }
   humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
   ready() { return this.size && this.team(0).filter(p => !p.bot).length >= this.size && this.team(1).filter(p => !p.bot).length >= this.size; }
@@ -204,8 +211,8 @@ export class World {
     const side = b.scored, by = this.players.get(b.shot?.by ?? b.last); b.scored = 0; const pts = b.sport === HOOPS ? b.shot?.pts ?? 2 : 1; b.made = true;
     if (by) { by.stats.made++; by.stats.streak++; by.stats.best = Math.max(by.stats.best, by.stats.streak); }
     if (by?.drill?.on) by.drill.score += pts;
-    if (!this.isMatch(b)) { if (by) by.stats.pts += pts; this.emit(EV.SCORE, by?.id ?? 255, b.x, b.z, pts); if (b.sport === SOCCER) b.age = 0; return; }
-    if (this.phase !== PH.LIVE) return; const t = side > 0 ? 0 : 1; this.score[t] += pts; if (by && by.team === t) by.stats.pts += pts; this.emit(EV.SCORE, by?.id ?? 255, b.x, b.z, pts); this.offence = 1 - t; this.setPhase(PH.DEAD); this.pending = { side, goal: true }; if (this.ot) this.finish();
+    if (!this.isMatch(b)) { if (by) by.stats.pts += pts; this.emit(EV.SCORE, by?.id ?? 255, b.x, b.z, pts); react(this, b, by); if (b.sport === SOCCER) b.age = 0; return; }
+    if (this.phase !== PH.LIVE) return; const t = side > 0 ? 0 : 1; this.score[t] += pts; if (by && by.team === t) by.stats.pts += pts; this.emit(EV.SCORE, by?.id ?? 255, b.x, b.z, pts); react(this, b, by); this.offence = 1 - t; this.setPhase(PH.DEAD); this.pending = { side, goal: true }; if (this.ot) this.finish();
   }
 
   // ------------------------------------------------------------------ match flow

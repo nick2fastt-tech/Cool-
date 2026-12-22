@@ -1,6 +1,6 @@
 // What the renderer sees. OfflineSession simulates locally; OnlineSession predicts the local player and interpolates everyone else.
 import { ACT, BTN, DT, HOOPS, SOCCER, COURT, PH, venueOf, clamp, wrap } from '../../../shared/constants.js';
-import { World } from '../../../shared/world.js'; import { stepMotion, carryPos } from '../../../shared/motion.js'; import { stepBall } from '../../../shared/ball.js'; import { snapshotBody, decodeSnapshot, encodeInputs, quantizeInput } from '../../../shared/codec.js'; import { randomLook } from '../../../shared/look.js';
+import { World } from '../../../shared/world.js'; import { stepMotion, carryPos } from '../../../shared/motion.js'; import { stepBall } from '../../../shared/ball.js'; import { snapshotBody, decodeSnapshot, encodeInputs, quantizeInput } from '../../../shared/codec.js'; import { randomLook } from '../../../shared/look.js'; import { ask } from '../../../shared/hang.js'; import { MAX, MIN, PEOPLE, line, person } from './ai.js';
 const lerp = (a, b, k) => a + (b - a) * k, mixP = (a, b, k) => { if (Math.hypot(a.x - b.x, a.z - b.z) > 3) return { ...(k < .5 ? a : b) }; const same = a.act === b.act && b.at >= a.at; return { ...b, x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), vx: lerp(a.vx, b.vx, k), vz: lerp(a.vz, b.vz, k), yaw: wrap(a.yaw + wrap(b.yaw - a.yaw) * k), act: same ? b.act : k < .5 ? a.act : b.act, at: same ? lerp(a.at, b.at, k) : k < .5 ? a.at + k * DT : Math.max(0, b.at - (1 - k) * DT), dph: (a.dph + ((b.dph - a.dph + 1.5) % 1 - .5) * k + 1) % 1, ball: k < .5 ? a.ball : b.ball }; };
 const pos = { x: 0, y: 0, z: 0 };
 
@@ -13,15 +13,35 @@ class Base {
   drain() { const e = this.events; this.events = []; return e; }
 }
 
+/** A server full of AI players, simulated on this device. Without `server` it is a plain solo session. */
 export class OfflineSession extends Base {
-  constructor({ sport, mode, name, look, fill = true }) {
-    super(); this.online = false; this.sport = sport; this.mode = mode; const w = this.w = new World({ sport, mode, seed: Math.random() * 2 ** 32 >>> 0 }); this.sport = w.sport; this.id = 1; this.look = look; this.name = name; w.add(1, { name }); if (fill && w.size) w.start(true); this.acc = 0; this.seq = 0; this.a = this.b = this.snap(); this.cap = 1;
+  constructor({ sport, mode, name, look, fill = true, server = null, friends = [] }) {
+    super(); this.online = false; this.mode = mode; const w = this.w = new World({ sport, mode, seed: Math.random() * 2 ** 32 >>> 0 }); this.sport = w.sport; this.id = 1; this.look = look; this.name = name; this.server = server; this.friends = new Set(friends); this.ppl = new Map(); this.said = []; this.next = 25 + Math.random() * 20;
+    if (server) { this.pool = [...server.who]; w.cast = id => { const q = this.pool.shift(); if (q === undefined) return null; const p = person(q); this.ppl.set(id, p); return p.name; }; } w.add(1, { name }); if (fill && w.size) w.start(true); if (server) { w.populate(server.who.length + 1); for (const p of w.players.values()) this.tie(p); }
+    this.acc = 0; this.seq = 0; this.a = this.b = this.snap(); this.cap = server ? MAX : 1; if (server) this.reply('hello', 1.6);
   }
-  get roster() { const l = []; for (const p of this.w.players.values()) l.push(p.id === 1 ? { s: 1, name: this.name, look: this.look, team: p.team, pts: p.stats.pts, me: true } : { s: p.id, name: p.name, look: randomLook(p.id), bot: true, role: p.role, team: p.team, pts: p.stats.pts }); return l; }
+  tie(p) { const q = this.ppl.get(p.id); if (q && this.friends.has(q.id)) p.pal = 1; }
+  get count() { return this.w.players.size; }
+  get roster() { const l = []; for (const p of this.w.players.values()) { const q = this.ppl.get(p.id); l.push(p.id === 1 ? { s: 1, name: this.name, look: this.look, team: p.team, pts: p.stats.pts, me: true } : { s: p.id, name: p.name, look: q?.look ?? (this.looks ??= {})[p.id] ?? (this.looks[p.id] = randomLook(p.id)), ai: q?.id, friend: q ? this.friends.has(q.id) : false, bot: true, role: p.role, team: p.team, pts: p.stats.pts }); } return l; }
   snap() { return decodeSnapshot(snapshotBody(this.w)); }
   start(fill) { return this.w.start(fill); } emote(i) { this.w.emote(1, i); }
+  /** an AI friend walks in; null when they cannot */
+  invite(id) { if (!this.server || this.w.players.size >= MAX || [...this.ppl.values()].some(p => p.id === id)) return null; this.pool.unshift(id); this.friends.add(id); const p = this.w.arrive(); this.tie(p); this.say(p, 'hello', .8); return p; }
+  setFriend(id, on) { on ? this.friends.add(id) : this.friends.delete(id); for (const p of this.w.players.values()) { const q = this.ppl.get(p.id); if (q?.id === id) p.pal = on ? 1 : undefined; } }
+  say(p, k, delay = 0) { this.said.push({ at: this.w.time + delay, id: p.id, name: p.name, m: line(k, this.name) }); }
+  /** the friend (or else anybody) closest to you answers */
+  reply(k, delay = .9, from) { const me = this.w.players.get(1), l = (from ?? [...this.w.players.values()]).filter(p => p.bot && p.role !== 'gk'); if (!l.length || !me) return; const d = p => Math.hypot(p.x - me.x, p.z - me.z) - (p.pal ? 40 : 0); this.say(l.sort((a, b) => d(a) - d(b))[0], k, delay); }
+  /** one of the ready-made lines from SAY */
+  talk(o) { if (!this.server) return; if (o.ask) { const l = ask(this.w, 1, o.ask); l.length ? this.reply(o.ask, .7, l) : this.reply(o.ask === 'pass' ? 'none' : 'gg', .8); } else this.reply(o.re); }
+  /** strangers drift in and out, always leaving four to twenty people */
+  drift() {
+    this.next -= DT; if (this.next > 0) return; this.next = 22 + Math.random() * 30; const w = this.w, me = w.players.get(1), n = w.players.size, out = [...w.players.values()].filter(p => p.bot && !p.pal && !w.inMatch(p) && p.team < 0 && p.ball < 0 && Math.hypot(p.x - me.x, p.z - me.z) > 13);
+    if (n > MIN && out.length && (Math.random() < .5 || n >= MAX)) { const p = out[0]; this.said.push({ at: w.time, id: p.id, name: p.name, m: 'left', sys: true }); w.remove(p.id); this.ppl.delete(p.id); } else if (n < MAX) { const here = new Set([...this.ppl.values()].map(p => p.id)); let id; do id = Math.random() * PEOPLE | 0; while (here.has(id) || this.friends.has(id)); this.pool.unshift(id); const p = w.arrive(); this.said.push({ at: w.time, id: p.id, name: p.name, m: 'joined', sys: true }); }
+  }
+  /** chat lines that are due */
+  heard() { const t = this.w.time, r = this.said.filter(q => q.at <= t); if (r.length) this.said = this.said.filter(q => q.at > t); return r; }
   update(dt, input) {
-    this.acc = Math.min(this.acc + dt, .25); while (this.acc >= DT) { this.acc -= DT; this.w.input(1, quantizeInput({ seq: ++this.seq, ...input() })); this.w.tick(); this.a = this.b; this.b = this.snap(); this.events.push(...this.b.events); }
+    this.acc = Math.min(this.acc + dt, .25); while (this.acc >= DT) { this.acc -= DT; this.w.input(1, quantizeInput({ seq: ++this.seq, ...input() })); this.w.tick(); if (this.server) this.drift(); this.a = this.b; this.b = this.snap(); this.events.push(...this.b.events); }
     const k = this.acc / DT, { a, b } = this, am = new Map(a.players.map(p => [p.id, p])), players = b.players.map(p => am.has(p.id) ? mixP(am.get(p.id), p, k) : { ...p }), by = id => players.find(p => p.id === id); const balls = b.balls.map((q, i) => this.settle(i, a.balls[i] ? mixBall(a.balls[i], q, k, by) : q, dt)); const me = this.w.players.get(1); this.drill = me?.drill ?? null; return this.view = { ...b, players, balls, me: by(1), quality: me?.quality ?? 0 };
   }
   close() {}

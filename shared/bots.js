@@ -1,6 +1,7 @@
-// Computer players. Always flagged bot:true and named BOT/KEEPER, so they are never mistaken for people.
+// Computer players. Always flagged bot:true, and every screen that shows one says so, so they are never mistaken for people.
 // They act only through the same inputs a person has.
 import { DT, COURT, FIELD, HOOPS, BTN, ACT, PH, SHOT, clamp, wrap } from './constants.js';
+import { hang } from './hang.js';
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function go(p, x, z, o = {}) { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), i = p.ai.inp; const k = d < .25 ? 0 : Math.min(1, d / 1.1); i.mx = dx / (d || 1) * k; i.mz = dz / (d || 1) * k; i.btn = (o.sprint && d > 2 && p.stam > .25 ? BTN.SPRINT : 0) | (o.btn || 0); i.face = o.face ?? NaN; }
@@ -9,7 +10,7 @@ export function think(w, p) {
   const ai = p.ai ??= { inp: { mx: 0, mz: 0, btn: 0, face: NaN }, t: 0, hold: 0, seed: w.rand(), side: w.rand() < .5 ? 1 : -1 };
   if (ai.hold > 0) { ai.hold -= DT; ai.inp.btn = ai.hold > 0 ? ai.inp.btn : 0; return; }
   ai.t -= DT; ai.inp.btn &= BTN.SPRINT; if (ai.t > 0) return; ai.t = .09 + w.rand() * .06;
-  const b = w.matchBall(); if (!w.inMatch(p) || !b) { ai.inp.mx = ai.inp.mz = 0; return; }
+  const b = w.matchBall(); if (!w.inMatch(p) || !b) return hang(w, p, ai);
   if (w.phase === PH.COUNT || w.phase === PH.OVER) { ai.inp.mx = ai.inp.mz = 0; ai.inp.btn = 0; return; }
   (p.role === 'gk' ? keeper : w.sport === HOOPS ? hoops : soccer)(w, p, ai, b);
 }

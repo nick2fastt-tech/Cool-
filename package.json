@@ -1,9 +1,8 @@
 {
-  "name": "street-sports-online",
-  "version": "1.0.0",
+  "name": "sportstreak-demo",
   "private": true,
   "type": "module",
-  "description": "Street Sports Online: realistic 3D basketball and soccer hangout for phones, with a server-authoritative multiplayer backend.",
+  "description": "SportStreak (Demo): realistic 3D basketball and soccer for phones, on servers full of AI players.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

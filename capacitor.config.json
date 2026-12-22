@@ -1,6 +1,6 @@
 {
-  "appId": "com.streetsportsonline.app",
-  "appName": "Street Sports Online",
+  "appId": "com.sportstreak.demo",
+  "appName": "SportStreak (Demo)",
   "webDir": "dist",
   "backgroundColor": "#0b0f14",
   "android": { "allowMixedContent": false },

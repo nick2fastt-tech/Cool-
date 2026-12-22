@@ -1,9 +1,11 @@
 # Cool-
 Wow
 
-# Street Sports Online
+# SportStreak (Demo)
 
-A 3D basketball gym and an outdoor soccer field in one place, built for phones held sideways. Walk through the door from one sport to the other, alone or with real people.
+A 3D basketball gym and an outdoor soccer field in one place, built for phones held sideways. Walk through the door from one sport to the other on servers with 4 to 20 players.
+
+Everyone else in the demo is an AI player, and the game says so wherever a name appears. Join a server from the list, or make your own and choose how many players it has. Your AI friends come along when you invite them, stay near you, pass when you ask, and talk back. It all runs on your phone, so it needs no connection.
 
 ## Play it on your own computer
 
@@ -14,11 +16,13 @@ npm install
 npm start
 ```
 
-Open http://localhost:8080. To play together on the same Wi-Fi, open `http://<your computer's address>:8080` on each phone.
+Open http://localhost:8080.
 
 Desktop keys: WASD to move, J shoot/block/tackle, K pass/steal, L skill, Shift sprint, Enter chat, Esc pause. Gamepads work too.
 
-## Put it online
+## Rooms with real people (not part of the demo)
+
+The code for real online rooms is still here, switched off. Open the game with `?online=1` on the end of the address, or build it with a server address, and the menus show real rooms and real friends next to the AI ones. The rest of this section is only for that.
 
 People can only meet if the server runs somewhere public. One small server holds the website, the rooms and the profiles.
 
@@ -45,7 +49,7 @@ npx cap open android    # Android Studio
 npx cap open ios        # Xcode, on a Mac
 ```
 
-Without an address the app still plays offline, and an address can be typed in Settings.
+Leave the address out for the demo. The app then plays with AI players only.
 
 ## What is where
 
@@ -53,14 +57,14 @@ Without an address the app still plays offline, and an address can be typed in S
 | --- | --- |
 | `shared/` | The rules and physics. The server and the phone run the same code |
 | `server/` | Rooms, matchmaking, friends, chat safety, storage |
-| `client/src/game` | Sessions, network prediction, camera |
+| `client/src/game` | Sessions, AI servers and friends, network prediction, camera |
 | `client/src/gfx` | Characters, gym, field, crowd |
 | `client/src/ui`, `audio` | Menus, touch controls, generated sound and music |
 | `tools/assets` | Scripts that made the character and gym files |
 
 The server decides everything. Phones send only stick and button input 30 times a second. Each phone predicts its own player so controls feel instant, then follows the server if they disagree.
 
-Bots appear only when someone asks for them. Their names start with BOT or KEEPER, and they never count as players online.
+In rooms with real people, bots appear only when someone asks for them. Their names start with BOT or KEEPER, and they never count as players online.
 
 ## Tests
 

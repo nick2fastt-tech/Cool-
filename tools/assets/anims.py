@@ -72,6 +72,7 @@ class Clip:
                 if q[k] @ q[k - 1] < 0: q[k] *= -1
             Q[:, i] = q
         return Q
+    def reverse(s): s.W = {n: m[::-1] for n, m in s.W.items()}; s.root = s.root[::-1].copy(); s.feet = s.feet[:, ::-1]; return s
     def loop_fix(s): s.loop = True; return s
 
 def finish(c, loop=False, phase=None):
@@ -108,7 +109,7 @@ put('idle', Clip('77_02', 40, 640).cycle(3.0, 4.6).inplace(), True)
 put('walk', Clip('16_15', 100, 460).cycle(.85, 1.3).inplace(), True, True)
 put('jog', Clip('16_35', 2, 162).cycle(.55, .95).inplace(), True, True)
 put('run', Clip('09_01', 2, 148).cycle(.5, .85).inplace(), True, True)
-put('back', Clip('143_39', 200, 1080).cycle(.8, 1.6).inplace(), True, True)
+put('back', Clip('16_15', 100, 460).cycle(.85, 1.3).reverse().inplace(), True, True)   # nobody walks backwards on camera: play the walk in reverse
 put('side', Clip('143_40', 100, 960).cycle(.7, 1.5).inplace(), True)
 put('guard', Clip('78_29', 60, 171).cycle(.45, .85).inplace(), True)
 put('dribble', Clip('06_02', 4, 200).cycle(.5, 1.3).inplace(), True)
@@ -119,6 +120,11 @@ a = 84; put('kick', Clip('10_03', a, 215, .35).ground_it().still(), contact=roun
 a = 372; put('shot', Clip('11_01', a, 520, .35).ground_it().still(), contact=round(sec(424, a), 3))
 a = 40; put('spin', Clip('78_17', a, 150, 0.0).ground_it().still())
 put('feint', Clip('78_20', 30, 130, 0.0).ground_it().still())
+put('dribrun', Clip('78_06', 2, 109).cycle(.5, .85).inplace(), True, True)
+put('dribside', Clip('06_08', 2, 340).cycle(.7, 1.5).inplace(), True)
+put('dribback', Clip('06_06', 2, 400).cycle(.7, 1.5).inplace(), True, True)
+put('spinmove', Clip('78_13', 2, 128, 1.0).ground_it().still())
+put('wait', Clip('141_20', 90, 430).still(), True)
 put('wave', Clip('141_16', 4, 230).ground_it().still())
 put('cheer', Clip('143_25', 380, 560).ground_it().still())
 put('dance', Clip('143_35', 130, 1180).ground_it().still())
