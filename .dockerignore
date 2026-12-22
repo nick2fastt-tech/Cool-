@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-offline
+data
+android
+ios
+tools
+tests
+.git
+*.log

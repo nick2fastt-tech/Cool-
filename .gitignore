@@ -10,3 +10,7 @@ android/app/src/main/assets/public/
 ios/App/App/public/
 tests/e2e/shots
 dist-offline
+*.apk
+ios/App/build/
+ios/App/CapApp-SPM/.build/
+**/__pycache__/

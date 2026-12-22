@@ -1,0 +1,8 @@
+{
+  "appId": "com.streetsportsonline.app",
+  "appName": "Street Sports Online",
+  "webDir": "dist",
+  "backgroundColor": "#0b0f14",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

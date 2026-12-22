@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { ACT, clamp, venueOf } from '../../../shared/constants.js'; import { HAIR, HAIR_COLORS, TONES, TANK_TOPS } from '../../../shared/look.js'; import { AnimSet, Animator } from './anim.js'; import { paintAtlas } from './outfit.js';
 const lin = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const get = async (u, how) => { const r = await fetch(u); if (!r.ok) throw Error(`${r.status} ${u}`); return r[how](); };
-export const loadBitmap = async u => { const b = await get(u, 'blob'); try { return await createImageBitmap(b); } catch { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } };
+export const loadBitmap = async (u, flip = false) => { const b = await get(u, 'blob'); try { return await createImageBitmap(b, { imageOrientation: flip ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { const i = new Image(); i.src = URL.createObjectURL(b); await i.decode(); return i; } };
 
 export class CharacterLib {
   constructor(base, renderer) { this.base = base; this.cache = new Map(); this.max = renderer.capabilities.getMaxAnisotropy(); this.shadowMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); }

@@ -1,8 +1,9 @@
 // Street Sports Online server: serves the built client and runs every online room.
 //   PORT (8080)  DATA_DIR (./data)  ALLOWED_ORIGINS (comma separated, empty = same host + the mobile app)
+//   TRUST_PROXY (1 when a hosting proxy sits in front, so connection limits count real visitors)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { WebSocketServer } from 'ws';
 import { MODES } from '../shared/constants.js'; import { MSG_INPUT, PROTOCOL, decodeInputs } from '../shared/codec.js'; import { cleanLook } from '../shared/look.js'; import { Store } from './store.js'; import { Hub } from './rooms.js'; import { cleanName, filterChat, QUICK } from './safety.js';
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.woff2': 'font/woff2' };
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist'), MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.woff': 'font/woff' };
 
 class Client {
   constructor(ws) { this.ws = ws; this.p = null; this.room = null; this.slot = 0; this.rtt = 0; this.alive = true; this.tok = { input: 20, msg: 20, chat: 4 }; this.at = performance.now(); this.lastChat = []; }
@@ -10,17 +11,17 @@ class Client {
   spend(k, rate, max) { const t = performance.now(), key = k + 'At'; this.tok[k] = Math.min(max, this.tok[k] + (t - (this.tok[key] ?? t)) / 1000 * rate); this.tok[key] = t; if (this.tok[k] < 1) return false; this.tok[k]--; return true; }
 }
 
-export function createServer({ port = 8080, dataDir = null, origins = [] } = {}) {
+export function createServer({ port = 8080, dataDir = null, origins = [], trustProxy = false } = {}) {
   const store = new Store(dataDir), hub = new Hub(store), perIp = new Map();
   const web = http.createServer((q, r) => {
-    const url = decodeURIComponent(q.url.split('?')[0]); if (url === '/healthz') { r.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return r.end(JSON.stringify({ ok: true, protocol: PROTOCOL, ...hub.totals() })); }
-    let f = path.normalize(path.join(ROOT, url)); if (!f.startsWith(ROOT)) { r.writeHead(403); return r.end(); } if (url === '/' || !path.extname(f)) f = path.join(ROOT, 'index.html');
-    fs.stat(f, (e, s) => { if (e || !s.isFile()) { r.writeHead(404); return r.end('Not found'); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'content-length': s.size, 'x-content-type-options': 'nosniff', 'cache-control': /\/assets\/.*-[\w-]{8}\./.test(url) ? 'public,max-age=31536000,immutable' : 'no-cache' }); fs.createReadStream(f).pipe(r); });
+    let url; try { url = decodeURIComponent(q.url.split('?')[0]); } catch { r.writeHead(400); return r.end(); } if (url.includes('\0')) { r.writeHead(400); return r.end(); } if (url === '/healthz') { r.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return r.end(JSON.stringify({ ok: true, protocol: PROTOCOL, ...hub.totals() })); }
+    let f = path.normalize(path.join(ROOT, url)); if (f !== ROOT && !f.startsWith(ROOT + path.sep)) { r.writeHead(403); return r.end(); } if (url === '/' || !path.extname(f)) f = path.join(ROOT, 'index.html');
+    fs.stat(f, (e, s) => { if (e || !s.isFile()) { r.writeHead(404); return r.end('Not found'); } r.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'content-length': s.size, 'x-content-type-options': 'nosniff', 'cache-control': /\/assets\/.*-[\w-]{8}\./.test(url) ? 'public,max-age=31536000,immutable' : 'no-cache' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(f).on('error', () => r.destroy()).pipe(r); });
   });
   const okOrigin = q => { const o = q.headers.origin; if (!o) return true; try { const h = new URL(o); return h.host === q.headers.host || ['localhost', '127.0.0.1'].includes(h.hostname) || origins.includes(o); } catch { return o === 'capacitor://localhost' || origins.includes(o); } };
   const wss = new WebSocketServer({ server: web, path: '/ws', maxPayload: 4096, perMessageDeflate: false, verifyClient: ({ req }) => okOrigin(req) });
   wss.on('connection', (ws, q) => {
-    const ip = q.socket.remoteAddress, n = (perIp.get(ip) ?? 0) + 1; perIp.set(ip, n); const c = new Client(ws); ws.on('close', () => { perIp.set(ip, perIp.get(ip) - 1); if (perIp.get(ip) <= 0) perIp.delete(ip); }); if (n > 64) return ws.close(1013, 'busy');
+    const ip = trustProxy && String(q.headers['x-forwarded-for'] ?? '').split(',').pop().trim() || q.socket.remoteAddress, n = (perIp.get(ip) ?? 0) + 1; perIp.set(ip, n); const c = new Client(ws); ws.on('close', () => { perIp.set(ip, perIp.get(ip) - 1); if (perIp.get(ip) <= 0) perIp.delete(ip); }); if (n > 64) return ws.close(1013, 'busy');
     const late = setTimeout(() => !c.p && ws.close(4001, 'no hello'), 8000); ws.on('error', () => {});
     ws.on('pong', () => { c.alive = true; c.rtt = c.rtt ? c.rtt * .7 + (performance.now() - c.pingAt) * .3 : performance.now() - c.pingAt; });
     ws.on('message', (data, bin) => {
@@ -66,5 +67,5 @@ export function createServer({ port = 8080, dataDir = null, origins = [] } = {})
   return new Promise(res => web.listen(port, () => res({ port: web.address().port, hub, store, close: () => { clearInterval(beat); hub.stop(); store.flush(); for (const w of wss.clients) w.terminate(); return new Promise(r => web.close(r)); } })));
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const s = await createServer({ port: +(process.env.PORT ?? 8080), dataDir: process.env.DATA_DIR ?? 'data', origins: (process.env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean) }); console.log(`Street Sports Online on http://localhost:${s.port}`); for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => s.close().then(() => process.exit(0)));
+  const s = await createServer({ port: +(process.env.PORT ?? 8080), dataDir: process.env.DATA_DIR ?? 'data', trustProxy: process.env.TRUST_PROXY === '1', origins: (process.env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean) }); console.log(`Street Sports Online on http://localhost:${s.port}`); for (const k of ['SIGINT', 'SIGTERM']) process.on(k, () => s.close().then(() => process.exit(0)));
 }

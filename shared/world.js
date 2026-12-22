@@ -120,7 +120,9 @@ export class World {
   startShot(p, b, inp) {
     const s = this.dir(p), rx = s * COURT.rimX, d = dist(p.x, p.z, rx, 0), toward = ((rx - p.x) * p.vx - p.z * p.vz) / Math.max(d, .1), sp = Math.hypot(p.vx, p.vz);
     if (d < 4.2 && toward > 1.4 && Math.abs(p.x) < COURT.rimX + .6) { const dunk = (inp.btn & BTN.SPRINT) && d < 3.6 && toward > 3.2 && p.stam > .15 && this.pressure(p) < .9, r = dunk ? .52 : .85, ux = (p.x - rx) / d, uz = p.z / d; p.gx = rx + ux * r; p.gz = uz * r; p.stam = Math.max(0, p.stam - (dunk ? .15 : .04)); this.begin(p, dunk ? ACT.DUNK : ACT.LAYUP); }
-    else this.begin(p, ACT.AIM);
+    else if (d < 1.35 && !(Math.abs(p.x) > COURT.boardX + .75)) { // under the rim a jumper would hit iron from below, so step out and lay it back in
+      const side = Math.abs(p.z) > .15 ? Math.sign(p.z) : p.hand ? 1 : -1, front = s * (rx - p.x), a = Math.atan2(Math.max(front, .55), Math.max(Math.abs(p.z), .35)); p.gx = rx - s * Math.sin(a) * 1.05; p.gz = side * Math.cos(a) * 1.05; this.begin(p, ACT.LAYUP);
+    } else this.begin(p, ACT.AIM);
   }
   tagShot(p, b, rx) { const d = dist(p.x, p.z, rx, 0), pts = d > COURT.three ? 3 : 2; b.shot = { by: p.id, team: p.team, pts, t: 0, d }; p.stats.att++; p.noTouch = .55; this.emit(EV.RELEASE, p.id, p.x, p.z, p.quality * 10); if (p.drill && !p.drill.on && p.drill.t > 0) p.drill.on = true; }
   shoot(p, b) {
@@ -131,7 +133,7 @@ export class World {
   /** Things that happen part-way through an action. */
   timeline(p, inp) {
     const b = this.balls[p.ball], hit = t => p.at >= t && p.pat < t; if (p.act === ACT.NONE || p.at <= 0) return;
-    if (p.act === ACT.LAYUP && b && hit(.5)) { const s = this.dir(p), rx = s * COURT.rimX, c = this.pressure(p); p.quality = c < .5 ? 1 : .6; this.release(b, p, 0, 0, 0); const sg = .045 + c * .075; [b.vx, b.vy, b.vz] = ballistic(b, rx + this.gauss() * sg, COURT.rimY + .03, this.gauss() * sg, .52); this.tagShot(p, b, rx); b.shot.pts = 2; }
+    if (p.act === ACT.LAYUP && b && hit(.5)) { const s = this.dir(p), rx = s * COURT.rimX, c = this.pressure(p); p.quality = c < .5 ? 1 : .6; this.release(b, p, 0, 0, 0); const sg = .045 + c * .075; [b.vx, b.vy, b.vz] = ballistic(b, rx + this.gauss() * sg, COURT.rimY + .03, this.gauss() * sg, .52 + clamp(.75 - dist(b.x, b.z, rx, 0), 0, .4) * .45); this.tagShot(p, b, rx); b.shot.pts = 2; }
     else if (p.act === ACT.DUNK && b && hit(.62)) { const s = this.dir(p), rx = s * COURT.rimX; p.quality = 1; this.release(b, p, 0, 0, 0); b.x = rx; b.z = 0; b.y = COURT.rimY + .10; b.vx = b.vz = 0; b.vy = -5; this.tagShot(p, b, rx); b.shot.pts = 2; this.emit(EV.DUNK, p.id, rx, 0, 8); }
     else if (p.act === ACT.PASS && b && hit(.10)) this.pass(p, b);
     else if (p.act === ACT.CROSS && hit(.34)) p.hand ^= 1;

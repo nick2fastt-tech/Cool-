@@ -1,0 +1,15 @@
+# Render blueprint: one always-on web service. The disk keeps player profiles and friends between deploys.
+services:
+  - type: web
+    name: street-sports-online
+    runtime: docker
+    plan: starter
+    numInstances: 1
+    healthCheckPath: /healthz
+    envVars:
+      - key: TRUST_PROXY
+        value: "1"
+    disk:
+      name: players
+      mountPath: /data
+      sizeGB: 1

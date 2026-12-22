@@ -31,3 +31,7 @@ for (const [sport, mode] of [[HOOPS, '1v1'], [HOOPS, '3v3'], [HOOPS, '5v5'], [SO
   console.log('  two-match total', tot, 'shots', shotsN, 'scores', goals); assert(goals > 0); });
 test('practice returns the ball and runs a 60 s drill', () => { const w = mk({ mode: 'practice', seed: 4 }), p = w.players.get(1); run(w, 20, (w, t) => { const c = t % 4; w.input(1, inp(0, 0, c > .5 && c < .5 + SHOT.ideal ? BTN.A : 0)); }); assert(p.stats.att >= 4, `attempts ${p.stats.att}`); assert(p.drill.on && p.drill.t < 45); assert(p.stats.made >= 3); });
 test('match needs people: an online 1v1 waits until two humans are present', () => { const w = new World({ mode: '1v1' }); w.add(1); run(w, 2); assert.equal(w.phase, PH.WAIT); w.add(2); run(w, .1); assert.equal(w.phase, PH.COUNT); assert.equal([...w.players.values()].filter(p => p.bot).length, 0); });
+
+test('basketball: standing under the rim still scores', () => { // a straight-up jumper from here used to hit the iron from below every time
+  for (const [x, z] of [[12, 0], [12.425, 0], [12.6, .3], [12.8, -.6]]) assert.ok(shots(x, z, SHOT.ideal, 40) > .85, `from ${x},${z}`);
+});
