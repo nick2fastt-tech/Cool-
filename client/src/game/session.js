@@ -26,7 +26,7 @@ export class OfflineSession extends Base {
   snap() { return decodeSnapshot(snapshotBody(this.w)); }
   start(fill) { return this.w.start(fill); } emote(i) { this.w.emote(1, i); }
   /** an AI friend walks in; null when they cannot */
-  invite(id) { if (!this.server || this.w.players.size >= MAX || [...this.ppl.values()].some(p => p.id === id)) return null; this.pool.unshift(id); this.friends.add(id); const p = this.w.arrive(); this.tie(p); this.say(p, 'hello', .8); return p; }
+  invite(id) { if (!this.server || this.w.players.size >= MAX || [...this.ppl.values()].some(p => p.id === id)) return null; this.pool.unshift(id); this.friends.add(id); const p = this.w.arrive(); this.tie(p); this.say(p, 'came', .8); return p; }
   setFriend(id, on) { on ? this.friends.add(id) : this.friends.delete(id); for (const p of this.w.players.values()) { const q = this.ppl.get(p.id); if (q?.id === id) p.pal = on ? 1 : undefined; } }
   say(p, k, delay = 0) { this.said.push({ at: this.w.time + delay, id: p.id, name: p.name, m: line(k, this.name) }); }
   /** the friend (or else anybody) closest to you answers */
