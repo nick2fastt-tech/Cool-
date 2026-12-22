@@ -18,6 +18,7 @@ export class Room {
     const w = this.world; w.tick(); if (w.phase !== this.lastPhase) { if (w.phase === PH.OVER && this.lastPhase) for (const [s, m] of this.members) this.hub.credit(m.c.p, w.players.get(s), w.winner, this); this.lastPhase = w.phase; this.roster(true); }
     if (w.tickNo % 15 === 0) this.roster(false);
     for (const [s, m] of this.members) if (m.away && (m.away += DT) > 20) this.drop(s);
+    if (w.mode === 'practice' && w.tickNo % 6 === 0) for (const [k, m] of this.members) { const p = w.players.get(k), d = p?.drill; if (d && !m.away) m.c.send({ t: 'drill', left: d.t, on: d.on, score: d.score, best: d.best, streak: p.stats.streak }); }
     const body = snapshotBody(w), acks = Buffer.from(body); for (const [s, m] of this.members) { if (m.away || m.c.ws.bufferedAmount > 64e3) continue; const b = Buffer.from(acks); b.writeUInt32BE((w.players.get(s)?.ack ?? 0) >>> 0, 5); m.c.ws.send(b); } // a slow phone skips frames instead of falling behind
     this.empty = this.members.size ? 0 : this.empty + DT;
   }

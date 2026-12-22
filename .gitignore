@@ -8,3 +8,5 @@ android/.gradle/
 android/local.properties
 android/app/src/main/assets/public/
 ios/App/App/public/
+tests/e2e/shots
+dist-offline

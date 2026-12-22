@@ -41,7 +41,7 @@ export class Gym {
         float ln = max(1. - smoothstep(W - aa, W + aa, line), 1. - smoothstep(-aa, aa, hash)); if (Q.x > 14.06 || Q.y > 7.56) ln = 0.; if (length(P) < 1.7) ln = 0.; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .85, .81) * (.9 + .12 * wd.r), ln); gPaint = max(ln, max(kf, ap));`)
         .replace('#include <roughnessmap_fragment>', 'float scuff = texture2D(map, vW.zx / 5.3).g; float roughnessFactor = .20 + .16 * scuff;')
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        vec3 lm = texture2D(uLight, vec2(vW.x / 40. + .5, (vW.z + 13.5) / 27.)).rgb * 3.; float shd = 1.;
+        vec3 lm = texture2D(uLight, vec2(vW.x / 40. + .5, (13.5 - vW.z) / 27.)).rgb * 3.; float shd = 1.;
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         shd = getShadowMask();
         #endif
@@ -68,7 +68,7 @@ export class Gym {
   // -------------------------------------------------------------- scoreboards
   boards() {
     this.sb = canvas(1024, 400, () => {}); this.sbT = tex(this.sb); this.sc = canvas(256, 192, () => {}); this.scT = tex(this.sc); const m = new THREE.MeshBasicMaterial({ map: this.sbT, color: lin(1.5, 1.5, 1.5) }), c = new THREE.MeshBasicMaterial({ map: this.scT, color: lin(1.6, 1.6, 1.6) }), fr = new THREE.MeshBasicMaterial({ color: lin(.02, .022, .028) });
-    for (const s of [-1, 1]) { const b = new THREE.Group(); b.position.set(s * 19.86, 6.35, 0); b.rotation.y = -s * Math.PI / 2; b.add(new THREE.Mesh(new THREE.BoxGeometry(6.3, 2.62, .16), fr)); const f = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 2.4), m); f.position.z = .085; b.add(f); this.group.add(b); const k = new THREE.Group(); k.position.set(s * 12.95, 4.32, 0); k.rotation.y = -s * Math.PI / 2; k.add(new THREE.Mesh(new THREE.BoxGeometry(.66, .52, .10), fr)); const kf = new THREE.Mesh(new THREE.PlaneGeometry(.6, .45), c); kf.position.z = .055; k.add(kf); this.group.add(k); }
+    for (const s of [-1, 1]) { const b = new THREE.Group(); b.position.set(s * 19.86, 6.95, 0); b.rotation.y = -s * Math.PI / 2; b.add(new THREE.Mesh(new THREE.BoxGeometry(6.3, 2.62, .16), fr)); const f = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 2.4), m); f.position.z = .085; b.add(f); this.group.add(b); const k = new THREE.Group(); k.position.set(s * 12.95, 4.32, 0); k.rotation.y = -s * Math.PI / 2; k.add(new THREE.Mesh(new THREE.BoxGeometry(.66, .52, .10), fr)); const kf = new THREE.Mesh(new THREE.PlaneGeometry(.6, .45), c); kf.position.z = .055; k.add(kf); this.group.add(k); }
     this.score({ a: 0, b: 0, clock: '10:00', tag: 'OPEN GYM', shot: 24 });
   }
   score({ a, b, clock, tag, shot }) {
