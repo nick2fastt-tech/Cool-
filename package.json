@@ -1,0 +1,27 @@
+{
+  "name": "street-sports-online",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Street Sports Online: realistic 3D basketball and soccer hangout for phones, with a server-authoritative multiplayer backend.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "server": "node server/index.js",
+    "start": "npm run build && node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "test:sim": "node --test tests/sim.test.js",
+    "test:net": "node --test tests/net.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "meshoptimizer": "^1.3.0",
+    "vite": "^8.4.5"
+  }
+}
