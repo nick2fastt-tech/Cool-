@@ -57,8 +57,24 @@ public class MainActivity extends Activity {
         open();
         voice = new TextToSpeech(this, status -> {
             voiceReady = status == TextToSpeech.SUCCESS;
-            if (voiceReady) { voice.setLanguage(Locale.US); voice.setPitch(.92f); }
+            if (voiceReady) man();
         });
+    }
+
+    /** T10 is a man: the first male voice this phone has, otherwise the normal one, lower */
+    private void man() {
+        voice.setLanguage(Locale.US); voice.setPitch(.72f); voice.setSpeechRate(1f);
+        try {
+            android.speech.tts.Voice best = null; int top = 0;
+            for (android.speech.tts.Voice v : voice.getVoices()) {
+                if (v.isNetworkConnectionRequired() || !v.getLocale().getLanguage().equals("en")) continue;
+                String n = v.getName().toLowerCase(Locale.ROOT); int k = 0;
+                if (n.matches(".*-(iol|iom|tpd|tpc)-.*")) k = 4; else if (n.contains("male") && !n.contains("female")) k = 3; else if (n.matches(".*-(rjs|gbb|gbd|aub|aud|end|ene)-.*")) k = 2;
+                if (k > 0 && v.getLocale().getCountry().equals("US")) k += 2;
+                if (k > top) { top = k; best = v; }
+            }
+            if (best != null) { voice.setVoice(best); voice.setPitch(.94f); }
+        } catch (Exception e) { /* the normal voice stays */ }
     }
 
     /** screens with 90, 120 or 144 pictures a second are set to 60, so every picture is shown equally long and the phone stays cool */

@@ -8,6 +8,9 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Every building opens: apartments with furniture and neighbours, stairs and lifts, shops with goods.
 - City buses on four routes that stop, open their doors and take you along.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp, things tumble and stack.
+- Arms, legs, heads and eyes can come off, wounds bleed where they are, and there are 21 ways to die.
+- The dead: an illness with fever, coughing and pale skin that spreads from person to person, and zombies that eat people.
+- 15 creatures: aliens, bigfoot, yeti, werewolf, mothman, trolls and more.
 - 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
 - Hundreds of T10 commands: [COMMANDS.md](COMMANDS.md).
 - Make, change, copy, move and remove anything. Progress saves by itself.
@@ -51,9 +54,9 @@ Sentences the game does not know by itself are handed to Claude when the page is
 ## Files
 
 - `index.html`, `js/` – the game (three.js, no build step)
-  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js` · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
+  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js` · wounds, sickness and creatures: `gore.js`, `undead.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
   - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`
-  - T10: `words.js`, `t10.js`, `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js`
+  - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts
   - buses: `build_bus.py` makes the bus, `build_routes.py` the four routes (run it before `bus_sweep.js`, which keeps parked cars and trees out of their way)

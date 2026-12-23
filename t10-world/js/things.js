@@ -55,7 +55,7 @@ export class Things {
   }
   floor(e, up = .5) { return this.G.phys.ground(e.x, e.z, e.y, up, e); }
   /** lets it fall and settle */
-  drop(e, v) { if (this.G.solids?.go(e, v)) return; if (v) e.v.copy(v); e.awake = true; e.rest = 0; }
+  drop(e, v) { if (!e || e.gone || !e.in) return; if (this.G.solids?.go(e, v)) return; if (v) e.v.copy(v); e.awake = true; e.rest = 0; }
   remove(e) { e.gone = true; const G = this.G; G.solids?.off(e); this.stir(e); G.fx.douse(e); G.lights.drop(e.lt); G.lights.drop(e.gl); e.obj.removeFromParent(); G.phys.dyn.delete(e); const i = this.list.indexOf(e); if (i >= 0) this.list.splice(i, 1); }
   /** whatever stood on it falls */
   stir(e) { if (e.rad > 40) return; for (const o of this.list) if (o !== e && !o.awake && Math.abs(o.x - e.x) < e.rad + o.rad && Math.abs(o.z - e.z) < e.rad + o.rad && o.y > e.y + .02 && o.y < e.y + e.h + .4 && this.G.solids?.can(o)) this.drop(o); }

@@ -58,3 +58,19 @@ export function arms(b, Q, px, py, pz) {
 export function jolt(b, Q, dt) {
   const j = b.jolt; if ((j.t -= dt * 2.7) <= 0) { b.jolt = null; return; } const u = 1 - j.t, k = Math.sin(Math.min(1, u * 3.2) * Math.PI / 2) * j.t * j.t * .62, a = b.root.rotation.y, c = Math.cos(a), s = Math.sin(a), x = j.x * c - j.z * s, z = j.x * s + j.z * c, l = Math.hypot(x, z) || 1; for (const [i, w] of [[1, .3], [2, .45], [3, .5], [5, .75]]) { axis(q0, z / l, 0, -x / l, k * w * Math.min(1.4, l)); mul(q1, 0, q0, 0, Q, i * 4); Q[i * 4] = q1[0]; Q[i * 4 + 1] = q1[1]; Q[i * 4 + 2] = q1[2]; Q[i * 4 + 3] = q1[3]; }
 }
+
+/** shortest turn from one direction to another */
+const turn = (o, a, b) => { const c = cross(a, b), d = 1 + dot(a, b), l = 1 / (Math.hypot(c[0], c[1], c[2], d) || 1); o[0] = c[0] * l; o[1] = c[1] * l; o[2] = c[2] * l; o[3] = d * l; return o; };
+const LEGS = [[14, 15, 16], [18, 19, 20]], DY = [0, 0], g1 = [0, 0, 0, 1], g2 = [0, 0, 0, 1], g3 = [0, 0, 0, 1];
+/** both feet stand on the slope: the legs bend, the body keeps its shape and stays upright. gives back how much lower the hips are */
+export function feet(b, Q, px, py, pz) {
+  const r = b.root, hx = r.hx, hz = r.hz; if (!hx && !hz) { b.hipY = 0; r.lieK = 0; return 0; } const w = clamp((py / (b.hip0 - b.floor) - .42) / .3); r.lieK = 1 - w; if (w <= 0) { b.hipY = 0; return 0; }
+  const a = r.rotation.y, c = Math.cos(a), s = Math.sin(a), gx = (hx * c - hz * s) * w, gz = (hx * s + hz * c) * w, of = b.of, par = b.H.par; P[0] = px; P[1] = py; P[2] = pz; for (let i = 0; i < 4; i++) G[i] = Q[i];
+  for (let k = 0; k < 2; k++) { for (const i of LEGS[k]) { const p = par[i], g = p * 4, u = p * 3, t = i * 3; mul(G, i * 4, G, g, Q, i * 4); rot(t0, G, g, of[t], of[t + 1], of[t + 2]); P[t] = P[u] + t0[0]; P[t + 1] = P[u + 1] + t0[1]; P[t + 2] = P[u + 2] + t0[2]; } const f = LEGS[k][2] * 3; DY[k] = gx * P[f] + gz * P[f + 2]; }
+  const lo = Math.min(DY[0], DY[1]), h = b.hipY = b.hipY === undefined ? lo : b.hipY + (lo - b.hipY) * .3; turn(g3, [0, 1, 0], unit([-gx, 1, -gz]));
+  for (let k = 0; k < 2; k++) {
+    const [u, l, f] = LEGS[k], H0 = [P[u * 3], P[u * 3 + 1], P[u * 3 + 2]], K0 = [P[l * 3], P[l * 3 + 1], P[l * 3 + 2]], F0 = [P[f * 3], P[f * 3 + 1], P[f * 3 + 2]], H1 = [H0[0], H0[1] + h, H0[2]], T = [F0[0], F0[1] + DY[k], F0[2]], L1 = Math.hypot(of[l * 3], of[l * 3 + 1], of[l * 3 + 2]), L2 = Math.hypot(of[f * 3], of[f * 3 + 1], of[f * 3 + 2]), D = sub(T, H1), d = clamp(Math.hypot(...D), Math.abs(L1 - L2) + .05, L1 + L2 - .002), n = unit(D), a0 = sub(K0, H0);
+    rot(t1, G, 0, 0, 0, 1); const po = [a0[0] + t1[0] * .06, a0[1] + t1[1] * .06, a0[2] + t1[2] * .06], q = dot(po, n), pp = unit([po[0] - n[0] * q, po[1] - n[1] * q, po[2] - n[2] * q]), m = (L1 * L1 - L2 * L2 + d * d) / (2 * d), e = Math.sqrt(Math.max(1e-6, L1 * L1 - m * m)), K1 = [H1[0] + n[0] * m + pp[0] * e, H1[1] + n[1] * m + pp[1] * e, H1[2] + n[2] * m + pp[2] * e], T1 = [H1[0] + n[0] * d, H1[1] + n[1] * d, H1[2] + n[2] * d];
+    mul(g1, 0, turn(q0, unit(a0), unit(sub(K1, H1))), 0, G, u * 4); mul(g2, 0, turn(q0, unit(sub(F0, K0)), unit(sub(T1, K1))), 0, G, l * 4); mul(q2, 0, g3, 0, G, f * 4); mul(Q, u * 4, inv(q1, G, 0), 0, g1, 0); mul(Q, l * 4, inv(q1, g1, 0), 0, g2, 0); mul(Q, f * 4, inv(q1, g2, 0), 0, q2, 0);
+  } return h;
+}
