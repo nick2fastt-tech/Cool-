@@ -56,7 +56,7 @@ export class Player {
     if (G.xr) return; if (this.first && !this.car) { this.body.root.visible = false; c.position.copy(h).addScaledVector(f, .08); } else {
       if (!this.car) this.body.root.visible = !this.invisible; const side = this.car ? 0 : .42 * s, r = V3(Math.cos(this.cy), 0, Math.sin(this.cy)), o = h.clone().addScaledVector(r, side * .5); const want = this.dist * (this.car ? 1 : s), back = f.clone().negate(), free = G.phys.clear(o, back, want); this.cd = free < (this.cd ?? want) ? free : damp(this.cd ?? want, free, 5, dt); c.position.copy(o).addScaledVector(r, side * .5 * clamp(this.cd / want)).addScaledVector(back, this.cd); c.position.y = Math.max(c.position.y, G.world.height(c.position.x, c.position.z) + .18); if (!this.car) this.body.root.visible = !this.invisible && this.cd > .75 * s; }
     if (this.shake > .003 || G.quake > .01) { const k = this.shake + (G.quake || 0) * .25, t = performance.now() * .03; c.position.x += Math.sin(t * 1.9) * k * .16; c.position.y += Math.sin(t * 2.7) * k * .14; this.shake *= Math.exp(-dt * 5); }
-    c.lookAt(V3.t3.copy(c.position).add(f)); const fv = this.car ? 62 + clamp(Math.abs(this.car.speed) / 40) * 16 : this.fly ? 66 : 60; if (Math.abs(c.fov - fv) > .1) { c.fov = damp(c.fov, fv, 4, dt); c.updateProjectionMatrix(); }
+    c.lookAt(V3.t3.copy(c.position).add(f)); let fv = this.car ? 62 + clamp(Math.abs(this.car.speed) / 40) * 16 : this.fly ? 66 : 60; if (c.aspect < 1) fv = Math.atan(Math.tan(fv * Math.PI / 360) * Math.min(1.42, 1 / c.aspect)) * 360 / Math.PI; if (Math.abs(c.fov - fv) > .1) { c.fov = damp(c.fov, fv, 4, dt); c.updateProjectionMatrix(); }
   }
 }
 V3.t1 = V3(); V3.t2 = V3(); V3.t3 = V3();
