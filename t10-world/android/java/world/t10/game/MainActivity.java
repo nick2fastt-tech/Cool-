@@ -1,0 +1,230 @@
+package world.t10.game;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The whole game runs from the files inside the app. This class shows it, and gives T10 ears and a voice. */
+public class MainActivity extends Activity {
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final int ASK_MIC = 7;
+    private WebView web;
+    private SpeechRecognizer ears;
+    private TextToSpeech voice;
+    private boolean voiceReady;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Window w = getWindow();
+        w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams p = w.getAttributes();
+            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            w.setAttributes(p);
+        }
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        open();
+        voice = new TextToSpeech(this, status -> {
+            voiceReady = status == TextToSpeech.SUCCESS;
+            if (voiceReady) { voice.setLanguage(Locale.US); voice.setPitch(.92f); }
+        });
+    }
+
+    private void open() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setHapticFeedbackEnabled(false);
+        web.setOnLongClickListener(v -> true);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setSupportZoom(false);
+        s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "T10Native");
+        web.setWebViewClient(new Files());
+        setContentView(web);
+        web.loadUrl("https://" + HOST + "/index.html");
+        fullscreen();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void fullscreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        }
+    }
+
+    /** Serves the game's own files; nothing else can be opened. */
+    private class Files extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            Uri u = r.getUrl();
+            if (!HOST.equals(u.getHost())) return answer("text/plain", 403, "Forbidden", null);
+            String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
+            if (path.contains("..")) return answer("text/plain", 403, "Forbidden", null);
+            try {
+                WebResourceResponse a = answer(type(path), 200, "OK", null);
+                a.setData(getAssets().open("www" + path));
+                return a;
+            } catch (IOException e) {
+                return answer("text/plain", 404, "Not Found", null);
+            }
+        }
+
+        private WebResourceResponse answer(String type, int code, String why, byte[] body) {
+            Map<String, String> h = new HashMap<>();
+            h.put("Access-Control-Allow-Origin", "*");
+            h.put("Cache-Control", "no-cache");
+            boolean text = type.startsWith("text/") || type.endsWith("json");
+            return new WebResourceResponse(type, text ? "utf-8" : null, code, why, h, new ByteArrayInputStream(body == null ? new byte[0] : body));
+        }
+
+        private String type(String p) {
+            String e = p.substring(p.lastIndexOf('.') + 1);
+            switch (e) {
+                case "html": return "text/html";
+                case "js": return "text/javascript";
+                case "css": return "text/css";
+                case "json": return "application/json";
+                case "webp": return "image/webp";
+                case "png": return "image/png";
+                case "jpg": return "image/jpeg";
+                case "woff2": return "font/woff2";
+                case "glb": return "model/gltf-binary";
+                default: return "application/octet-stream";
+            }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
+
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            web.destroy();
+            open();
+            return true;
+        }
+    }
+
+    private void js(String code) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); }); }
+
+    /** What the game can ask the phone for. */
+    private class Bridge {
+        @JavascriptInterface
+        public void startListening() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, ASK_MIC);
+                else listen();
+            });
+        }
+
+        @JavascriptInterface
+        public void stopListening() { runOnUiThread(() -> { if (ears != null) ears.stopListening(); }); }
+
+        @JavascriptInterface
+        public void speak(String text) { if (voiceReady && text != null) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "t10"); }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] ok) {
+        super.onRequestPermissionsResult(code, names, ok);
+        if (code != ASK_MIC) return;
+        if (ok.length > 0 && ok[0] == PackageManager.PERMISSION_GRANTED) listen();
+        else js("window.onNativeSpeech&&onNativeSpeech('',true,null,'no-mic')");
+    }
+
+    private void listen() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("window.onNativeSpeech&&onNativeSpeech('',true,null,'no-speech-service')"); return; }
+        if (ears != null) ears.destroy();
+        ears = SpeechRecognizer.createSpeechRecognizer(this);
+        ears.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onPartialResults(Bundle b) { }
+            @Override public void onEvent(int t, Bundle b) { }
+            @Override public void onError(int e) {
+                boolean service = e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_SERVER;
+                js("window.onNativeSpeech&&onNativeSpeech('',true,null," + (service ? "'error-" + e + "'" : "''") + ")");
+            }
+            @Override public void onResults(Bundle b) {
+                ArrayList<String> all = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (all == null || all.isEmpty()) { js("window.onNativeSpeech&&onNativeSpeech('',true)"); return; }
+                js("window.onNativeSpeech&&onNativeSpeech(" + JSONObject.quote(all.get(0)) + ",true," + new JSONArray(all) + ")");
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US");
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        ears.startListening(i);
+    }
+
+    @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) fullscreen(); }
+
+    @Override
+    protected void onPause() {
+        if (web != null) { web.evaluateJavascript("window.G&&G.save&&G.save.now()", null); web.onPause(); }
+        super.onPause();
+    }
+
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); fullscreen(); }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { moveTaskToBack(true); }
+
+    @Override
+    protected void onDestroy() {
+        if (ears != null) ears.destroy();
+        if (voice != null) voice.shutdown();
+        if (web != null) web.destroy();
+        web = null;
+        super.onDestroy();
+    }
+}

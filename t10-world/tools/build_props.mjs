@@ -1,0 +1,13 @@
+// Shrinks Poly Haven (CC0) scans into small game-ready .glb files.  usage: node build_props.mjs <node_modules> <ph folder> <out folder> [part/of]
+import { createRequire } from 'module'; import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
+const [, , NM, SRC, OUT, part = '0/1'] = process.argv; const rq = createRequire(path.resolve(NM) + '/x.js'); const im = async n => { const m = await import(pathToFileURL(rq.resolve(n)).href); return m.default && !m.NodeIO && !m.weld && !m.MeshoptSimplifier ? m.default : m; };
+const { NodeIO } = await im('@gltf-transform/core'); const { ALL_EXTENSIONS } = await im('@gltf-transform/extensions'); const F = await im('@gltf-transform/functions'); const { MeshoptSimplifier } = await im('meshoptimizer'); const sharp = (await im('sharp')); await MeshoptSimplifier.ready;
+const big = { covered_car: [9000, 1024], horse_statue_01: [7000, 1024], island_tree_02: [9000, 1024], fir_tree_01: [9000, 1024], tree_small_02: [9000, 1024], dutch_ship_large_01: [14000, 1024], modular_fire_escape: [9000, 1024], modular_electricity_poles: [6000, 1024], gothic_statue: [7000, 1024], marble_bust_01: [6000, 1024], GothicBed_01: [6000, 1024], metal_trash_can: [2500, 512], fire_hydrant: [3500, 1024], boulder_01: [3000, 1024] };
+const [k, n] = part.split('/').map(Number); const io = new NodeIO().registerExtensions(ALL_EXTENSIONS); fs.mkdirSync(OUT, { recursive: true });
+const list = fs.readdirSync(SRC).filter((d, i) => i % n === k && fs.existsSync(`${SRC}/${d}/${d}.gltf`));
+for (const d of list) try {
+  const [T, S] = big[d] || [3500, 512]; const doc = await io.read(`${SRC}/${d}/${d}.gltf`); const count = () => { let t = 0; for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) t += p.getIndices() ? p.getIndices().getCount() / 3 : p.getAttribute('POSITION').getCount() / 3; return t; };
+  const a = count(); for (const m of doc.getRoot().listMaterials()) { m.setOcclusionTexture(null); m.setEmissiveTexture(m.getEmissiveTexture()); }
+  await doc.transform(F.dedup(), F.weld()); if (a > T) await doc.transform(F.simplify({ simplifier: MeshoptSimplifier, ratio: T / a, error: .02 })); if (count() > T * 1.5) await doc.transform(F.simplify({ simplifier: MeshoptSimplifier, ratio: T / count(), error: .12 }));
+  await doc.transform(F.prune(), F.textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [S, S], quality: 80 }), F.quantize(), F.prune()); await io.write(`${OUT}/${d}.glb`, doc); console.log(d, a | 0, '->', count() | 0, (fs.statSync(`${OUT}/${d}.glb`).size / 1024 | 0) + 'KB');
+} catch (e) { console.log('FAIL', d, e.message); }

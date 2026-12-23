@@ -1,0 +1,25 @@
+# Credits
+
+T10-World is built with the work below. Everything was converted, resized, recoloured or combined for the game.
+
+## Map
+- Streets, buildings, trees and places: © OpenStreetMap contributors, Open Database License (ODbL) – https://www.openstreetmap.org/copyright
+- Elevation: Terrain Tiles on AWS (Mapzen/Tilezen), including data from the U.S. Geological Survey (3DEP, SRTM, GMTED2010) and NOAA (ETOPO1) – https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+## People
+- Base body, skins, hair, eyes and system clothes: MakeHuman Community, CC0
+- CC0 clothes from the MakeHuman community: namuhekam (polo), toigo (tucked T-shirt, wool pants, suits), janexx (old sweater), joepal (female T-shirt)
+- CC BY 4.0: Elvaerwyn "elvs" (T-shirt, hooded jacket, tank shirt, shorts, skinny pants, braided hair), punkduck (classic jeans), Mindfront (knitted sweater, trousers) – https://creativecommons.org/licenses/by/4.0/
+- CC BY 3.0: punkduck (tight jeans, running shoes) – https://creativecommons.org/licenses/by/3.0/
+- CC BY: culturalibre (sneakers)
+- All of these come from the MakeHuman community asset repository – http://www.makehumancommunity.org/clothes.html
+- Movement: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+## Models, textures and sky
+- Poly Haven, CC0 – https://polyhaven.com
+- ambientCG, CC0 – https://ambientcg.com
+- Cars, buildings, trees and all other things: made for this game
+
+## Code and font
+- three.js, MIT – https://threejs.org (`vendor/LICENSE.txt`)
+- Dela Gothic One, SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
