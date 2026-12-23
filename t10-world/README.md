@@ -51,8 +51,12 @@ Sentences the game does not know by itself are handed to Claude when the page is
 ## Files
 
 - `index.html`, `js/` – the game (three.js, no build step)
+  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js` · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
+  - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`
+  - T10: `words.js`, `t10.js`, `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts
+  - buses: `build_bus.py` makes the bus, `build_routes.py` the four routes (run it before `bus_sweep.js`, which keeps parked cars and trees out of their way)
 - `tools/make_web.py OUT` – makes a copy for web hosts that only serve text and pictures
 - `android/` – the Android app: `bash android/build.sh <build-tools> <android.jar> <out folder> <keystore>`
 
