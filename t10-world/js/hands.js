@@ -1,11 +1,12 @@
 // Your hands: hold, eat, drink, throw, swing, fight and use whatever is in front of you. One button, it knows by itself what you mean.
+import { FOOD3, DRINK3 } from './lib3.js';
 import { THREE, V3, clamp, lerp, damp, angDiff, TAU } from './util.js';
 import { LIB, SYN } from './lib.js';
 import { THROWN } from './armory.js';
 import { bodyHit } from './guns.js';
 const R = Math.random, rr = (a, z) => a + (z - a) * R(), S = s => new Set(s.split(',')), pick = a => a[R() * a.length | 0];
-export const FOOD = S('pizza,burger,hot dog,fries,donut,ice cream,cookie,apple,banana,orange,watermelon,popcorn,lollipop,bread,cheese,taco,sandwich,fried chicken,steak,ramen,chocolate bar,candy,cupcake,strawberry,grapes,pancakes,egg,sushi,candy cane,birthday cake'), DRINK = S('soda,coffee,water bottle,milkshake');
-const STICK = S('ice cream,lollipop,candy cane,fried chicken,torch,candle,microphone,key,trophy,flower'), BALLS = S('basketball,beach ball,volleyball,soccer ball,american football,bowling ball,watermelon,teddy bear,pumpkin,tv,balloon,gift,cardboard box');
+export const FOOD = S('pizza,burger,hot dog,fries,donut,ice cream,cookie,apple,banana,orange,watermelon,popcorn,lollipop,bread,cheese,taco,sandwich,fried chicken,steak,ramen,chocolate bar,candy,cupcake,strawberry,grapes,pancakes,egg,sushi,candy cane,birthday cake'), DRINK = S('soda,coffee,water bottle,milkshake'); FOOD3.forEach(f => FOOD.add(f)); DRINK3.forEach(f => DRINK.add(f));
+const STICK = S('popsicle,cotton candy,kebab,ice cream,lollipop,candy cane,fried chicken,torch,candle,microphone,key,trophy,flower'), BALLS = S('basketball,beach ball,volleyball,soccer ball,american football,bowling ball,watermelon,teddy bear,pumpkin,tv,balloon,gift,cardboard box');
 /** things to swing. g: where the hand is (from the lowest point), d: damage, r: reach, clip, at: when it hits, sp: how fast */
 export const SWING = { 'baseball bat': { g: .12, d: .55, r: 1.35, clip: 'bat', at: .73, sp: 1.35, st: 'bat', pw: 2.2, v: 'wood' }, sword: { g: .11, d: .85, r: 1.5, clip: 'sword', at: .55, sp: 1.25, st: 'blade', pw: 1.1, v: 'blade' }, lightsaber: { g: .13, d: 1.3, r: 1.5, clip: 'sword', at: .55, sp: 1.25, st: 'blade', pw: 1, v: 'saber' }, axe: { g: .16, d: 1, r: 1.25, clip: 'chop', at: .6, sp: 1.3, st: 'bat', pw: 1.5, v: 'wood' }, hammer: { g: .07, d: .6, r: 1.05, clip: 'chop', at: .6, sp: 1.45, st: 'bat', pw: 1.5, v: 'wood' }, guitar: { g: .95, d: .5, r: 1.25, clip: 'bat', at: .73, sp: 1.3, st: 'bat', pw: 2, v: 'wood', flip: 1 }, 'candy cane': { g: .2, d: .3, r: 1.3, clip: 'bat', at: .73, sp: 1.4, st: 'bat', pw: 1.6, v: 'wood' } };
 /** one after the other. at: moment of the hit, h: how high, b: with what, k: damage */

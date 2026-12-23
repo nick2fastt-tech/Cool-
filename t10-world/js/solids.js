@@ -8,7 +8,7 @@ const DIR = []; for (let i = 0; i < 46; i++) { const y = 1 - (i + .5) / 23, r = 
 const KG = { sedan: 1400, hatch: 1250, coupe: 1350, suv: 2000, van: 2200, pickup: 2100, truck: 7500, bus: 12000 };
 export class Solids {
   constructor(G) { this.G = G; this.t = 0; this.n = 0; this.max = G.tier.hi ? 150 : 64; }
-  can(e) { return !e.gone && !e.hover && !e.frozen && !e.riding && !e.held && !e.vel && !e.cars && !e.lib.hill && !!(e.lib.phys || e.loose) && !!(e.gbox || e.item); }
+  can(e) { return !e.gone && !e.hover && !e.frozen && !e.riding && !e.held && !e.vel && !e.cars && !!e.lib && !e.lib.hill && !!(e.lib.phys || e.loose) && !!(e.gbox || e.item); }
   mass(c) { return (KG[c.type] || 1500) * c.s ** 3; }
   key(e) { return e.s * e.sx + e.s * e.sy * 1e3 + e.s * e.sz * 1e6; }
   /** the outermost points of a model (-1..1 in its box): what it really lands, stands and rolls on */
