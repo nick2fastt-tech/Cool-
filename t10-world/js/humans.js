@@ -1,5 +1,6 @@
 // 100,000 different people, blended from real body data the moment they are needed.
 import { ahead, THREE, V3, get, tex, rng, clamp, lerp, TAU, damp } from './util.js';
+import { poseOf } from './ragdoll.js';
 import { patch, U } from './mat.js';
 export const PEOPLE = 100000;
 const S16 = 1e-4, FACEKEYS = ['headFat', 'headOval', 'headRound', 'headSquare', 'headLong', 'headWide', 'noseWide', 'noseLong', 'noseDeep', 'noseHump', 'noseUp', 'nostrils', 'lipLow', 'lipUp', 'mouthWide', 'mouthDown', 'eyeBig', 'eyeSlant', 'eyeApart', 'chinWide', 'chinLong', 'chinOut', 'jaw', 'cheekBone', 'cheekFull', 'brow', 'ears'];
@@ -71,11 +72,13 @@ export function cuffs(shoe, clothes) {
   }
 }
 export class Humans {
+  /** which way the head points in the first picture of a movement on the ground */
+  headDir(c) { const J = this.meta.joints.m.base, w = new THREE.Quaternion(), q = new THREE.Quaternion(), v = V3(), o = V3(); for (let i = 0; i < 6; i++) { if (i) v.add(o.set(...J[i].map((k, a) => k - J[i - 1][a])).applyQuaternion(w)); w.multiply(q.fromArray(c.q, i * 4).normalize()); } return Math.atan2(v.x, v.z); }
   async load(tier) {
     this.tier = tier; const [meta, bin, am, ab] = await Promise.all([get('humans/humans.json', 'json'), get('humans/humans.bin'), get('humans/anims.json', 'json'), get('humans/anims.bin')]);
     this.meta = meta; this.b = bin; this.bones = meta.bones; this.par = meta.parents; this.clips = {}; PLAYER.m = { ...meta.player, player: 1 };
     for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) };
-    this.clips.idle = this.clips.stand; this.fps = am.fps; this.hip = am.hip; this.mats = new Map();
+    this.clips.idle = this.clips.stand; for (const k of ['getupf', 'getupb']) this.clips[k].head = this.headDir(this.clips[k]); this.fps = am.fps; this.hip = am.hip; this.mats = new Map();
   }
   /** a body for somebody. near: how soon it is needed */
   body(t, near) { return this.folks ? this.folks.body(t, near) : new Person(this, t); }
@@ -111,12 +114,12 @@ export class Humans {
   }
   mat(kind, map, col, extra = {}) {
     const m = new THREE.MeshStandardMaterial({ map, roughness: kind === 'skin' ? .56 : kind === 'face' ? .35 : kind === 'hair' ? .6 : kind === 'fuzz' || kind === 'curls' ? .95 : .86, metalness: 0, alphaTest: kind === 'cloth' || kind === 'skin' ? 0 : .5, side: kind === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); if (extra.nm) { m.normalMap = tex(`humans/tex/${extra.nm}.webp`, { srgb: false, max: this.tier.ptex }); m.normalScale.set(1, 1); }
-    const u = m.userData.uniforms = { uTintM: { value: C(col || '#fff') }, uBlood: { value: 0 }, uFx: { value: new THREE.Vector4(0, 0, 0, 0) } }; m.userData.kind = kind; if (kind === 'face') m.alphaTest = .35; if (kind !== 'skin' && kind !== 'cloth' && this.tier.a2c) m.alphaToCoverage = true;
-    return patch(m, { key: 'hum' + kind, snow: .35, wet: .8, vhead: 'attribute vec4 aCol; varying vec4 vC; varying vec3 vB;', vpos: 'vC=aCol; vB=position;', fhead: 'uniform vec3 uTintM; uniform float uBlood; uniform vec4 uFx; varying vec4 vC; varying vec3 vB;',
-      fcolor: kind === 'curls' ? 'diffuseColor.rgb=uTintM*(.25+2.2*diffuseColor.r)*vC.a*vC.a*1.25; diffuseColor.a*=1.2;' : kind === 'fuzz' ? `{ float h=texture2D(map,vMapUv).a; float c=vC.a; if(h<c) discard; diffuseColor=vec4(uTintM*(.35+1.5*h*(.35+.65*c)),1.); }` : kind === 'hair' ? 'diffuseColor.rgb=uTintM*(diffuseColor.rgb*2.1+.06); diffuseColor.a*=1.25;' : kind === 'face' ? 'if(vC.r<.99){ diffuseColor.rgb=vC.rgb*.5; diffuseColor.a*=2.1; } else diffuseColor.rgb*=1.05;' :
-        kind === 'skin' ? `diffuseColor.rgb*=uTintM; ${PALM('diffuseColor.rgb', 'uFx.w')} { float b_=smoothstep(1.02-uBlood,1.12-uBlood,fb(vB.xy*9.+vB.z*7.)*1.05+.05); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.006,.004),b_*.92); gWet=b_; }` :
+    const u = m.userData.uniforms = { uTintM: { value: C(col || '#fff') }, uBlood: { value: 0 }, uWd: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uFx: { value: new THREE.Vector4(0, 0, 0, 0) } }; m.userData.kind = kind; if (kind === 'face') m.alphaTest = .35; if (kind !== 'skin' && kind !== 'cloth' && this.tier.a2c) m.alphaToCoverage = true;
+    return patch(m, { key: 'hum' + kind, snow: .35, wet: .8, vhead: 'attribute vec4 aCol; uniform vec4 uWd[4]; varying vec4 vC; varying vec3 vB; varying float vWd;', vpos: 'vC=aCol; vB=position; vWd=0.; for(int i=0;i<4;i++) if(uWd[i].w>0.) vWd=max(vWd,1.-distance(position,uWd[i].xyz)/uWd[i].w);', fhead: 'varying float vWd; uniform vec3 uTintM; uniform float uBlood; uniform vec4 uFx; varying vec4 vC; varying vec3 vB;',
+      fcolor: kind === 'curls' ? 'diffuseColor.rgb=uTintM*(.25+2.2*diffuseColor.r)*vC.a*vC.a*1.25; diffuseColor.a*=1.2; if(vWd>.05) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.003),smoothstep(.05,.45,vWd)*.85);' : kind === 'fuzz' ? `{ float h=texture2D(map,vMapUv).a; float c=vC.a; if(h<c) discard; diffuseColor=vec4(uTintM*(.35+1.5*h*(.35+.65*c)),1.); if(vWd>.05) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.003),smoothstep(.05,.45,vWd)*.85); }` : kind === 'hair' ? 'diffuseColor.rgb=uTintM*(diffuseColor.rgb*2.1+.06); diffuseColor.a*=1.25; if(vWd>.05) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.003,.003),smoothstep(.05,.45,vWd)*.85);' : kind === 'face' ? 'if(vC.r<.99){ diffuseColor.rgb=vC.rgb*.5; diffuseColor.a*=2.1; } else diffuseColor.rgb*=1.05;' :
+        kind === 'skin' ? `diffuseColor.rgb*=uTintM; ${PALM('diffuseColor.rgb', 'uFx.w')} { float n_=fb(vB.xy*11.+vB.z*8.5),b0=1.-uBlood*.52,b_=max(smoothstep(b0,b0+.07,n_*1.08+.05)*.9*step(.001,uBlood),smoothstep(.22,.42,vWd+(n_-.5)*.95)*step(.001,vWd)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.20,.006,.0045),vec3(.055,.0015,.0015),smoothstep(.5,.9,vWd)),b_*.94); gWet=b_; }` :
         `diffuseColor.rgb*=uTintM; if(uFx.x>.5){ float k=uFx.x; vec3 q=vB*6.; if(k<1.5){ float n=fb(q.xy*1.1+q.z)+fb(q.yz*1.7)*.4; diffuseColor.rgb*=n<.42?vec3(.16,.19,.10):n<.62?vec3(.36,.34,.20):n<.78?vec3(.10,.10,.08):vec3(.5,.46,.32); } else if(k<2.5) diffuseColor.rgb=.5+.5*cos(6.283*(vB.y*1.3+uTime*.12+vec3(0.,.33,.67))); else if(k<3.5) diffuseColor.rgb*=mix(1.,.12,step(.5,fract(vB.y*16.))); else if(k<4.5){ float s=step(.985,h21(floor(vB.xy*90.+vB.z*40.))); diffuseColor.rgb=vec3(.012,.01,.045)+vec3(.35,.08,.5)*pow(fb(vB.xy*3.+uTime*.03),2.)*1.5+s*2.; } }
-        { float b_=smoothstep(1.02-uBlood,1.12-uBlood,fb(vB.xy*8.+vB.z*6.+3.)*1.05+.05); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.006,.005),b_*.93); gWet=b_; }`,
+        { float n_=fb(vB.xy*11.+vB.z*8.5+3.),b0=1.-uBlood*.52,b_=max(smoothstep(b0,b0+.07,n_*1.08+.05)*.9*step(.001,uBlood),smoothstep(.22,.42,vWd+(n_-.5)*.95)*step(.001,vWd)); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.20,.006,.0045),vec3(.055,.0015,.0015),smoothstep(.5,.9,vWd)),b_*.94); gWet=b_; }`,
       frough: `roughnessFactor=mix(roughnessFactor,.16,gWet*.8); gWet=0.;` + (kind === 'skin' ? 'roughnessFactor+=(fb(vB.xy*160.+vB.z*90.)-.45)*.22;' : ''), fmetal: kind === 'cloth' ? 'if(uFx.y>0.){ metalnessFactor=uFx.y; roughnessFactor=uFx.z; }' : '',
       flight: kind === 'skin' ? `{ float nl=dot(normal,normalize((viewMatrix*vec4(uSunDir,0.)).xyz)); float w=clamp((nl+.38)/1.38,0.,1.)-max(nl,0.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.32,.18)*w*uSunCol*.11; }` : kind === 'fuzz' || kind === 'hair' ? '' : '', femis: kind === 'cloth' ? 'totalEmissiveRadiance+=diffuseColor.rgb*uFx.w;' : '' });
   }
@@ -124,14 +127,14 @@ export class Humans {
     const TONES = ['#b98a6f', '#b48263', '#ae7a5a', '#a87553', '#a1704f', '#83583f', '#60402e', '#432c20', '#32211b']; let k = t.tone; if (k === undefined) k = t.race === 'afr' ? lerp(.52, 1, clamp((t.dark + .75) / 1.65)) : t.race === 'asi' ? clamp(.24 + t.dark * .45, .14, .5) : t.eth === 'lat' ? lerp(.26, .6, clamp(t.dark)) : clamp(.14 + t.dark * .55, 0, .34);
     const x = clamp(k) * (TONES.length - 1.001), i = x | 0, c = C(TONES[i]).lerp(C(TONES[i + 1]), x - i), age = t.m.old > .45 ? 'o' : 'y', a = this.meta.avg[t.player ? 'skin_m_afr_y' : `skin_${t.sex}_${t.race}_${age}`]; const top = Math.max(c.r, c.g, c.b); c.setRGB(Math.min(c.r / a[0], 9), Math.min(c.g / a[1], 9), Math.min(c.b / a[2], 9)); c.top = top; return c; }
 }
-const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1);
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1), WV = V3(), TIP = [1, 2, 3, 4, 5, 5, 7, 8, 9, 9, 11, 12, 13, 13, 15, 16, 17, 17, 19, 20, 21, 21];
 const UPPER = new Set(['spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
 export class Person {
   constructor(H, t) {
     this.H = H; this.t = t = { ...t, m: { ...t.m } }; this.root = new Place(); this.body = new THREE.Group(); this.root.add(this.body); const J = H.meta.joints[t.sex], M = H.meta.morphs; this.meshes = []; this.lod = -1; this.blood = 0;
     const jp = J.base.map(p => V3(...p)); M.forEach((k, i) => { const w = t.m[k]; if (w) J.d[i].forEach((d, b) => { jp[b].x += d[0] * w; jp[b].y += d[1] * w; jp[b].z += d[2] * w; }); });
     this.bone = {}; this.bones = H.bones.map((n, i) => { const b = new THREE.Bone(); b.name = n; const p = H.par[i]; b.position.copy(jp[i]); if (p >= 0) b.position.sub(jp[p]); this.bone[n] = b; return b; }); this.bones.forEach((b, i) => { const p = H.par[i]; (p < 0 ? this.body : this.bones[p]).add(b); });
-    this.skel = new THREE.Skeleton(this.bones, jp.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))); this.hip0 = jp[0].y; this.anim = { a: null, at: 0, b: null, bt: 0, w: 1, up: null, ut: 0, uw: 0, ur: 1 }; this.dress();
+    this.jp = new Float32Array(jp.flatMap(p => [p.x, p.y, p.z])); this.of = new Float32Array(jp.flatMap((p, i) => { const a = jp[H.par[i]]; return a ? [p.x - a.x, p.y - a.y, p.z - a.z] : [p.x, p.y, p.z]; })); this.skel = new THREE.Skeleton(this.bones, jp.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))); this.hip0 = jp[0].y; this.anim = { a: null, at: 0, b: null, bt: 0, w: 1, up: null, ut: 0, uw: 0, ur: 1 }; this.dress();
   }
   /** (re)builds body + clothes from this.t */
   dress(only) {
@@ -153,14 +156,27 @@ export class Person {
   setLod(l) { l = Math.min(l, 2); if (l === this.lod) return; this.lod = l; for (const m of this.meshes) { m.geometry = m.userData.geos[l]; if (m.userData.kind === 'face') m.visible = l < 2; } }
   /** another skin colour on top of their own (nothing: back to normal) */
   tint(r, g, b) { const c = this.skin.material.userData.uniforms.uTintM.value.copy(this.H.skinTint(this.t)); if (r !== undefined) { c.r *= r; c.g *= g; c.b *= b; } }
-  setBlood(b) { this.blood = b; for (const m of this.meshes) { const u = m.material.userData.uniforms; if (u && m.userData.kind !== 'hair') u.uBlood.value = b; } }
+  setBlood(b) { this.blood = b; for (const m of this.meshes) { const u = m.material.userData.uniforms; if (u && m.userData.kind !== 'hair') u.uBlood.value = b; } if (this.wo) this.wounds(this.wo); }
   play(name, fade = .22, speed = 1, restart = false) { const a = this.anim, c = this.H.clips[name]; if (!c || (a.a === c && !restart)) { a.sp = speed; return c; } if (a.a) { a.b = a.a; a.bt = a.at; a.w = 0; a.fade = fade; a.bs = a.sp; } else a.w = 1; a.a = c; a.at = c.loop && !restart ? Math.random() * c.dur * (name === 'stand' ? 1 : 0) : 0; a.sp = speed; return c; }
   overlay(name, w = 1) { const a = this.anim; if (name) { const c = this.H.clips[name]; if (a.up !== c) { a.up = c; a.ut = 0; } a.uw_ = w; } else a.uw_ = 0; }
   sample(c, t, i, q) { let f = c.loop ? (t * this.H.fps) % c.n : Math.min(t * this.H.fps, c.n - 1.001); if (f < 0) f = 0; const a = f | 0, b = c.loop ? (a + 1) % c.n : Math.min(a + 1, c.n - 1), k = f - a, A = c.q, o = (a * 22 + i) * 4, p = (b * 22 + i) * 4; let s = A[o] * A[p] + A[o + 1] * A[p + 1] + A[o + 2] * A[p + 2] + A[o + 3] * A[p + 3] < 0 ? -k : k; const j = 1 - k; q.set(A[o] * j + A[p] * s, A[o + 1] * j + A[p + 1] * s, A[o + 2] * j + A[p + 2] * s, A[o + 3] * j + A[p + 3] * s).normalize(); return q; }
   rootY(c, t) { let f = c.loop ? (t * this.H.fps) % c.n : Math.min(t * this.H.fps, c.n - 1.001); const a = f | 0, b = c.loop ? (a + 1) % c.n : Math.min(a + 1, c.n - 1); return lerp(c.p[a * 3 + 1], c.p[b * 3 + 1], f - a) * .001; }
   root3(c, t, v) { let f = c.loop ? (t * this.H.fps) % c.n : Math.min(t * this.H.fps, c.n - 1.001); const a = (f | 0) * 3, b = (c.loop ? ((f | 0) + 1) % c.n : Math.min((f | 0) + 1, c.n - 1)) * 3, k = f - (f | 0); return v.set(lerp(c.p[a], c.p[b], k) * .001, lerp(c.p[a + 1], c.p[b + 1], k) * .001, lerp(c.p[a + 2], c.p[b + 2], k) * .001); }
+  /** a wound at a point of the world: it stays on that place of the body, whatever the body does */
+  wound(at, r = .08, a = 1) {
+    const S = poseOf(this), R = this.root, k = this.k * R.scale.x, J = this.jp, w = WV.copy(at).sub(R.position); if (!this.rag) w.applyQuaternion(qa.setFromEuler(R.rotation).invert()); w.divideScalar(k); let b = 0, bd = 1e9; for (let i = 0; i < 22; i++) { const c = TIP[i], x = (S.p[i * 3] + S.p[c * 3]) / 2 - w.x, y = (S.p[i * 3 + 1] + S.p[c * 3 + 1]) / 2 - w.y, z = (S.p[i * 3 + 2] + S.p[c * 3 + 2]) / 2 - w.z, d = x * x + y * y + z * z; if (d < bd) { bd = d; b = i; } }
+    w.x -= S.p[b * 3]; w.y -= S.p[b * 3 + 1]; w.z -= S.p[b * 3 + 2]; w.applyQuaternion(qa.fromArray(S.q, b * 4).normalize().invert()); w.x += J[b * 3]; w.y += J[b * 3 + 1]; w.z += J[b * 3 + 2]; const l = this.wo ||= [], q = r / this.k * (.7 + .6 * a), o = l.find(e => Math.hypot(e[0] - w.x, e[1] - w.y, e[2] - w.z) < e[3] * .6); if (o) o[3] = Math.min(.3, o[3] + q * .35); else { if (l.length > 3) l.shift(); l.push([w.x, w.y, w.z, q * 1.7]); } this.wounds(l);
+  }
+  heal() { this.wo = []; this.wounds(this.wo); }
+  wounds(l) { for (const m of this.meshes) { const u = m.material.userData.uniforms; if (u?.uWd) for (let i = 0; i < 4; i++) u.uWd.value[i].set(...(l[i] || [0, 0, 0, 0])); } }
+  /** the last pose of a limp body as a movement of one picture, seen from a person who faces `ry`: getting up starts from it */
+  still(R, ry, p) { const w = R.pose(), Q = R.q, q = new Float32Array(88), par = this.H.par, k = 1 / (this.root.scale.x * this.k), r = (this.hip0 - this.floor) / this.H.hip; for (let i = 0; i < 22; i++) { qa.fromArray(Q, i * 4); if (par[i] < 0) qb.set(0, Math.sin(-ry / 2), 0, Math.cos(ry / 2)); else qb.fromArray(Q, par[i] * 4).invert(); qb.multiply(qa).normalize().toArray(q, i * 4); } const x = (w.x - p.x) * k, y = (w.y - p.y) * k, z = (w.z - p.z) * k, c = Math.cos(ry), s = Math.sin(ry); return { name: 'still', n: 1, loop: 0, speed: 0, dur: .033, q, p: new Float32Array([(x * c - z * s) / r * 1000, y / r * 1000, (x * s + z * c) / r * 1000]) }; }
+  /** how far the body itself walks in a movement, since the last time asked. turned the way the person faces */
+  rootStep(ry, o) { const a = this.anim, c = a.a, v = this.root3(c, a.at, Person.v), k = (this.hip0 - this.floor) / this.H.hip * this.k * this.root.scale.x; let x = 0, z = 0; if (a.rc === c && a.rt <= a.at) { x = (v.x - a.rx) * k; z = (v.z - a.rz) * k; } a.rc = c; a.rt = a.at; a.rx = v.x; a.rz = v.z; const s = Math.sin(ry), e = Math.cos(ry); return o.set(x * e + z * s, 0, -x * s + z * e); }
+  /** a limp body: every bone already knows where it is in the world */
+  limp(R) { const w = R.pose(), Q = R.q, r = this.root, k = 1 / (r.scale.x * this.k), par = this.H.par; R.fresh = false; for (let i = 0; i < 22; i++) { qa.fromArray(Q, i * 4); if (par[i] >= 0) qa.premultiply(qb.fromArray(Q, par[i] * 4).invert()); this.bones[i].quaternion.copy(qa); } this.bones[0].position.set((w.x - r.position.x) * k, (w.y - r.position.y) * k, (w.z - r.position.z) * k); this.body.position.y = 0; }
   update(dt, moveRoot = false) {
-    const a = this.anim; if (!a.a) this.play('stand'); a.at += dt * (a.sp || 1); if (a.w < 1) { a.w = Math.min(1, a.w + dt / (a.fade || .2)); a.bt += dt * (a.bs || 1); } a.uw = damp(a.uw || 0, a.uw_ || 0, 9, dt); if (a.up) a.ut += dt;
+    if (this.rag) return this.limp(this.rag); const a = this.anim; if (!a.a) this.play('stand'); a.at += dt * (a.sp || 1); if (a.w < 1) { a.w = Math.min(1, a.w + dt / (a.fade || .2)); a.bt += dt * (a.bs || 1); } a.uw = damp(a.uw || 0, a.uw_ || 0, 9, dt); if (a.up) a.ut += dt;
     const sw = a.w * a.w * (3 - 2 * a.w), H = this.H; for (let i = 0; i < 22; i++) { this.sample(a.a, a.at, i, qa); if (a.w < 1 && a.b) { this.sample(a.b, a.bt, i, qb); qa.slerp(qb, 1 - sw); } if (a.up && a.uw > .01 && UPPER.has(H.bones[i])) { this.sample(a.up, a.ut, i, qb); qa.slerp(qb, a.uw); } this.bones[i].quaternion.copy(qa); }
     const v = Person.v, w = Person.w; this.root3(a.a, a.at, v); if (a.w < 1 && a.b) { this.root3(a.b, a.bt, w); v.lerp(w, 1 - sw); } const s = this.hip0 - this.floor, r = s / H.hip; if (!moveRoot) { v.x *= a.a.loop ? 1 : 0; v.z *= a.a.loop ? 1 : 0; } this.bones[0].position.set(v.x * r, v.y * r + this.floor * 0 + (this.airY || 0), v.z * r); this.body.position.y = 0;
     this.post?.(dt);

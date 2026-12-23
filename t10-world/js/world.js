@@ -22,7 +22,7 @@ export class World {
   /** walkable height */
   /** how steep the land is: rise per metre to the east and to the south */
   slope(x, z, o) { const w = this.w, u = clamp((x - w.b[0]) / w.step, 0, w.hw - 1.001), v = clamp((-z - w.b[2]) / w.step, 0, w.hh - 1.001), i = u | 0, j = v | 0, H = this.H, q = w.hw, k = j * q + i; o.x = lerp(H[k + 1] - H[k], H[k + q + 1] - H[k + q], v - j) / w.step; o.z = -lerp(H[k + q] - H[k], H[k + q + 1] - H[k + 1], u - i) / w.step; return o; }
-  height(x, z) { const t = this.type(x, z); return this.land(x, z) + (t === 1 ? 0 : t === 2 ? .15 : t === 3 ? .04 : t === 7 ? .06 : 0); }
+  height(x, z) { let t = this.type(x, z); if (t === 4) for (const d of [1, 2]) { let u = this.type(x + d, z); if (u !== 2) u = this.type(x - d, z); if (u !== 2) u = this.type(x, z + d); if (u !== 2) u = this.type(x, z - d); if (u === 2 || u === 3 || u === 7) { t = u; break; } } /* the strip along a wall is still sidewalk */ return this.land(x, z) + (t === 1 ? 0 : t === 2 ? .15 : t === 3 ? .04 : t === 7 ? .06 : 0); }
   normal(x, z, o = V3()) { const e = .8, a = this.land(x + e, z) - this.land(x - e, z), b = this.land(x, z + e) - this.land(x, z - e); return o.set(-a, 2 * e, -b).normalize(); }
   /** the pictures the ground is painted with */
   async pictures(tier) { const p = n => `tex/g_${n}.webp`; const [A, N] = await Promise.all([layers(['road', 'walk', 'road2', 'grass', 'mud', 'roof', 'shingle', 'bark'].map(p), tier.gtex || 1024, true, tier.aniso || 4), layers(['road_n', 'walk_n', 'road2_n', 'grass_n', 'roof_n', 'shingle_n'].map(p), 512, false, 2)]); this.GA = { value: A }; this.GN = { value: N }; }
