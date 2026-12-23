@@ -4,12 +4,12 @@ import { patch, std, U } from './mat.js';
 import { LITE, Ranged, Stock, blit, sphere, eye } from './lite.js';
 import { CM, SV } from './shade.js';
 export const PAINT = ['#e9eaec', '#0f1012', '#8c9095', '#c3c6c9', '#4b4f55', '#1b2f55', '#7a1418', '#2c4a3c', '#b8a888', '#3d2a22', '#2f5f8f', '#c8702a'];
-export const CARS = ['sedan', 'hatch', 'suv', 'van', 'pickup', 'coupe', 'bus', 'truck'];
+export const CARS = ['sedan', 'hatch', 'suv', 'van', 'pickup', 'coupe', 'bus', 'truck', 'school'];
 const box = (w, h, d, x = 0, y = 0, z = 0, c, ry = 0, rx = 0, rz = 0) => ({ g: new THREE.BoxGeometry(w, h, d), m: mat4(x, y, z, ry, 1, 1, 1, rx, rz), color: c }), cyl = (a, b, h, x = 0, y = 0, z = 0, c, s = 10, rx = 0, rz = 0, ry = 0) => ({ g: new THREE.CylinderGeometry(a, b, h, s), m: mat4(x, y, z, ry, 1, 1, 1, rx, rz), color: c });
 export { box as gBox, cyl as gCyl };
 export class Items {
   constructor(world, tier, renderer) { this.world = world; this.tier = tier; this.r = renderer; this.types = {}; this.all = new Map(); this.group = new THREE.Group(); this.grid = new Map(); this.nid = 0; this.last = V3(1e9, 0, 0); this.dirty = true; }
-  async load() { const [tm, tb, cm, cb] = await Promise.all([get('models/trees.json', 'json'), get('models/trees.bin'), get('cars/cars.json', 'json'), get('cars/cars.bin')]); this.tm = tm; this.tb = tb; this.cm = cm; this.cb = cb; await Promise.all([tex('tex/needles.webp').ready, tex('tex/leaves.webp').ready, tex('tex/g_bark.webp', { repeat: true }).ready]); }
+  async load() { const [tm, tb, cm, cb] = await Promise.all([get('models/trees.json', 'json'), get('models/trees.bin'), get('cars/cars.json', 'json'), get('cars/cars.bin')]); this.tm = tm; this.tb = tb; this.cm = cm; this.cb = cb; cm.school = cm.bus; this.bj = await get('world/bus.json', 'json').catch(() => []); await Promise.all([tex('tex/needles.webp').ready, tex('tex/leaves.webp').ready, tex('tex/g_bark.webp', { repeat: true }).ready]); }
   type(name, lods, o = {}) { // lods: [{geo, mats, dist, max, shadow}]
     const t = this.types[name] = { name, list: [], lods: lods.map(l => { const m = new THREE.InstancedMesh(l.geo, l.mat, l.max); m.count = 0; m.frustumCulled = false; m.castShadow = !!l.shadow; m.receiveShadow = l.recv !== false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (o.color) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(l.max * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); } if (l.depth) m.customDepthMaterial = l.depth; m.userData.type = name; m.renderOrder = o.ro || 0; this.group.add(m); return { ...l, m, ids: new Array(l.max) }; }), ...o }; return t;
   }
