@@ -42,6 +42,7 @@ Sentences the game does not know by itself are handed to Claude when the page is
 - `index.html`, `js/` – the game (three.js, no build step)
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts
+- `tools/make_web.py OUT` – makes a copy for web hosts that only serve text and pictures
 - `android/` – the Android app: `bash android/build.sh <build-tools> <android.jar> <out folder> <keystore>`
 
 Credits and licences: [CREDITS.md](CREDITS.md)
