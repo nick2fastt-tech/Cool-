@@ -43,6 +43,13 @@ export function traits(seed) {
 export const PLAYER = { seed: -1, sex: 'm', eth: 'afr', race: 'afr', age: 16, height: 1.778, m: null, dark: 0, tone: .50, hair: 'curls', hairCol: '#130e0b', eye: 0, brow: 0, outfit: 0, wear: [{ n: 'tuck', c: '#efeeea' }, { n: 'jeans', c: '#ffffff' }], cols: ['#efeeea', '#ffffff'], shoes: 'sneakers', shoeCol: '#ffffff', gait: 0, pace: 1, voice: 1, player: true };
 /** the light palms of dark skin must not turn white: bright spots end softly, a little above the tone itself */
 export const PALM = (c, top) => `{ float L_=${top}*1.25+.14,m_=max(${c}.r,max(${c}.g,${c}.b)),s_=L_*.55; if(m_>s_) ${c}*=(s_+(L_-s_)*(1.-exp((s_-m_)/(L_-s_))))/m_; }`;
+/** where a body stands. on a hill both feet follow the slope while the body stays upright */
+const S0 = { x: 0, z: 0 };
+export class Place extends THREE.Group {
+  constructor() { super(); this.hx = this.hz = this.sx = this.sz = this.sn = 0; }
+  updateMatrix() { super.updateMatrix(); const x = this.hx, z = this.hz; if (x || z) { const e = this.matrix.elements; for (let i = 0; i < 12; i += 4) e[i + 1] += x * e[i] + z * e[i + 2]; } }
+  hill(w, p, dt) { if (--this.sn < 0 || dt > .04) { this.sn = 4; this.sx = this.sz = 0; if (Math.abs(p.y - w.height(p.x, p.z)) < .35) { w.slope(p.x, p.z, S0); this.sx = clamp(S0.x, -.7, .7); this.sz = clamp(S0.z, -.7, .7); } } const k = Math.min(1, dt * 8); this.hx += (this.sx - this.hx) * k; this.hz += (this.sz - this.hz) * k; if (Math.abs(this.hx) + Math.abs(this.hz) < .002) this.hx = this.hz = 0; }
+}
 /** a shirt and trousers share the waist: one of them steps back, so neither shows through the other. A, B: points and triangles of the shirt and of the trousers */
 const LOWER = /^(jeans|joggers|slacks|shorts|kneeshorts|leggings)/, TUCKED = /^(tuck|jersey)/, WN = 24;
 export function waist(names, get) {
@@ -54,10 +61,19 @@ export function waist(names, get) {
   for (let h = 0; h < H; h++) for (let i = 0; i < WN; i++) Q[h * WN + i] = Math.min(R[h * WN + i], R[h * WN + (i + 1) % WN], R[h * WN + (i + WN - 1) % WN]);
   for (let i = 0; i < M.length; i += 3) { const f = (M[i + 1] - lo) / st - .5, h = Math.floor(f); if (h < 0 || h + 1 >= H || Math.abs(M[i]) > .25) continue; const dx = M[i] - cx, dz = M[i + 2] - cz, r = Math.hypot(dx, dz), a = ang(dx, dz) - .5, n = Math.floor(a), u = a - n, t = f - h, at = h => { const p = Q[h * WN + (n + WN) % WN], q = Q[h * WN + (n + 1) % WN]; return p > 8 ? q : q > 8 ? p : p + (q - p) * u; }, p = at(h), q = at(h + 1), w = p > 8 ? q > 8 ? 0 : t : q > 8 ? 1 - t : 1; if (!w) continue; const m = (p > 8 ? q : q > 8 ? p : p + (q - p) * t) - .008; if (r > m) { const k = 1 - w * (1 - m / r); M[i] = cx + dx * k; M[i + 2] = cz + dz * k; } }
 }
+/** the top of a shoe stays inside a long trouser leg */
+export function cuffs(shoe, clothes) {
+  let hem = 9, fl = 9; for (const P of clothes) for (let i = 1; i < P.length; i += 3) if (P[i] < hem) hem = P[i]; for (let i = 1; i < shoe.length; i += 3) if (shoe[i] < fl) fl = shoe[i]; if (hem > fl + .16) return; const A = 16, ang = (x, z) => Math.floor((Math.atan2(z, x) / TAU + 1) * A) % A;
+  for (const s of [1, -1]) {
+    const L = []; let cx = 0, cz = 0, n = 0; for (const P of clothes) for (let i = 0; i < P.length; i += 3) if (P[i] * s > 0 && P[i + 1] < hem + .13) { L.push(P[i], P[i + 1], P[i + 2]); cx += P[i]; cz += P[i + 2]; n++; } if (n < 6) continue; cx /= n; cz /= n;
+    const lo = new Float32Array(A).fill(9), r = new Float32Array(A).fill(9); for (let i = 0; i < L.length; i += 3) { const a = ang(L[i] - cx, L[i + 2] - cz); if (L[i + 1] < lo[a]) lo[a] = L[i + 1]; r[a] = Math.min(r[a], Math.hypot(L[i] - cx, L[i + 2] - cz)); }
+    for (let i = 0; i < shoe.length; i += 3) { const x = shoe[i] - cx, z = shoe[i + 2] - cz; if (shoe[i] * s <= 0) continue; const a = ang(x, z), q = Math.hypot(x, z), h = Math.max(...[a, (a + 1) % A, (a + A - 1) % A].map(k => lo[k] > 8 ? -9 : lo[k])); if (h < -8) continue; const m = Math.min(r[a], r[(a + 1) % A], r[(a + A - 1) % A]) - .012, w = clamp((shoe[i + 1] - h) / .02); if (w && m > .01 && q > m && q < m + .06) { const k = 1 - w * (1 - m / q); shoe[i] = cx + x * k; shoe[i + 2] = cz + z * k; } }
+  }
+}
 export class Humans {
   async load(tier) {
     this.tier = tier; const [meta, bin, am, ab] = await Promise.all([get('humans/humans.json', 'json'), get('humans/humans.bin'), get('humans/anims.json', 'json'), get('humans/anims.bin')]);
-    for (const k of ['polo_m', 'sweater_m', 'sweater_f']) { const l = meta.parts[k]?.lod; if (l) l[2] = l[1]; } /* the simpler one turned their hem into a square */ this.meta = meta; this.b = bin; this.bones = meta.bones; this.par = meta.parents; this.clips = {}; PLAYER.m = { ...meta.player, player: 1 };
+    this.meta = meta; this.b = bin; this.bones = meta.bones; this.par = meta.parents; this.clips = {}; PLAYER.m = { ...meta.player, player: 1 };
     for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) };
     this.clips.idle = this.clips.stand; this.fps = am.fps; this.hip = am.hip; this.mats = new Map();
   }
@@ -67,13 +83,15 @@ export class Humans {
   async warm() { const l = [...this.meta.files || []], go = async () => { while (l.length) await ahead(`humans/tex/${l.shift()}.webp`); }; await Promise.all([go(), go(), go()]); }
   tx(n, max) { return tex(`humans/tex/${n}.webp`, { max: max || this.tier.ptex }); }
   /** blended geometry of one part for one body */
+  /** the skin that is hidden by the hair */
+  scalp(t) { const M = this.meta.parts, e = t.hair && M[t.hair + '_' + t.sex]; return e && e.cap !== undefined ? new Uint8Array(this.b, e.cap, Math.ceil(M['skin_' + t.sex].np / 8)) : null; }
   part(name, t, m, hide, under) {
     const e = this.meta.parts[name + '_' + t.sex]; if (!e) return null; const b = this.b, np = e.np, nv = e.nv, src = new Int16Array(b, e.p, np * 3), P = new Float32Array(np * 3); for (let i = 0; i < P.length; i++) P[i] = src[i] * S16;
     for (const k in m) { const w = m[k], d = e.m[k]; if (!w || !d) continue; const s = w * d[1]; if (d[0] === 0) { const a = new Int8Array(b, d[2], np * 3); for (let i = 0; i < a.length; i++) P[i] += a[i] * s; } else { const n = d[4], a = new Int8Array(b, d[2], n * 3), ix = new Uint16Array(b, d[3], n); for (let i = 0; i < n; i++) { const j = ix[i] * 3; P[j] += a[i * 3] * s; P[j + 1] += a[i * 3 + 1] * s; P[j + 2] += a[i * 3 + 2] * s; } } }
     const wd = new Uint16Array(b, e.weld, nv), I0 = new Uint16Array(b, e.lod[0][0], e.lod[0][1]), N = new Float32Array(np * 3);
     for (let i = 0; i < I0.length; i += 3) { const a = wd[I0[i]] * 3, c = wd[I0[i + 1]] * 3, d = wd[I0[i + 2]] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; N[a] += x; N[a + 1] += y; N[a + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z; N[d] += x; N[d + 1] += y; N[d + 2] += z; }
     for (let i = 0; i < N.length; i += 3) { const l = 1 / (Math.hypot(N[i], N[i + 1], N[i + 2]) || 1); N[i] *= l; N[i + 1] *= l; N[i + 2] *= l; }
-    if (under) for (let i = 0; i < np; i++) if (under[i]) for (let k = 0; k < 3; k++) P[i * 3 + k] -= N[i * 3 + k] * .006;       // skin steps back under clothes
+    if (under) for (let i = 0; i < np; i++) if (under[i]) for (let k = 0; k < 3; k++) P[i * 3 + k] -= N[i * 3 + k] * (under[i] > 1 ? .011 : .006);       // skin steps back under clothes and hair
     const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { const j = wd[i] * 3, k = i * 3; p[k] = P[j]; p[k + 1] = P[j + 1]; p[k + 2] = P[j + 2]; n[k] = N[j]; n[k + 1] = N[j + 1]; n[k + 2] = N[j + 2]; }
     if (e.rn !== undefined) { const a = new Int8Array(b, e.rn, np * 3); for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) n[i * 3 + k] = a[wd[i] * 3 + k] / 127; }
     const g = { p, n, e, wd, uv: new Uint16Array(b, e.uv, nv * 2), si0: new Uint8Array(b, e.si, np * 4), sw0: new Uint8Array(b, e.sw, np * 4), idx: [] };
@@ -110,7 +128,7 @@ const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1
 const UPPER = new Set(['spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
 export class Person {
   constructor(H, t) {
-    this.H = H; this.t = t = { ...t, m: { ...t.m } }; this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); const J = H.meta.joints[t.sex], M = H.meta.morphs; this.meshes = []; this.lod = -1; this.blood = 0;
+    this.H = H; this.t = t = { ...t, m: { ...t.m } }; this.root = new Place(); this.body = new THREE.Group(); this.root.add(this.body); const J = H.meta.joints[t.sex], M = H.meta.morphs; this.meshes = []; this.lod = -1; this.blood = 0;
     const jp = J.base.map(p => V3(...p)); M.forEach((k, i) => { const w = t.m[k]; if (w) J.d[i].forEach((d, b) => { jp[b].x += d[0] * w; jp[b].y += d[1] * w; jp[b].z += d[2] * w; }); });
     this.bone = {}; this.bones = H.bones.map((n, i) => { const b = new THREE.Bone(); b.name = n; const p = H.par[i]; b.position.copy(jp[i]); if (p >= 0) b.position.sub(jp[p]); this.bone[n] = b; return b; }); this.bones.forEach((b, i) => { const p = H.par[i]; (p < 0 ? this.body : this.bones[p]).add(b); });
     this.skel = new THREE.Skeleton(this.bones, jp.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))); this.hip0 = jp[0].y; this.anim = { a: null, at: 0, b: null, bt: 0, w: 1, up: null, ut: 0, uw: 0, ur: 1 }; this.dress();
@@ -119,10 +137,10 @@ export class Person {
   dress(only) {
     const { H, t } = this, T = H.tier, old = [...(this.old || []), ...this.meshes], wait = []; this.old = null; this.meshes = [];
     const o = OUTFITS[t.outfit], wear = t.wear || (o[t.sex] || o.m || o.f).map((p, i) => ({ n: p[0], c: t.cols[i] || '#fff' })), shoes = { n: t.shoes, c: t.shoeCol, shoe: 1 }, all = [...wear, shoes], sk = H.meta.parts['skin_' + t.sex], hide = new Uint8Array(sk.np), under = new Uint8Array(sk.np);
-    for (const w of all) { const e = H.meta.parts[w.n + '_' + t.sex]; if (!e || e.hide === undefined) continue; const b = new Uint8Array(H.b, e.hide, Math.ceil(sk.np / 8)); const u = new Uint8Array(H.b, e.under, Math.ceil(sk.np / 8)); for (let i = 0; i < sk.np; i++) { if (b[i >> 3] >> (i & 7) & 1) hide[i] = 1; if (u[i >> 3] >> (i & 7) & 1) under[i] = 1; } }
+    for (const w of all) { const e = H.meta.parts[w.n + '_' + t.sex]; if (!e || e.hide === undefined) continue; const b = new Uint8Array(H.b, e.hide, Math.ceil(sk.np / 8)); const u = new Uint8Array(H.b, e.under, Math.ceil(sk.np / 8)); for (let i = 0; i < sk.np; i++) { if (b[i >> 3] >> (i & 7) & 1) hide[i] = 1; if (u[i >> 3] >> (i & 7) & 1) under[i] = 1; } } const cap = H.scalp(t); if (cap) for (let i = 0; i < sk.np; i++) if (cap[i >> 3] >> (i & 7) & 1) under[i] = 2;
     const add = (geos, mat, kind) => { const m = new THREE.SkinnedMesh(geos[0], mat); m.userData.geos = geos; m.userData.kind = kind; m.bind(this.skel, new THREE.Matrix4()); m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.7); m.castShadow = kind !== 'face'; m.receiveShadow = true; this.body.add(m); this.meshes.push(m); const tx = mat.map; if (tx && !tx.image && tx.ready) wait.push(tx.ready); return m; };
     const age = t.m.old > .45 ? 'o' : 'y', skt = t.player ? 'player_skin' : `skin_${t.sex}_${t.race}_${age}`; this.skin = add(H.join([{ g: H.part('skin', t, t.m, hide, under) }]), H.mat('skin', H.tx(skt, t.player ? T.htex : T.ptex), '#fff'), 'skin'); { const u = this.skin.material.userData.uniforms, c = H.skinTint(t); u.uTintM.value.copy(c); u.uFx.value.w = c.top; }
-    const gs = all.map(w => H.part(w.n, t, t.m)); waist(all.map(w => w.shoe ? '~' : w.n), i => !all[i].shoe && gs[i] && [gs[i].p, gs[i].idx[0]]); for (const w of all) { const g = gs[all.indexOf(w)]; if (!g) continue; const m = add(H.join([{ g }]), H.mat('cloth', H.tx(w.n), w.c, { nm: H.meta.nm.includes(w.n) && (t.player || T.nmaps) ? w.n + '_n' : null }), 'cloth'); m.userData.part = w.n; m.userData.shoe = !!w.shoe; m.material.userData.uniforms.uFx.value.set(...(w.fx || [0, 0, 0, 0])); }
+    const gs = all.map(w => H.part(w.n, t, t.m)); waist(all.map(w => w.shoe ? '~' : w.n), i => !all[i].shoe && gs[i] && [gs[i].p, gs[i].idx[0]]); { const i = all.length - 1; if (gs[i]) cuffs(gs[i].p, gs.slice(0, i).filter(Boolean).map(g => g.p)); } for (const w of all) { const g = gs[all.indexOf(w)]; if (!g) continue; const m = add(H.join([{ g }]), H.mat('cloth', H.tx(w.n), w.c, { nm: H.meta.nm.includes(w.n) && (t.player || T.nmaps) ? w.n + '_n' : null }), 'cloth'); m.userData.part = w.n; m.userData.shoe = !!w.shoe; m.material.userData.uniforms.uFx.value.set(...(w.fx || [0, 0, 0, 0])); }
     const hc = C(t.hairCol), hb = [hc.r, hc.g, hc.b].map(v => Math.min(250, 12 + 255 * Math.pow(v, 1 / 1.6))), br = t.brow; const fp = [{ g: H.part('eyes', t, t.m), uv: [t.eye * .25, 0, .25, .25], cut: 127 }, { g: H.part('brow' + br, t, t.m), uv: [(br % 2) * .5, .25 + (br >> 1) * .25, .5, .25], col: hb }, ...(t.sex === 'f' ? [{ g: H.part('lashes', t, t.m), uv: [0, .75, .5, .25], col: [20, 16, 14] }] : [])];
     add(H.join(fp), H.mat('face', H.tx('faceparts', 1024)), 'face');
     if (t.hair && H.meta.parts[t.hair + '_' + t.sex]) { const e = H.meta.parts[t.hair + '_' + t.sex], fuzz = n => { const tx = H.tx('fuzz', 1024); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; const m = add(H.join([{ g: H.part(n, t, t.m) }]), H.mat('fuzz', tx, t.hairCol), 'hair'); m.castShadow = false; return m; };

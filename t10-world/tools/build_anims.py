@@ -106,7 +106,9 @@ for name, (pre, t0, t1, loop) in C.items():
     else: print(f'{name:11s} once frames {F}')
     P = np.zeros((len(B), F, 3)); fk(GT, tr.copy())
     low = np.min([(P[b] + qrot(GT[b], np.tile(o, (F, 1))))[:, 1] for b, o in SOLE], 0); lift = low.min() if loop else np.percentile(low[:10], 20); tr[:, 1] -= lift
-    if loop == 1: tr[:, [0, 2]] -= tr[:, [0, 2]].mean(0)
+    if loop == 1:                                                # ends where it began, or the body jumps when it repeats
+        h = tr[:, [0, 2]]; tr[:, [0, 2]] = h - (h[-1] + (h[1] - h[0] + h[-1] - h[-2]) / 2 - h[0]) * (np.arange(F) / F)[:, None]
+    if loop: tr[:, [0, 2]] -= tr[:, [0, 2]].mean(0)              # always over the spot where the person really is
     L = GT.copy()
     for b in range(1, len(B)): L[b] = qmul(qinv(GT[PAR[b]]), GT[b])
     for b in range(len(B)):

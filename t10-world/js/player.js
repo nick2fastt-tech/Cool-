@@ -24,7 +24,7 @@ export class Player {
     }
     if (!this.ghost) { const t = P.push(this.p, .27 * s, this.h); if (t?.kind === 'car' && this.v.length() > 9) G.audio?.thud(.5); if (t && s > 6 && t.kind) G.smash?.(t, this.p); }
     const sp = Math.hypot(this.v.x, this.v.z); if (ml > .05 && !this.down) this.face += angDiff(this.face, Math.atan2(this.v.x || dx, this.v.z || dz)) * (1 - Math.exp(-dt * 10)); else if (this.first) this.face = Math.atan2(sn, -cs);
-    this.anim(sp / Math.pow(s, .75), dt); b.root.position.copy(this.p); b.root.rotation.set(this.tilt || 0, this.face, 0); b.root.scale.setScalar(s); b.update(dt); this.foot(sp, dt); this.camera(dt);
+    this.anim(sp / Math.pow(s, .75), dt); b.root.position.copy(this.p); b.root.rotation.set(this.tilt || 0, this.face, 0); b.root.scale.setScalar(s); b.root.hill(this.G.world, this.p, dt); b.update(dt); this.foot(sp, dt); this.camera(dt);
   }
   anim(sp, dt) {
     const b = this.body; this.tilt = damp(this.tilt || 0, this.fly && sp > 5 ? 1.05 : this.swim ? 1.2 : 0, 6, dt); if (this.down > 0) return; if (this.act) { this.act.t -= dt; if (this.act.t <= 0 || sp > .6 && !this.act.keep) this.act = null; else return; }
@@ -49,7 +49,7 @@ export class Player {
     G.crowd?.runOver(c, fwd); this.p.set(c.x, c.y, c.z); c.on = true; G.audio?.rev(Math.abs(c.speed) / max, gas > .05 ? 1 : 0); if (!this.looking) { const want = Math.atan2(fwd.x, -fwd.z); this.cy += angDiff(this.cy, want + (c.speed < -1 ? 0 : 0)) * (1 - Math.exp(-dt * 2.4)); if (!c.fly) this.cp = damp(this.cp, .16, 2, dt); } this.looking = Math.max(0, (this.looking || 0) - dt);
   }
   /** shows you on top of open rides: bikes, boards, dragons, carpets */
-  sit(dt) { const c = this.car, r = this.body.root; if (!c?.thing || c.seat === undefined) { r.visible = false; return; } r.visible = !this.invisible; const st = c.seat, S = Array.isArray(st) ? st : [0, st, 0], e = c.thing, k = e.s; this.body.play(c.stand ? 'stand' : 'sit', .2); const o = V3(c.zf ? S[0] : S[0], S[1], S[2]).multiplyScalar(k).applyEuler(e.obj.rotation); r.position.set(c.x + o.x, c.y + o.y - (c.stand ? 0 : .46) * this.scale, c.z + o.z); r.rotation.set(0, c.ry + Math.PI / 2, 0); r.scale.setScalar(this.scale); this.body.update(dt); }
+  sit(dt) { const c = this.car, r = this.body.root; if (!c?.thing || c.seat === undefined) { r.visible = false; return; } r.visible = !this.invisible; const st = c.seat, S = Array.isArray(st) ? st : [0, st, 0], e = c.thing, k = e.s; this.body.play(c.stand ? 'stand' : 'sit', .2); const o = V3(c.zf ? S[0] : S[0], S[1], S[2]).multiplyScalar(k).applyEuler(e.obj.rotation); r.position.set(c.x + o.x, c.y + o.y - (c.stand ? 0 : .46) * this.scale, c.z + o.z); r.rotation.set(0, c.ry + Math.PI / 2, 0); r.scale.setScalar(this.scale); r.hx = r.hz = 0; this.body.update(dt); }
   // ------------------------------------------------------------ camera
   camera(dt) {
     const c = this.cam, G = this.G, s = this.car ? 1 : this.scale, f = this.forward(V3.t2), hd = V3(this.p.x, this.p.y + (this.car ? 1.45 : this.h * .93), this.p.z); this.head = this.head || hd.clone(); this.head.lerp(hd, 1 - Math.exp(-dt * (this.car ? 18 : 14))); this.head.x = hd.x; this.head.z = hd.z; const h = this.head;
