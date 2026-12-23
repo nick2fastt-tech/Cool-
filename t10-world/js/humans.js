@@ -50,7 +50,7 @@ const S0 = { x: 0, z: 0 };
 export class Place extends THREE.Group {
   constructor() { super(); this.hx = this.hz = this.sx = this.sz = this.sn = 0; }
   updateMatrix() { super.updateMatrix(); const x = this.hx, z = this.hz; if (x || z) { const e = this.matrix.elements; for (let i = 0; i < 12; i += 4) e[i + 1] += x * e[i] + z * e[i + 2]; } }
-  hill(w, p, dt) { if (--this.sn < 0 || dt > .04) { this.sn = 4; this.sx = this.sz = 0; if (Math.abs(p.y - w.height(p.x, p.z)) < .35) { w.slope(p.x, p.z, S0); this.sx = clamp(S0.x, -.7, .7); this.sz = clamp(S0.z, -.7, .7); } } const k = Math.min(1, dt * 8); this.hx += (this.sx - this.hx) * k; this.hz += (this.sz - this.hz) * k; if (Math.abs(this.hx) + Math.abs(this.hz) < .002) this.hx = this.hz = 0; }
+  hill(w, p, dt) { if (--this.sn < 0 || dt > .04) { this.sn = 4; this.sx = this.sz = 0; if (!(w.rooms?.map.size && w.rooms.at(p.x, p.z, p.y + .1)) && Math.abs(p.y - w.height(p.x, p.z)) < .35) { w.slope(p.x, p.z, S0); this.sx = clamp(S0.x, -.7, .7); this.sz = clamp(S0.z, -.7, .7); } } const k = Math.min(1, dt * 8); this.hx += (this.sx - this.hx) * k; this.hz += (this.sz - this.hz) * k; if (Math.abs(this.hx) + Math.abs(this.hz) < .002) this.hx = this.hz = 0; }
 }
 /** a shirt and trousers share the waist: one of them steps back, so neither shows through the other. A, B: points and triangles of the shirt and of the trousers */
 const LOWER = /^(jeans|joggers|slacks|shorts|kneeshorts|leggings)/, TUCKED = /^(tuck|jersey)/, WN = 24;

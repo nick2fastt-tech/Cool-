@@ -6,9 +6,11 @@ export const U = {
   uDL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, .01)) }, uDC: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, -2)) }, uDD: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -1, 0)) },
   uTime: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uLampMap: { value: null }, uLampBox: { value: new THREE.Vector4(-1290, -1290, 2400, 2400) }, uLampCol: { value: new THREE.Color(1, .62, .30) }, uLampH: { value: new THREE.Vector2(0, 100) },
   uFogCol: { value: new THREE.Color(.6, .7, .8) }, uFogSun: { value: new THREE.Color(1, .8, .6) }, uFogDen: { value: .00016 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uWind: { value: 1 }, uSeason: { value: 0 }, uShake: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) },
+  /** the building you are in: middle and direction, half size and height, light of the room. everything in there gets that light instead of sun and sky */
+  uIn0: { value: new THREE.Vector4(0, 0, 1, 0) }, uIn1: { value: new THREE.Vector4(0, 0, 0, 0) }, uInC: { value: new THREE.Vector3(.4, .35, .3) },
 };
 const HEAD_F = `
-uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason; uniform sampler2D uLampMap; uniform vec4 uLampBox; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol; uniform vec2 uLampH; uniform vec4 uDL[8]; uniform vec4 uDC[8]; uniform vec3 uDD[8]; varying vec3 vW; varying vec3 vWN;
+uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason; uniform sampler2D uLampMap; uniform vec4 uLampBox; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol; uniform vec2 uLampH; uniform vec4 uDL[8]; uniform vec4 uDC[8]; uniform vec3 uDD[8]; uniform vec4 uIn0,uIn1; uniform vec3 uInC; varying float vIn_; varying vec3 vW; varying vec3 vWN;
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return vn(p)*.5+vn(p*2.03+7.)*.25+vn(p*4.1+3.)*.125+vn(p*8.3)*.0625;}
@@ -53,7 +55,7 @@ export function patch(m, o = {}) {
   if (LITE.on) { const ud = m.userData, own = () => !!ud.edit; if (o.lite?.stat) m.defines = { ...m.defines, STATIC_: '' }; m.onBeforeCompile = s => { Object.assign(s.uniforms, U, o.uniforms, ud.uniforms); const L = o.lite ? { ...o, ...o.lite } : o, r = shaders({ ...L, noedit: !own() }, snow, wet, EDIT_F); s.vertexShader = r.vs; s.fragmentShader = r.fs; ud.shader = s; }; m.customProgramCacheKey = () => 'L' + (o.key || '') + snow + wet + (own() ? 'e' : ''); return m; }
   m.onBeforeCompile = s => {
     for (const k in U) s.uniforms[k] = U[k]; if (o.uniforms) for (const k in o.uniforms) s.uniforms[k] = o.uniforms[k]; if (m.userData.uniforms) for (const k in m.userData.uniforms) s.uniforms[k] = m.userData.uniforms[k];
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying vec3 vE; uniform float uTime,uWind,uShake; ' + (o.vhead || ''))
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying vec3 vE; varying float vIn_; uniform vec4 uIn0,uIn1; uniform float uTime,uWind,uShake; ' + (o.vhead || ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=position;\n' + (o.vpos || ''))
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (o.vnormal || ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -61,19 +63,19 @@ export function patch(m, o = {}) {
         #ifdef USE_INSTANCING
         wp_=instanceMatrix*wp_; wn_=mat3(instanceMatrix)*wn_;
         #endif
-        wp_=modelMatrix*wp_; vW=wp_.xyz; vWN=normalize(mat3(modelMatrix)*wn_); ${o.vend || ''}`);
+        wp_=modelMatrix*wp_; vW=wp_.xyz; vWN=normalize(mat3(modelMatrix)*wn_); { vec2 q_=vW.xz-uIn0.xy; q_=uIn1.xy-abs(vec2(q_.x*uIn0.z-q_.y*uIn0.w,q_.x*uIn0.w+q_.y*uIn0.z)); vIn_=uIn1.x>0.&&vW.y>uIn1.z&&vW.y<uIn1.w?clamp(min(q_.x,q_.y)*4.-.2,0.,1.):0.; } ${o.vend || ''}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#define LIGHTS ' + LN.n + '\n' + HEAD_F + EDIT_F + (o.fhead || ''))
       .replace('#include <map_fragment>', (o.nomap ? '' : '#include <map_fragment>\n') + (o.fcolor || '') + (o.nocolor ? '\nif(uEc.a>0.||uEm.x>.5||uEm.w>0.) editLook(diffuseColor); diffuseColor.a*=uEo;' : ''))
       .replace('#include <color_fragment>', o.nocolor ? '' : '#include <color_fragment>\nif(uEc.a>0.||uEm.x>.5||uEm.w>0.) editLook(diffuseColor); diffuseColor.a*=uEo;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.frough || '') + `
         if(uEm.z>=0.) roughnessFactor=uEm.z;
-        { float up_=clamp(vWN.y,0.,1.); ${snow ? `gSnow=uSnow*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(fb(vW.xz*.9)-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-fb(vW.xz*.23+5.)*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow);` : ''}
-        ${wet ? `gWet=uWet*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,fb(vW.xz*.55))*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_));` : ''} }`)
+        { float up_=clamp(vWN.y,0.,1.); ${snow ? `gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(fb(vW.xz*.9)-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-fb(vW.xz*.23+5.)*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow);` : ''}
+        ${wet ? `gWet=uWet*(1.-vIn_)*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,fb(vW.xz*.55))*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_));` : ''} }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (o.fmetal || '') + '\nif(uEm.y>=0.) metalnessFactor=uEm.y;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.fnormal || ''))
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n vec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 lamp_=lampLight(wN_)+dynLight(wN_); reflectedLight.directDiffuse+=lamp_*material.diffuseColor;\n' + (o.flight || ''))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n vec3 wN_=inverseTransformDirection(normal,viewMatrix); vec3 lamp_=lampLight(wN_)*(1.-vIn_)+dynLight(wN_); if(vIn_>.001){ reflectedLight.directDiffuse*=1.-vIn_; reflectedLight.directSpecular*=1.-vIn_; reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,uInC*(.84+.24*wN_.y)*material.diffuseColor,vIn_); reflectedLight.indirectSpecular*=1.-.8*vIn_; } reflectedLight.directDiffuse+=lamp_*material.diffuseColor;\n' + (o.flight || ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.femis || '') + '\ntotalEmissiveRadiance+=eEm_;')
-      .replace('#include <fog_fragment>', `{ vec3 r_=vW-cameraPosition; float d_=length(r_); r_/=d_; float hf=exp(-max(vW.y-10.,0.)*.004); float f_=1.-exp(-d_*uFogDen*hf-pow(d_*uFogDen*.55,2.)); vec3 fc=mix(uFogCol,uFogSun,pow(max(dot(r_,uSunDir),0.),6.)*.6); gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,clamp(f_,0.,1.)); }`);
+      .replace('#include <fog_fragment>', `{ vec3 r_=vW-cameraPosition; float d_=length(r_); r_/=d_; float hf=exp(-max(vW.y-10.,0.)*.004)*(1.-vIn_); float f_=1.-exp(-d_*uFogDen*hf-pow(d_*uFogDen*.55,2.)); vec3 fc=mix(uFogCol,uFogSun,pow(max(dot(r_,uSunDir),0.),6.)*.6); gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,clamp(f_,0.,1.)); }`);
     // things near the horizon reflect the street, not bright sky
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined(RE_IndirectSpecular)\n{ float ry_=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix).y; radiance*=mix(.30,1.,smoothstep(-.12,.34,ry_)); }\n#endif');
     // fog has to be mixed in linear light, before tone mapping

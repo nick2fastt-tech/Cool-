@@ -51,6 +51,14 @@ export const HEAD = `
 uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason,uSunK; uniform int uLn; uniform sampler2D uNz,uLampMap,uAO,uRef; uniform highp sampler2DShadow uS0,uS1,uS2; uniform vec4 uLampBox,uAOb,uDL[4],uDC[4]; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol,uGrd,uAm0,uAmX,uAmY,uAmZ,uDD[4]; uniform vec2 uLampH;
 precision highp sampler2DArray;
 varying vec3 vW; varying vec3 vWN; varying vec3 vS0; varying vec3 vS1; varying vec3 vS2;
+#if defined(CUT_)||!defined(STATIC_)
+uniform vec4 uIn0,uIn1;
+#endif
+#ifdef STATIC_
+#define vIn_ 0.
+#else
+varying float vIn_; uniform vec3 uInC;
+#endif
 struct RL_{ vec3 directDiffuse; }; RL_ reflectedLight; float gWet=0.,gSnow=0.;
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #define fb(p) texture2D(uNz,(p)*.015625).r
@@ -65,17 +73,35 @@ vec3 sky_(vec3 r,float ro){ vec3 c=textureLod(uRef,r.xz/(1.+abs(r.y))*.485+.5,ro
 vec3 lamp_(vec3 N){ vec4 s=texture2D(uLampMap,(vW.xz-uLampBox.xy)/uLampBox.zw); if(s.r<.003) return vec3(0.); float I=min(s.r,1.),k=smoothstep(-2.,3.5,s.g/s.r-vW.y); vec3 L=normalize(vec3(s.b/s.r,.55,s.a/s.r)); return uLampCol*((I*.55+.45)*I*k*(max(dot(N,L),0.)*.85+.15)*uNight); }
 vec3 glow_(vec3 N){ vec3 o=vec3(0.); for(int i=0;i<4;i++){ if(i>=uLn) break; vec3 L=uDL[i].xyz-vW; float r=uDL[i].w,d2=dot(L,L); if(d2>r*r) continue; float d=sqrt(d2)+1e-4; L/=d; float f=1.-d2/(r*r); f*=f/(1.+d2*.10); if(uDC[i].w>-1.5) f*=smoothstep(uDC[i].w,mix(uDC[i].w,1.,.55),dot(-L,uDD[i]))*3.4; o+=uDC[i].rgb*(f*(max(dot(N,L),0.)*.88+.12)); } return o; }
 /** all light on one spot: sun with shadow, sky with ambient shade, street lamps, moving lights, reflections, haze */
+#ifdef ROOM_
+vec3 light_(vec3 dc,vec3 N,vec3 V,float dist,float ro,float me,vec3 em){ if(uLn>0) em+=dc*(1.-me)*glow_(N); return em; }
+#else
 vec3 light_(vec3 dc,vec3 N,vec3 V,float dist,float ro,float me,vec3 em){
- float nl=dot(N,uSunDir),sh=0.; if(nl>0.&&uSunK>.01) sh=sun_(); float ao=ao_(N); vec3 A=amb_(N)*ao,dd=dc*(1.-me); vec3 o=reflectedLight.directDiffuse+dd*(uSunCol*(.3183*max(nl,0.)*sh)+A);
- if(uNight>.01) o+=dd*lamp_(N); if(uLn>0) o+=dd*glow_(N);
+#ifndef STATIC_
+ if(vIn_>.98){ vec3 o=reflectedLight.directDiffuse+dc*(1.-me*.6)*uInC*(.84+.24*N.y)+em; if(uLn>0) o+=dc*(1.-me)*glow_(N); if(ro<.66||me>.1){ float f=1.-max(dot(N,V),0.); f*=f; f*=f; o+=mix(vec3(.04),dc,me)*uInC*(1.-ro)*(.7+.6*reflect(-V,N).y)+uInC*f*.12*(1.-ro); } return o; }
+#endif
+ float nl=dot(N,uSunDir),sh=0.; if(nl>0.&&uSunK>.01) sh=sun_(); float ao=ao_(N); vec3 A=amb_(N)*ao,dd=dc*(1.-me);
+#ifndef STATIC_
+ sh*=1.-vIn_; A=mix(A,uInC*(.84+.24*N.y),vIn_); ao*=1.-vIn_*.8;
+#endif
+ vec3 o=reflectedLight.directDiffuse+dd*(uSunCol*(.3183*max(nl,0.)*sh)+A);
+ if(uNight>.01) o+=dd*lamp_(N)*(1.-vIn_); if(uLn>0) o+=dd*glow_(N);
  if(ro<.66||me>.1){ vec3 F0=mix(vec3(.04),dc,me); float nv=max(dot(N,V),0.); vec4 r=ro*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04); float a4=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y; vec2 ab=vec2(-1.04,1.04)*a4+r.zw; vec3 S=F0*ab.x+ab.y; o+=sky_(reflect(-V,N),ro)*S*(ao*.6+.4);
   if(sh>0.){ vec3 H=normalize(V+uSunDir); float nh=max(dot(N,H),0.),vh=max(dot(V,H),.1),a2=ro*ro; a2=max(a2*a2,.0004); float q=nh*nh*(a2-1.)+1.; o+=uSunCol*F0*min(a2/(12.566*q*q*vh*vh*(ro+.5)),60.)*max(nl,0.)*sh; }
   if(uNight>.01&&gWet>.05&&N.y>.8){ vec4 s=texture2D(uLampMap,(vW.xz-uLampBox.xy)/uLampBox.zw); if(s.r>.003){ float q=max(dot(reflect(-V,N),normalize(vec3(s.b/s.r,.55,s.a/s.r))),0.); q*=q; q*=q; q*=q; o+=uLampCol*(min(s.r,1.)*uNight)*S*(q*q*3.+.08); } } } else o+=A*.035;
  o+=em; float f=dist*uFogDen; f=1.-exp(-f*exp(-max(vW.y-10.,0.)*.004)-f*f*.3025); vec3 fc=uFogCol; if(uSunK>.01){ float m=max(-dot(V,uSunDir),0.); m*=m; fc=mix(fc,uFogSun,m*m*m*.6); } return mix(o,fc,clamp(f,0.,1.)); }
+#endif
 `;
 export const VHEAD = `
 varying vec3 vW; varying vec3 vWN; varying vec3 vS0; varying vec3 vS1; varying vec3 vS2; uniform mat4 uVP,uSM0,uSM1,uSM2; uniform float uTime,uWind,uShake; uniform vec3 uSunDir; float off_=0.;
-void out_(vec4 w,vec3 n){ vW=w.xyz; vWN=n; vec4 b=vec4(w.xyz+n*.05+uSunDir*off_,1.); vS0=(uSM0*b).xyz; b.xyz+=n*.14; vS1=(uSM1*b).xyz; b.xyz=w.xyz+n*.026; vS2=(uSM2*b).xyz; gl_Position=uVP*w; }
+#ifndef STATIC_
+varying float vIn_; uniform vec4 uIn0,uIn1;
+#endif
+void out_(vec4 w,vec3 n){ vW=w.xyz; vWN=n;
+#ifndef STATIC_
+ { vec2 q_=vW.xz-uIn0.xy; q_=uIn1.xy-abs(vec2(q_.x*uIn0.z-q_.y*uIn0.w,q_.x*uIn0.w+q_.y*uIn0.z)); vIn_=uIn1.x>0.&&vW.y>uIn1.z&&vW.y<uIn1.w?clamp(min(q_.x,q_.y)*4.-.2,0.,1.):0.; }
+#endif
+ vec4 b=vec4(w.xyz+n*.05+uSunDir*off_,1.); vS0=(uSM0*b).xyz; b.xyz+=n*.14; vS1=(uSM1*b).xyz; b.xyz=w.xyz+n*.026; vS2=(uSM2*b).xyz; gl_Position=uVP*w; }
 `;
 export function shaders(o, snow, wet, EDIT) {
   const vs = VHEAD + `varying vec3 vE;
@@ -147,7 +173,11 @@ varying vec4 vColor;
 varying vec3 vColor;
 #endif
 ${o.noedit ? 'varying vec3 vE;\n#define uEc vec4(1.,1.,1.,0.)\n#define uEm vec4(0.,-1.,-1.,0.)\n' : EDIT}${o.fhead || ''}
-void main(){ vec4 diffuseColor=vec4(diffuse,opacity); vec3 totalEmissiveRadiance=emissive; reflectedLight.directDiffuse=vec3(0.); float roughnessFactor=roughness,metalnessFactor=metalness; vec3 V_0=cameraPosition-vW; float vDist=length(V_0); V_0/=vDist;
+void main(){
+#ifdef CUT_
+ { vec2 q_=vW.xz-uIn0.xy; q_=uIn1.xy-abs(vec2(q_.x*uIn0.z-q_.y*uIn0.w,q_.x*uIn0.w+q_.y*uIn0.z)); if(uIn1.x>0.&&min(q_.x,q_.y)>.03&&vW.y>uIn1.z&&vW.y<uIn1.w) discard; }
+#endif
+ vec4 diffuseColor=vec4(diffuse,opacity); vec3 totalEmissiveRadiance=emissive; reflectedLight.directDiffuse=vec3(0.); float roughnessFactor=roughness,metalnessFactor=metalness; vec3 V_0=cameraPosition-vW; float vDist=length(V_0); V_0/=vDist;
 #ifdef USE_MAP
 ${o.nomap ? '' : 'diffuseColor*=texture2D(map,vMapUv);'}
 #endif
@@ -175,8 +205,8 @@ ${o.noedit ? '' : 'if(uEc.a>0.||uEm.x>.5||uEm.w>0.) editLook(diffuseColor); diff
 ${o.frough || ''}
 ${o.noedit ? '' : 'if(uEm.z>=0.) roughnessFactor=uEm.z;'}
  float up_=clamp(vWN.y,0.,1.);
-${snow ? `if(uSnow>.002){ vec4 n_=texture2D(uNz,vW.xz*.0141); gSnow=uSnow*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(n_.r-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-texture2D(uNz,vW.xz*.0036).r*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow); }` : ''}
-${wet ? `if(uWet>.002){ gWet=uWet*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,texture2D(uNz,vW.xz*.0086).r)*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_)); }` : ''}
+${snow ? `if(uSnow>.002){ vec4 n_=texture2D(uNz,vW.xz*.0141); gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(n_.r-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-texture2D(uNz,vW.xz*.0036).r*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow); }` : ''}
+${wet ? `if(uWet>.002){ gWet=uWet*(1.-vIn_)*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,texture2D(uNz,vW.xz*.0086).r)*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_)); }` : ''}
 ${o.fmetal || ''}
 ${o.noedit ? '' : 'if(uEm.y>=0.) metalnessFactor=uEm.y;'}
  vec3 normal=normalize(vWN);
