@@ -27,6 +27,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
 #title:focus-visible .o{stroke:#3f66d8}
 #title.ready{animation:breathe 2.6s ease-in-out infinite}
 #title.tap{animation:tap .34s cubic-bezier(.3,1.5,.5,1)}
+#sos{position:absolute;left:8%;right:8%;top:calc(50% + min(11vw,150px));text-align:center;color:#9fb6ff;font:600 clamp(14px,2.2vw,20px)/1.4 system-ui,sans-serif}
 #title.go .g{fill:#4a63c4}
 #title.go .o{stroke:#2a49bd}
 @keyframes breathe{50%{transform:scale(1.022)}}
@@ -85,6 +86,21 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
 </div>
 <div id="menu"><button id="title" type="button" aria-label="T10-World"><svg viewBox="0 0 1000 200"><defs><clipPath id="fill"><rect id="bar" x="0" y="0" width="0" height="200"/></clipPath></defs><g class="rd"><text class="o" x="500" y="150">T10-World</text><text class="o2" x="500" y="150">T10-World</text><text class="g" x="500" y="150">T10-World</text><text class="w" x="500" y="150" clip-path="url(#fill)">T10-World</text></g></svg></button><div id="ed">The Beginning Edition</div></div>
 <div id="dim"></div>
+<script>
+// the title answers from the very first moment: before the game's own files are here, and also if something keeps them from starting
+(function () {
+  var d = document, m = d.getElementById('menu'), t = d.getElementById('title'), dead = false, T = window.T10TAP = { go: false, enter: null }, get = function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set = function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) { } };
+  function no3d() { try { return !d.createElement('canvas').getContext('webgl2'); } catch (e) { return true; } }
+  function retry() {
+    var n = +get('t10try') || 0; set('t10go', 1); t.classList.add('go'); if (n < 2) { set('t10try', n + 1); setTimeout(function () { location.reload(); }, 600); return; }
+    set('t10try', 0); set('t10go', ''); t.classList.remove('go'); var e = d.getElementById('sos') || m.appendChild(d.createElement('div')); e.id = 'sos'; e.textContent = !no3d() ? 'Check your internet, then tap again.' : window.T10Native ? 'Update "Android System WebView" and Chrome in the Play Store, then tap again.' : 'This browser has 3D turned off. Update it or try Chrome, then tap again.';
+  }
+  function bad() { if (T.enter || dead) return; dead = true; if (T.go || get('t10go')) retry(); }
+  m.addEventListener('pointerdown', function () { t.classList.remove('tap'); void t.offsetWidth; t.classList.add('tap'); });
+  m.addEventListener('click', function () { if (T.enter) return T.enter(); T.go = true; t.classList.add('go'); if (dead) retry(); });
+  addEventListener('error', function (e) { if (e.message || e.target && e.target.tagName === 'SCRIPT') bad(); }, true);
+})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

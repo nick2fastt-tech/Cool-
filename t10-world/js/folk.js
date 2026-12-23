@@ -31,7 +31,7 @@ export class Folks {
  else if(k_==2){ c=t.rgb*1.05; a=t.a*1.3; } else if(k_==3){ c=vC.rgb*(t.rgb*2.1+.06); a=t.a*1.25; } else if(k_==4){ if(t.a<vC.a) discard; c=vC.rgb*(.35+1.5*t.a*(.35+.65*vC.a)); } else if(k_==5){ c=vC.rgb*(.25+2.2*t.r)*vC.a*vC.a*1.25; a=t.a*1.2; } else { c=vC.rgb*.5; a=t.a*2.1; }
  if(k_==2||k_==3||k_>4){ float w=max(fwidth(a),.05); a=clamp((a-.45)/w+.5,0.,1.); if(a<.05) discard; } diffuseColor=vec4(c,a); }`,
       frough: 'roughnessFactor=k_==0?.56:k_==1?.86:k_==2?.35:k_==3?.6:.95; if(k_==1&&vFx.y>0.) roughnessFactor=vFx.z; roughnessFactor=mix(roughnessFactor,.16,bw_*.8);', fmetal: 'if(k_==1) metalnessFactor=vFx.y;', femis: 'if(k_==1) totalEmissiveRadiance+=diffuseColor.rgb*vFx.w;',
-      flight: 'if(k_==0){ float nl=dot(normal,uSunDir),w=clamp((nl+.38)/1.38,0.,1.)-max(nl,0.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.32,.18)*w*uSunCol*.11; }' } });
+      flight: 'if(k_==0){ float nl=dot(normal,uSunDir),w=clamp((nl+.38)/1.38,0.,1.)-max(nl,0.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.40,.27)*w*uSunCol*.075; }' } });
     this.cast = new THREE.ShaderMaterial({ uniforms: { ...SV, uBn: this.u.uBn }, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 3, colorWrite: false, vertexShader: 'uniform mat4 uSV; ' + SK + ' void main(){ vec3 p=position,n=vec3(0.,1.,0.); skin_(p,n); gl_Position=uSV*modelMatrix*vec4(p,1.); gl_Position.z=max(gl_Position.z,-.999); }', fragmentShader: 'void main(){ gl_FragColor=vec4(1.); }' });
   }
   body(t, near) { return new Folk(this.H, t, near); }

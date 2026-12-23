@@ -13,6 +13,7 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -48,17 +49,26 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams p = w.getAttributes();
-            p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            w.setAttributes(p);
-        }
+        WindowManager.LayoutParams p = w.getAttributes();
+        if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        p.preferredDisplayModeId = steady();
+        w.setAttributes(p);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         open();
         voice = new TextToSpeech(this, status -> {
             voiceReady = status == TextToSpeech.SUCCESS;
             if (voiceReady) { voice.setLanguage(Locale.US); voice.setPitch(.92f); }
         });
+    }
+
+    /** screens with 90, 120 or 144 pictures a second are set to 60, so every picture is shown equally long and the phone stays cool */
+    @SuppressWarnings("deprecation")
+    private int steady() {
+        Display d = getWindowManager().getDefaultDisplay();
+        Display.Mode now = d.getMode();
+        for (Display.Mode m : d.getSupportedModes())
+            if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && Math.abs(m.getRefreshRate() - 60f) < 1.5f) return m.getModeId();
+        return 0;
     }
 
     private void open() {
