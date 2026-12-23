@@ -5,6 +5,11 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Runs in a browser on PC and phones, and as an Android app.
 - Real streets, hills, trees and buildings from open map data.
 - 100,000 different people, 15 outfits, traffic, weather, and a day and night that follow New York time.
+- Every building opens: apartments with furniture and neighbours, stairs and lifts, shops with goods.
+- City buses on four routes that stop, open their doors and take you along.
+- Falls, crashes, explosions and blood come from one physics engine: people go limp, things tumble and stack.
+- 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
+- Hundreds of T10 commands: [COMMANDS.md](COMMANDS.md).
 - Make, change, copy, move and remove anything. Progress saves by itself.
 
 ## Play
@@ -26,14 +31,20 @@ then visit `http://localhost:8000`. Tap the title to enter.
 | Talk to T10 | V, or click the T10 icon | tap the T10 icon |
 | Type to T10 | T | tap the T10 icon twice |
 | Get in or out | F | hand button |
-| Punch | click | fist button |
+| Use, eat, fight, shoot | click | fist button |
+| Look down the gun | right button | |
+| Next gun / put down | 1 to 9 / G | swap button |
+| Reload | R | by itself |
+| Walk onto a bus | walk through its doors | walk through its doors |
 | Pick something | right click | tap it |
 | First person | C | pinch in |
 | Undo | Z | say "T10 undo" |
 
 ## Things to say
 
-`T10 make a castle` · `T10 make it bigger` · `T10 make that building gold` · `T10 duplicate it 5 times` · `T10 remove that tree` · `T10 make it snow` · `T10 set the time to 6 am` · `T10 let me fly` · `T10 make everyone dance` · `T10 change my clothes to a red hoodie and black jeans` · `T10 make a roller coaster` · `T10 undo`
+`T10 make a castle` · `T10 make it bigger` · `T10 make that building gold` · `T10 duplicate it 5 times` · `T10 remove that tree` · `T10 make it snow` · `T10 set the time to 6 am` · `T10 let me fly` · `T10 make everyone dance` · `T10 change my clothes to a red hoodie and black jeans` · `T10 make a roller coaster` · `T10 give me a rocket launcher` · `T10 take me to a pizza place` · `T10 call a bus` · `T10 start a snowball fight` · `T10 spell HELLO with basketballs` · `T10 undo`
+
+The long list: [COMMANDS.md](COMMANDS.md)
 
 Sentences the game does not know by itself are handed to Claude when the page is opened as a Claude artifact. Everywhere else, the T10 icon shakes when it did not understand.
 

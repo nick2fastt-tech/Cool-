@@ -5,7 +5,7 @@ import { LITE } from './lite.js';
 export class Lights {
   constructor() { this.list = new Set(); this.tmp = []; }
   /** {x,y,z,r,color:[r,g,b],k strength,dir?:V3,cone?:cos,life?} */
-  add(l) { l.k ??= 1; this.list.add(l); return l; }
+  add(l) { l.k ??= 1; if (!isFinite(l.r)) { console.warn('light', l.r); l.r = 6; } if (!isFinite(l.k)) l.k = 1; this.list.add(l); return l; }
   drop(l) { this.list.delete(l); }
   update(dt, p) {
     const T = this.tmp; T.length = 0; for (const l of this.list) { if (l.life !== undefined) { l.life -= dt; if (l.life <= 0) { this.list.delete(l); continue; } } const k = l.life !== undefined ? l.k * clamp(l.life / (l.fade || .3)) : l.k; if (k <= .001) continue; const d = Math.hypot(l.x - p.x, l.y - p.y, l.z - p.z); if (d > l.r + 160) continue; T.push([k * l.r / (d + l.r * .6 + 4), l, k]); }
