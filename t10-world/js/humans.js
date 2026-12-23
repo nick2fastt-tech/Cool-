@@ -48,6 +48,8 @@ export class Humans {
     for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) };
     this.clips.idle = this.clips.stand; this.fps = am.fps; this.hip = am.hip; this.mats = new Map();
   }
+  /** a body for somebody. near: how soon it is needed */
+  body(t, near) { return this.folks ? this.folks.body(t, near) : new Person(this, t); }
   /** quietly downloads everybody's clothes and skins, so new people show up at once */
   async warm() { const l = [...this.meta.files || []], go = async () => { while (l.length) await ahead(`humans/tex/${l.shift()}.webp`); }; await Promise.all([go(), go(), go()]); }
   tx(n, max) { return tex(`humans/tex/${n}.webp`, { max: max || this.tier.ptex }); }
@@ -89,7 +91,7 @@ export class Humans {
   }
   skinTint(t) {
     const TONES = ['#e6c0a6', '#dbb090', '#cd9d7b', '#b98662', '#a1704f', '#83583f', '#60402e', '#432c20', '#32211b']; let k = t.tone; if (k === undefined) k = t.race === 'afr' ? lerp(.52, 1, clamp((t.dark + .75) / 1.65)) : t.race === 'asi' ? clamp(.24 + t.dark * .45, .14, .5) : t.eth === 'lat' ? lerp(.26, .6, clamp(t.dark)) : clamp(.14 + t.dark * .55, 0, .34);
-    const x = clamp(k) * (TONES.length - 1.001), i = x | 0, c = C(TONES[i]).lerp(C(TONES[i + 1]), x - i), age = t.m.old > .45 ? 'o' : 'y', a = this.meta.avg[t.player ? 'skin_m_afr_y' : `skin_${t.sex}_${t.race}_${age}`]; return c.setRGB(Math.min(c.r / a[0], 4), Math.min(c.g / a[1], 4), Math.min(c.b / a[2], 4)); }
+    const x = clamp(k) * (TONES.length - 1.001), i = x | 0, c = C(TONES[i]).lerp(C(TONES[i + 1]), x - i), age = t.m.old > .45 ? 'o' : 'y', a = this.meta.avg[t.player ? 'skin_m_afr_y' : `skin_${t.sex}_${t.race}_${age}`]; return c.setRGB(Math.min(c.r / a[0], 9), Math.min(c.g / a[1], 9), Math.min(c.b / a[2], 9)); }
 }
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1);
 const UPPER = new Set(['spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
@@ -117,7 +119,9 @@ export class Person {
     const now = this.meshes; if (!wait.length) this.drop(old); else { this.old = old; now.forEach(m => m.layers.set(31)); Promise.allSettled(wait).then(() => { if (this.meshes !== now) return; now.forEach(m => m.layers.set(0)); this.drop(old); this.old = null; }); }
   }
   drop(l) { for (const m of l) { m.removeFromParent(); m.userData.geos.forEach(g => g.dispose()); m.material.dispose(); m.customDepthMaterial?.dispose(); } }
-  setLod(l) { if (l === this.lod) return; this.lod = l; for (const m of this.meshes) { m.geometry = m.userData.geos[l]; if (m.userData.kind === 'face') m.visible = l < 2; } }
+  setLod(l) { l = Math.min(l, 2); if (l === this.lod) return; this.lod = l; for (const m of this.meshes) { m.geometry = m.userData.geos[l]; if (m.userData.kind === 'face') m.visible = l < 2; } }
+  /** another skin colour on top of their own (nothing: back to normal) */
+  tint(r, g, b) { const c = this.skin.material.userData.uniforms.uTintM.value.copy(this.H.skinTint(this.t)); if (r !== undefined) { c.r *= r; c.g *= g; c.b *= b; } }
   setBlood(b) { this.blood = b; for (const m of this.meshes) { const u = m.material.userData.uniforms; if (u && m.userData.kind !== 'hair') u.uBlood.value = b; } }
   play(name, fade = .22, speed = 1, restart = false) { const a = this.anim, c = this.H.clips[name]; if (!c || (a.a === c && !restart)) { a.sp = speed; return c; } if (a.a) { a.b = a.a; a.bt = a.at; a.w = 0; a.fade = fade; a.bs = a.sp; } else a.w = 1; a.a = c; a.at = c.loop && !restart ? Math.random() * c.dur * (name === 'stand' ? 1 : 0) : 0; a.sp = speed; return c; }
   overlay(name, w = 1) { const a = this.anim; if (name) { const c = this.H.clips[name]; if (a.up !== c) { a.up = c; a.ut = 0; } a.uw_ = w; } else a.uw_ = 0; }

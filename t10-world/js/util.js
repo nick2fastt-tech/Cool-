@@ -38,6 +38,8 @@ export function tex(path, { srgb = true, repeat = false, max = MAXT } = {}) {
     t.image = im; t.needsUpdate = true; return t;
   })(); t.ready.catch(e => console.warn('texture', path, e)); return t;
 }
+/** all pictures that have arrived */
+export const textures = () => [...TC.values()].filter(t => t.image);
 /** resolves when every texture asked for so far is there (or after ms) */
 export const texReady = ms => Promise.race([Promise.allSettled([...TC.values()].map(t => t.ready)), new Promise(f => setTimeout(f, ms))]);
 /** growable geometry builder */

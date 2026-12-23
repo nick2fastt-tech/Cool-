@@ -1,9 +1,9 @@
 // You: walking, running, jumping, flying, driving, and the camera that follows.
 import { THREE, V3, clamp, lerp, damp, angDiff, smooth, TAU } from './util.js';
-import { Person, PLAYER } from './humans.js';
+import { PLAYER } from './humans.js';
 export class Player {
   constructor(G) { this.G = G; this.p = V3(-36, 0, -38.2); this.v = V3(); this.yaw = -Math.PI / 2; this.face = -Math.PI / 2; this.cy = -Math.PI / 2; this.cp = .06; this.dist = 3.7; this.first = false; this.fly = false; this.speed = 1; this.scale = 1; this.jump = 1; this.on = true; this.health = 1; this.car = null; this.grav = 1; this.move = { x: 0, y: 0, run: false, up: false, down: false }; this.air = 0; this.act = null; this.cam = G.cam; this.look = null; this.shake = 0; this.step = 0; }
-  build() { this.t = this.t || { ...PLAYER, wear: PLAYER.wear.map(w => ({ ...w })) }; this.body?.dispose(); this.body = new Person(this.G.H, this.t); this.G.scene.add(this.body.root); this.body.play('stand', 0); this.body.isPlayer = true; this.p.y = this.G.phys.ground(this.p.x, this.p.z); }
+  build() { this.t = this.t || { ...PLAYER, wear: PLAYER.wear.map(w => ({ ...w })) }; this.body?.dispose(); this.body = this.G.H.body(this.t, 0); this.body.setLod(0); this.G.scene.add(this.body.root); this.body.play('stand', 0); this.body.isPlayer = true; this.p.y = this.G.phys.ground(this.p.x, this.p.z); }
   get h() { return this.t.height * this.scale; }
   redress() { this.body.t = { ...this.t, m: { ...this.t.m } }; this.body.dress(); }
   forward(o = V3()) { return o.set(Math.sin(this.cy) * Math.cos(this.cp), -Math.sin(this.cp), -Math.cos(this.cy) * Math.cos(this.cp)); }
