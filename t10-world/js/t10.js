@@ -3,6 +3,7 @@ import { V3, clamp, lerp, TAU, angDiff } from './util.js';
 import { setLook, LOOKS } from './mat.js';
 import { LIB, SYN, CARW, TREEW, BLDW } from './lib.js';
 import './lib2.js';
+import './armory.js';
 import { PAINT } from './items.js';
 import { OUTFITS, traits, PLAYER, PEOPLE } from './humans.js';
 import * as W from './words.js';

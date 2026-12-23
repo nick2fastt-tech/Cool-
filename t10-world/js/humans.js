@@ -1,7 +1,7 @@
 // 100,000 different people, blended from real body data the moment they are needed.
 import { ahead, THREE, V3, get, tex, rng, clamp, lerp, TAU, damp } from './util.js';
 import { poseOf } from './ragdoll.js';
-import { arms } from './arms.js';
+import { arms, jolt } from './arms.js';
 import { patch, U } from './mat.js';
 export const PEOPLE = 100000;
 const S16 = 1e-4, FACEKEYS = ['headFat', 'headOval', 'headRound', 'headSquare', 'headLong', 'headWide', 'noseWide', 'noseLong', 'noseDeep', 'noseHump', 'noseUp', 'nostrils', 'lipLow', 'lipUp', 'mouthWide', 'mouthDown', 'eyeBig', 'eyeSlant', 'eyeApart', 'chinWide', 'chinLong', 'chinOut', 'jaw', 'cheekBone', 'cheekFull', 'brow', 'ears'];
@@ -171,6 +171,7 @@ export class Person {
     const S = poseOf(this), R = this.root, k = this.k * R.scale.x, J = this.jp, w = WV.copy(at).sub(R.position); if (!this.rag) w.applyQuaternion(qa.setFromEuler(R.rotation).invert()); w.divideScalar(k); let b = 0, bd = 1e9; for (let i = 0; i < 22; i++) { const c = TIP[i], x = (S.p[i * 3] + S.p[c * 3]) / 2 - w.x, y = (S.p[i * 3 + 1] + S.p[c * 3 + 1]) / 2 - w.y, z = (S.p[i * 3 + 2] + S.p[c * 3 + 2]) / 2 - w.z, d = x * x + y * y + z * z; if (d < bd) { bd = d; b = i; } }
     w.x -= S.p[b * 3]; w.y -= S.p[b * 3 + 1]; w.z -= S.p[b * 3 + 2]; w.applyQuaternion(qa.fromArray(S.q, b * 4).normalize().invert()); w.x += J[b * 3]; w.y += J[b * 3 + 1]; w.z += J[b * 3 + 2]; const l = this.wo ||= [], q = r / this.k * (.7 + .6 * a), o = l.find(e => Math.hypot(e[0] - w.x, e[1] - w.y, e[2] - w.z) < e[3] * .6); if (o) o[3] = Math.min(.3, o[3] + q * .35); else { if (l.length > 3) l.shift(); l.push([w.x, w.y, w.z, q * 1.7]); } this.wounds(l);
   }
+  flinch(d, k = 1) { this.jolt = { x: d.x * k, z: d.z * k, t: 1 }; }
   heal() { this.wo = []; this.wounds(this.wo); }
   wounds(l) { for (const m of this.meshes) { const u = m.material.userData.uniforms; if (u?.uWd) for (let i = 0; i < 4; i++) u.uWd.value[i].set(...(l[i] || [0, 0, 0, 0])); } }
   /** the last pose of a limp body as a movement of one picture, seen from a person who faces `ry`: getting up starts from it */
@@ -183,7 +184,7 @@ export class Person {
     if (this.rag) return this.limp(this.rag); const a = this.anim; if (!a.a) this.play('stand'); a.at += dt * (a.sp || 1); if (a.w < 1) { a.w = Math.min(1, a.w + dt / (a.fade || .2)); a.bt += dt * (a.bs || 1); } a.uw = damp(a.uw || 0, a.uw_ || 0, 9, dt); if (a.up) a.ut += dt;
     const sw = a.w * a.w * (3 - 2 * a.w), H = this.H; for (let i = 0; i < 22; i++) { this.sample(a.a, a.at, i, qa); if (a.w < 1 && a.b) { this.sample(a.b, a.bt, i, qb); qa.slerp(qb, 1 - sw); } if (a.up && a.uw > .01 && UPPER.has(H.bones[i])) { this.sample(a.up, a.ut, i, qb); qa.slerp(qb, a.uw); } this.bones[i].quaternion.copy(qa); }
     const v = Person.v, w = Person.w; this.root3(a.a, a.at, v); if (this.gr) { this.grip(...this.gr); } if (a.w < 1 && a.b) { this.root3(a.b, a.bt, w); v.lerp(w, 1 - sw); } const s = this.hip0 - this.floor, r = s / H.hip; if (!moveRoot) { v.x *= a.a.loop ? 1 : 0; v.z *= a.a.loop ? 1 : 0; } this.bones[0].position.set(v.x * r, v.y * r + (this.airY || 0), v.z * r); this.body.position.y = 0;
-    if (this.hold) { const B = this.bones; for (let i = 0; i < 22; i++) B[i].quaternion.toArray(QH, i * 4); arms(this, QH, v.x * r, v.y * r + (this.airY || 0), v.z * r); for (let i = 1; i < 14; i++) B[i].quaternion.fromArray(QH, i * 4); }
+    if (this.hold || this.jolt) { const B = this.bones; for (let i = 0; i < 22; i++) B[i].quaternion.toArray(QH, i * 4); if (this.jolt) jolt(this, QH, dt); if (this.hold) arms(this, QH, v.x * r, v.y * r + (this.airY || 0), v.z * r); for (let i = 1; i < 14; i++) B[i].quaternion.fromArray(QH, i * 4); }
   }
   dispose() { this.drop([...(this.old || []), ...this.meshes]); this.old = null; this.meshes = []; this.skel.dispose(); this.root.removeFromParent(); }
 }

@@ -123,6 +123,11 @@ export class Buildings {
   }
   /** floor-0 height and the walls list used by both the shader and real 3D trim */
   layout(b) { const y0 = lerp(b.g0, b.g1, .75) + (b.lift || 0) + .12, H = b.h, n = b.P.length, W = []; for (let i = 0; i < n; i++) { const p = b.P[i], q = b.P[(i + 1) % n], w = Math.hypot(q[0] - p[0], q[1] - p[1]); if (w < .12) continue; const front = i === b.fe || w > 6; W.push({ i, p, q, w, t: [(q[0] - p[0]) / w, (q[1] - p[1]) / w], n: [-(q[1] - p[1]) / w, (q[0] - p[0]) / w], front: i === b.fe, code: i === b.fe ? b.code : (b.code2 ?? 3) }); } return { y0, H, W }; }
+  /** is this point of a wall a window? the same grid the walls are drawn with */
+  pane(b, x, y, z) {
+    if (!b?.P || b.free) return null; const { y0, H, W } = this.layout(b); let s = null, u = 0, bd = .4; for (const w of W) { const dx = x - w.p[0], dz = z - w.p[1], d = Math.abs(dx * w.n[0] + dz * w.n[1]), a = dx * w.t[0] + dz * w.t[1]; if (d < bd && a > -.1 && a < w.w + .1) { bd = d; s = w; u = a; } } if (!s || s.code > 8.5 || s.code === 4) return null;
+    const v = y - y0, nb = s.w > b.bay * .8 ? Math.max(1, Math.floor(s.w / b.bay + .3)) : 0; if (!nb || v < 0 || v > H - .35) return null; const bw = s.w / nb, f = Math.floor(v / b.fh); if (f >= Math.max(1, Math.floor(H / b.fh + .25))) return null; const i = Math.floor(u / bw), shop = s.code === 2 && f === 0; const qx = (u / bw - i - .5) * bw, qy = v - (f + .5) * b.fh - .12 + (shop ? .16 : 0), hx = shop ? bw * .44 : b.w / 2, hy = shop ? b.fh * .36 : b.wh / 2; return Math.abs(qx) < hx && Math.abs(qy) < hy ? { w: s, i, f, shop, u: (i + .5) * bw, hx, hy } : null;
+  }
   geometry(list, ox = 0, oz = 0, oy = 0, raw = false) {
     const w = { p: [], n: [], uv: [], A: [], S: [], C: [], T: [], G: [], i: [] }, fl = { p: [], n: [], uv: [], c: [], i: [] }, pi = { p: [], n: [], uv: [], c: [], i: [] };
     const pushR = (o, P, N, uvs, c) => { const s = o.p.length / 3; P.forEach((v, k) => { o.p.push(v[0] - ox, v[1] - oy, v[2] - oz); o.n.push(...N); o.uv.push(...uvs[k]); o.c.push(...c); }); for (let k = 1; k + 1 < P.length; k++) o.i.push(s, s + k, s + k + 1); };

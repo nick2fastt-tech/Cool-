@@ -5,8 +5,14 @@ import numpy as np
 MH, A = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'assets/humans/'
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'build_humans.py')).read(); sys.argv = ['build_humans.py', MH, '/tmp/none']
 exec(src[:src.index('RB = {s: relax')].replace("os.makedirs(OUT + '/tex', exist_ok=True)", ''))
-CURL = {'index': (1.12, 1.38, .72), 'middle': (1.20, 1.46, .78), 'ring': (1.24, 1.50, .82), 'pinky': (1.22, 1.46, .82)}
+# where each part of a finger points when the hand is closed around a handle: degrees from the direction of the palm towards the inside
+CLOSED = {'index': (55, 133, 192), 'middle': (62, 144, 206), 'ring': (66, 150, 213), 'pinky': (68, 152, 216)}
+# the thumb: (along the palm, towards the pointing finger, out of the palm)
+THUMB = [(.32, .34, .88), (.80, .16, .58), (.97, -.10, -.22)]
 def unit(v): return v / np.linalg.norm(v)
+def turn(a, b):
+    """the smallest turn that brings direction a onto b"""
+    x = np.cross(a, b); l = np.linalg.norm(x); return np.eye(3) if l < 1e-6 else rotm(x / l, math.atan2(l, a @ b))
 def frame(V, sd):
     """hand joint, along the fingers, along the knuckles (little finger to pointing finger), out of the palm"""
     h = head_of('hand_' + sd, V); pal = unit(head_of('middle_01_' + sd, V) - h); side = head_of('index_01_' + sd, V) - head_of('pinky_01_' + sd, V); side = unit(side - pal * (side @ pal)); n = np.cross(side, pal) * (1 if sd == 'r' else -1)
@@ -16,15 +22,16 @@ def grip(V):
     for sd in 'lr':
         h, pal, side, n = frame(V, sd); g = -1 if sd == 'l' else 1
         for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
-            M, c = np.eye(3), np.zeros(3)
+            M, c, old = np.eye(3), np.zeros(3), 0.
+            heads = [head_of(f'{f}_0{j + 1}_{sd}', V) for j in range(3)]; tip = V[FW[:, ALL.index(f'{f}_03_{sd}')] > .95]; ends = heads[1:] + [tip[np.argmax(((tip - heads[2]) ** 2).sum(1))]]
             for j in range(3):
-                b = f'{f}_0{j + 1}_{sd}'; p = head_of(b, V)
+                b = f'{f}_0{j + 1}_{sd}'; p = heads[j]; d = unit(ends[j] - p)
                 if f == 'thumb':
-                    R = [rotm(pal, g * .62) @ rotm(n, g * -.10), rotm(side * .55 + pal * .05 + n * .2, g * .52), rotm(side * .7 + n * .15, g * .62)][j]
+                    x, y, z = THUMB[j]; R = turn(d, M.T @ unit(pal * x + side * y + n * z))
                 else:
-                    R = rotm(side, g * CURL[f][j])
+                    a = math.radians(CLOSED[f][j]) - math.atan2(d @ n, d @ pal); R = rotm(side, g * (a - old)); old = a
                     if j == 0:                                       # fingers close next to each other, not spread
-                        d = unit(head_of(f'{f}_02_{sd}', V) - p); m = unit(head_of(f'middle_02_{sd}', V) - head_of(f'middle_01_{sd}', V)); a = math.atan2(np.cross(d - n * (d @ n), m - n * (m @ n)) @ n, (d - n * (d @ n)) @ (m - n * (m @ n))); R = R @ rotm(n, a * .92)
+                        m = unit(head_of(f'middle_02_{sd}', V) - head_of(f'middle_01_{sd}', V)); e = math.atan2(np.cross(d - n * (d @ n), m - n * (m @ n)) @ n, (d - n * (d @ n)) @ (m - n * (m @ n))); R = R @ rotm(n, e * .8)
                 c = M @ (p - R @ p) + c; M = M @ R; w = FW[:, ALL.index(b)][:, None]; acc += w * (V @ M.T + c); tot += w[:, 0]
     return acc + V * (1 - tot[:, None])
 J = json.load(open(A + 'humans.json')); B = bytearray(open(A + 'humans.bin', 'rb').read())
@@ -41,7 +48,7 @@ for s in SEX:
     D[s] = ((W - V)[i] * U, nr[i]); H = {}
     for sd in 'lr':
         h, pal, side, n = frame(base[s], sd); k = [head_of(f'{f}_01_{sd}', base[s]) for f in ('index', 'middle', 'ring', 'pinky')]; t = [W[(FW[:, ALL.index(f'{f}_03_{sd}')] > .8)].mean(0) for f in ('index', 'middle', 'ring', 'pinky')]
-        c = (np.mean(k, 0) + np.mean(t, 0)) / 2; ax = unit((k[0] + t[0]) - (k[3] + t[3])); H[sd] = dict(c=np.round((c - h) * U, 4).tolist(), up=np.round(ax, 4).tolist(), fw=np.round(unit(pal - ax * (pal @ ax)), 4).tolist())
+        km = np.mean(k, 0) - h; size = (km @ pal) / 10.85 * 1.0; c = h + pal * (km @ pal) * .845 + side * (km @ side) + n * size * 2.25; ax = unit(k[0] - k[3] + side * np.linalg.norm(k[0] - k[3]) * .6); H[sd] = dict(c=np.round((c - h) * U, 4).tolist(), up=np.round(ax, 4).tolist(), fw=np.round(unit(pal - ax * (pal @ ax)), 4).tolist())
         print(s, sd, H[sd], 'gap cm', np.linalg.norm(np.mean(k, 0) - np.mean(t, 0)) * 10)
     J['grip']['hand'][s] = H
 sc = max(np.abs(d).max() for d, _ in D.values()) / 127; J['grip']['s'] = round(float(sc), 9)
