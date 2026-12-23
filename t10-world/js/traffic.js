@@ -15,7 +15,7 @@ export class Traffic {
   paint(c, col) { c.color = col; c.mat.userData.uniforms.uPaint.value.set(col); }
   remove(c) { c.gone = true; if (this.G.player.car === c) this.G.player.leave(); this.G.fx.douse(c); this.G.lights.drop(c.lt); c.obj.removeFromParent(); c.mat.dispose(); this.G.phys.dyn.delete(c); const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); }
   /** parked car -> living car */
-  lift(e) { const G = this.G; if (!G.items.all.has(e.id) || e.kind !== 'car') return e; G.items.remove(e); const c = this.make({ id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, ry: e.ry, rx: e.rx, rz: e.rz, color: e.color, s: e.s }); c.parked = true; c.keep = true; return c; }
+  lift(e) { const G = this.G; if (!G.items.all.has(e.id) || e.kind !== 'car') return e; G.items.remove(e); if (!e.made) G.edit.base[e.id] = { gone: 1 }; const c = this.make({ id: e.id, type: e.type, x: e.x, y: e.y, z: e.z, ry: e.ry, rx: e.rx, rz: e.rz, color: e.color, s: e.s }); c.parked = true; c.keep = true; return c; }
   /** climb on something T10 made: it drives like a car, flies or floats */
   adopt(e) {
     const G = this.G, r = e.lib.ride, z = e.lib.front !== 'x', c = { id: 'r' + e.id, kind: 'car', type: 'sedan', thing: e, zf: z, x: e.x, y: e.y, z: e.z, ry: z ? e.ry - Math.PI / 2 : e.ry, rx: 0, rz: 0, s: 1, speed: 0, color: '#fff', hp: 1, wh: 0, steer: 0, keep: true, parked: true, top: r.top || 20, boost: r.boost || 1, fly: !!r.fly, wet: !!r.water, crush: r.crush, stand: r.stand, seat: r.seat, hov: r.hov ?? (e.hover && !r.fly ? e.hover : 0), item: e };
