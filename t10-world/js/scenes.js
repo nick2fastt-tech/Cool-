@@ -46,7 +46,12 @@ class Stage {
 }
 function roadAt(G, x, z) { const N = G.world.N; let b = null; for (const q of G.world.segsNear(x, z, 40)) { const a = N[q.a], c = N[q.b], dx = c.x - a.x, dz = c.z - a.z, l2 = dx * dx + dz * dz || 1, l = Math.sqrt(l2), k = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2), X = a.x + dx * k, Z = a.z + dz * k, d = Math.hypot(X - x, Z - z) - Math.min(l, 60) * .05; if ((q.R.hw || 3) > 2 && (!b || d < b.d)) b = { d, x: X, z: Z, ux: dx / l, uz: dz / l, hw: q.R.hw || 4 }; } return b; }
 /** follows the street from a point: where am I after s metres */
-function along(G, x, z, ux, uz, s) { let h = 0; while (s > 0 && h++ < 60) { const d = Math.min(s, 3); x += ux * d; z += uz * d; s -= d; const q = roadAt(G, x, z); if (q && Math.hypot(q.x - x, q.z - z) < 7) { const k = q.ux * ux + q.uz * uz < 0 ? -1 : 1; x = lerp(x, q.x, .5); z = lerp(z, q.z, .5); ux = q.ux * k; uz = q.uz * k; } } return { x, z, ux, uz }; }
+const WAYS = new Map();
+function along(G, x, z, ux, uz, s) {
+  const k = [x.toFixed(1), z.toFixed(1), ux.toFixed(2), uz.toFixed(2)].join(); let w = WAYS.get(k); if (!w) { if (WAYS.size > 40) WAYS.clear(); WAYS.set(k, w = [{ x, z, ux, uz }]); }
+  const n = Math.floor(s / 3); while (w.length <= n + 1 && w.length < 160) { const o = w[w.length - 1], p = { x: o.x + o.ux * 3, z: o.z + o.uz * 3, ux: o.ux, uz: o.uz }, q = roadAt(G, p.x, p.z); if (q && Math.hypot(q.x - p.x, q.z - p.z) < 7) { const g = q.ux * p.ux + q.uz * p.uz < 0 ? -1 : 1; p.x = lerp(p.x, q.x, .5); p.z = lerp(p.z, q.z, .5); p.ux = q.ux * g; p.uz = q.uz * g; } w.push(p); }
+  const a = w[Math.min(n, w.length - 1)], b = w[Math.min(n + 1, w.length - 1)], f = clamp(s / 3 - n), X = lerp(a.ux, b.ux, f), Z = lerp(a.uz, b.uz, f), l = Math.hypot(X, Z) || 1; return { x: lerp(a.x, b.x, f), z: lerp(a.z, b.z, f), ux: X / l, uz: Z / l };
+}
 const many = (a, b) => LITE.on ? a : b, cheer = () => pick(['happy', 'jump', 'jacks', 'wave']), dance = () => pick(['macarena', 'charleston', 'salsa', 'robot', 'lambada', 'chicken']), SUM = 'summer clothes', GYM = 'gym clothes';
 const confetti = (G, p, n = 60, r = 3) => { for (const i of A(n)) { const c = new THREE.Color().setHSL(R(), .9, .55); G.fx.soft.add({ x: p.x + rr(-r, r), y: p.y + rr(1.6, 4.4), z: p.z + rr(-r, r), vx: rr(-1, 1), vy: rr(0, 2.5), vz: rr(-1, 1), life: rr(3, 6), s0: rr(.04, .07), c: [c.r, c.g, c.b], a: 1, type: 6, drag: 1.7, grav: 1.9, wind: .4, spin: rr(-8, 8), fo: 10 }); } }, blink = (G, p, c1 = [4, .2, .2], c2 = [.2, .4, 5]) => { const l = G.lights.add({ x: p.x, y: p.y + 1.8, z: p.z, r: 14, color: c1, k: 1 }); return { l, f: t => { l.color = (t * 2.6 | 0) % 2 ? c1 : c2; } }; };
 const COPS = (S, n, u, v, gun) => A(n).map(i => S.man(u + i * 1.1, v, { w: 'police', gun }));

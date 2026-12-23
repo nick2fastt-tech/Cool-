@@ -206,7 +206,7 @@ export class Fronts {
     const T = FU.uSg.value = new THREE.CanvasTexture(cv); T.colorSpace = THREE.SRGBColorSpace; T.anisotropy = 4; T.generateMipmaps = true; T.minFilter = THREE.LinearMipmapLinearFilter; yield;
     // the names of all streets, white on green, in one small picture
     const N = [...new Set(this.G.world.R.map(r => short(r.name)).filter(Boolean))], C = 8, w = 256, hh = 40, H2 = Math.ceil(N.length / C) * hh, c2 = document.createElement('canvas'); c2.width = w * C; c2.height = H2; const q = c2.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#000'; q.fillRect(0, 0, c2.width, H2); N.forEach((n, i) => { const X = (i % C) * w, Y = (i / C | 0) * hh; q.strokeStyle = '#fff'; q.lineWidth = 2; q.strokeRect(X + 4, Y + 3, w - 8, hh - 6); say(q, n, X + w / 2, Y + hh / 2 + 1, w - 26, 26); this.names.set(n, [X / (w * C), 1 - (Y + hh) / H2, -1 / C, -hh / H2]); }); yield;
-    const d = q.getImageData(0, 0, c2.width, H2).data, o = new Uint8Array(c2.width * H2); for (let r = 0; r < H2; r++) { const s0 = r * c2.width * 4, t0 = (H2 - 1 - r) * c2.width; for (let k = 0; k < c2.width; k++) o[t0 + k] = d[s0 + k * 4]; if (!(r % 200)) yield; } const T2 = FU.uNm.value = new THREE.DataTexture(o, c2.width, H2, THREE.RedFormat); T2.generateMipmaps = true; T2.minFilter = THREE.LinearMipmapLinearFilter; T2.magFilter = THREE.LinearFilter; T2.anisotropy = 4; T2.needsUpdate = true;
+    const W2 = c2.width, d = new Uint32Array(q.getImageData(0, 0, W2, H2).data.buffer), o = new Uint8Array(W2 * H2); for (let r = 0; r < H2; r++) { const s0 = r * W2, t0 = (H2 - 1 - r) * W2; for (let k = 0; k < W2; k++) o[t0 + k] = d[s0 + k]; if (!(r % 200)) yield; } const T2 = FU.uNm.value = new THREE.DataTexture(o, c2.width, H2, THREE.RedFormat); T2.generateMipmaps = true; T2.minFilter = THREE.LinearMipmapLinearFilter; T2.magFilter = THREE.LinearFilter; T2.anisotropy = 4; T2.needsUpdate = true;
   }
   mesh(max) {
     const g = new THREE.InstancedBufferGeometry(), u = new THREE.BoxGeometry(1, 1, 1); g.index = u.index; g.setAttribute('position', u.attributes.position); g.setAttribute('normal', u.attributes.normal); const at = (n, k) => { const q = new THREE.InstancedBufferAttribute(new Float32Array(max * k), k); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, q); return q; }; this.aA = at('aFc', 4); this.aQ = at('aFq', 4);
@@ -232,7 +232,9 @@ export class Fronts {
   /** a new building or a copy with a shop in it */
   add(B) { if (this.list && this.has(B) && !this.list.includes(B)) this.list.push(B); this.dirty = true; }
   texs() { return [FU.uSg.value, FU.uNm.value].filter(Boolean); }
-  *setup(d) { this.list = []; if (document.fonts) yield document.fonts.load('40px T10').catch(() => { }); yield* this.paint(); this.mesh(this.G.tier.hi ? 5200 : 3200); for (const B of this.G.bld.list) if (this.has(B)) { this.list.push(B); if (!B.gone) this.of(B); yield; } yield* furniture(this.G, d); }
+  *setup(d) { this.list = []; if (document.fonts) yield document.fonts.load('40px T10').catch(() => { }); yield* this.paint(); this.mesh(this.G.tier.hi ? 5200 : 3200); const at = d?.p || this.G.spawn, R = this.G.tier.hi ? 540 : 320; this.later = []; for (const B of this.G.bld.list) if (this.has(B)) { this.list.push(B); if (B.gone) continue; if (Math.hypot(B.x - at.x, B.z - at.z) - B.r > R) { this.later.push(B); continue; } this.of(B); yield; } yield* furniture(this.G, d); }
+  /** the fronts far away: made quietly while you already play */
+  *rest() { for (const B of this.later || []) { if (!B.gone && !B.free) this.of(B); yield; } this.later = null; }
 }
 // ------------------------------------------------------------------ street furniture
 const SH = { Street: 'St', Avenue: 'Ave', Road: 'Rd', Place: 'Pl', Boulevard: 'Blvd', Parkway: 'Pkwy', Terrace: 'Ter', Drive: 'Dr', Lane: 'Ln', Court: 'Ct', Square: 'Sq', Circle: 'Cir', Highway: 'Hwy' };

@@ -229,6 +229,8 @@ ${o.flight || ''}
 }
 // ------------------------------------------------------------------ one big buffer, many pieces: only what can be seen is drawn, in one call
 export const eye = { f: new THREE.Frustum(), p: V3(), d: V3(), n: 0 };
+/** where all pieces are and how big, as plain numbers: quick to go through */
+const PL = new Float64Array(20), flat = L => { const F = L.F = new Float32Array(L.length * 5); for (let i = 0, j = 0; i < L.length; i++, j += 5) { const q = L[i]; F[j] = q.x; F[j + 1] = q.y; F[j + 2] = q.z; F[j + 3] = q.r; F[j + 4] = q.far ?? -1; } return F; };
 export class Ranged extends THREE.Mesh {
   /** parts: [{s: first index, n: count, x, y, z, r: sphere, far?: metres, near?: metres}] in buffer order */
   constructor(geo, mat, parts) { super(geo, mat); this.parts = parts; const n = Math.max(parts.length * 2, 4096); this.isBatchedMesh = true; this._multiDrawInstances = null; this._multiDrawStarts = new Int32Array(n); this._multiDrawCounts = new Int32Array(n); this._multiDrawCount = 0; this._matricesTexture = this._indirectTexture = this._colorsTexture = this.colorTexture = null; this.frustumCulled = false; this.matrixAutoUpdate = false; this.B = geo.index.array.BYTES_PER_ELEMENT; this.tris = 0; }
@@ -236,7 +238,15 @@ export class Ranged extends THREE.Mesh {
   /** can this sphere be seen? */
   see(q, P, p, far) { if (q.off || !q.n) return false; const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), e = d - q.r; if (e > (q.far ?? far)) return false; if (e > 0) for (let i = 0; i < 5; i++) { const n = P[i].normal; if (n.x * q.x + n.y * q.y + n.z * q.z + P[i].constant < -q.r) return false; } return true; }
   /** f: frustum, p: where from, far: metres. a part with a list `l` stands for all of them until one changes (mixed) */
-  cull(f, p, far = 1e9) { let a = 0, t = 0; const P = f.planes; for (const q of this.parts) if (this.see(q, P, p, far)) { if (q.mixed) { for (const k of q.l) if (this.see(k, P, p, far)) { a = this.put(a, k.s, k.n); t += k.n; } } else { a = this.put(a, q.s, q.n); t += q.n; } } return this.done(a, t); }
+  cull(f, p, far = 1e9) {
+    let a = 0, t = 0; const P = f.planes, L = this.parts, F = L.F?.length === L.length * 5 ? L.F : flat(L), px = p.x, py = p.y, pz = p.z, n = L.length; for (let i = 0; i < 5; i++) { const q = P[i], v = q.normal; PL[i * 4] = v.x; PL[i * 4 + 1] = v.y; PL[i * 4 + 2] = v.z; PL[i * 4 + 3] = q.constant; }
+    next: for (let i = 0, j = 0; i < n; i++, j += 5) {
+      const x = F[j], y = F[j + 1], z = F[j + 2], r = F[j + 3], w = F[j + 4], R = (w < 0 ? far : w) + r, dx = x - px, dy = y - py, dz = z - pz, d = dx * dx + dy * dy + dz * dz; if (d > R * R) continue;
+      if (d > r * r) for (let k = 0; k < 20; k += 4) if (PL[k] * x + PL[k + 1] * y + PL[k + 2] * z + PL[k + 3] < -r) continue next;
+      const q = L[i]; if (q.off || !q.n) continue; if (q.mixed) { for (const k of q.l) if (this.see(k, P, p, far)) { a = this.put(a, k.s, k.n); t += k.n; } } else { a = this.put(a, q.s, q.n); t += q.n; }
+    }
+    return this.done(a, t);
+  }
   /** what the sun sees in one square of its map */
   cast(sh, b, far) { let a = 0, t = 0; const ok = q => !q.off && q.n && sh.has(b, q.x, q.y, q.z, q.r) && Math.hypot(q.x - b.c.x, q.z - b.c.z) < far + q.r; for (const q of this.parts) if (ok(q)) { if (q.mixed) { for (const k of q.l) if (ok(k)) { a = this.put(a, k.s, k.n); t += k.n; } } else { a = this.put(a, q.s, q.n); t += q.n; } } return this.done(a, t); }
   done(a, t) { this._multiDrawCount = a; this.visible = a > 0 && !this.hid; this.tris = t / 3; return this; }
@@ -253,7 +263,7 @@ export class Stock {
   *fill(groups) { for (const l of groups) { yield; const G = { s: this.ni, n: 0, l: [], x: 0, y: 0, z: 0, r: 0 }; for (const [o, d] of l) { if (!d.ni) continue; this.write(d, this.nv, this.ni); const p = this.part(d, this.ni); p.g = G; G.l.push(p); this.slots.set(o, { v: this.nv, nv: d.nv, i: this.ni, ni: d.ni, p }); this.nv += d.nv; this.ni += d.ni; G.n += d.ni; } if (!G.l.length) continue; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (const q of G.l) { x0 = Math.min(x0, q.x - q.r); x1 = Math.max(x1, q.x + q.r); y0 = Math.min(y0, q.y - q.r); y1 = Math.max(y1, q.y + q.r); z0 = Math.min(z0, q.z - q.r); z1 = Math.max(z1, q.z + q.r); } G.x = (x0 + x1) / 2; G.y = (y0 + y1) / 2; G.z = (z0 + z1) / 2; G.r = 0; for (const q of G.l) G.r = Math.max(G.r, Math.hypot(q.x - G.x, q.y - G.y, q.z - G.z) + q.r); this.mesh.parts.push(G); } for (const k in this.at) this.g.attributes[k].needsUpdate = true; this.g.index.needsUpdate = true; }
   /** new shape for one owner (null: not drawn) */
   set(o, d) {
-    let s = this.slots.get(o); if (!d || !d.ni) { if (s) { s.p.off = true; const g = s.p.g; if (g) { g.mixed = true; g.off = g.l.every(q => q.off); } } return; } if (s && s.nv === d.nv && s.ni === d.ni) { this.write(d, s.v, s.i); const p = this.part(d, s.i), g = s.p.g, off = s.p.off; Object.assign(s.p, p, { off: false }); if (g) { if (off) { g.mixed = g.l.some(q => q.off); g.off = false; } const e = Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z) + p.r; if (e > g.r) g.r = e; } return; }
+    this.mesh.parts.F = null; let s = this.slots.get(o); if (!d || !d.ni) { if (s) { s.p.off = true; const g = s.p.g; if (g) { g.mixed = true; g.off = g.l.every(q => q.off); } } return; } if (s && s.nv === d.nv && s.ni === d.ni) { this.write(d, s.v, s.i); const p = this.part(d, s.i), g = s.p.g, off = s.p.off; Object.assign(s.p, p, { off: false }); if (g) { if (off) { g.mixed = g.l.some(q => q.off); g.off = false; } const e = Math.hypot(p.x - g.x, p.y - g.y, p.z - g.z) + p.r; if (e > g.r) g.r = e; } return; }
     if (s) { s.p.off = true; if (s.p.g) s.p.g.mixed = true; else this.mesh.parts.splice(this.mesh.parts.indexOf(s.p), 1); } if (this.nv + d.nv > this.g.attributes.position.count || this.ni + d.ni > this.g.index.count) this.grow(d); this.write(d, this.nv, this.ni); const p = this.part(d, this.ni); this.mesh.parts.push(p); this.slots.set(o, { v: this.nv, nv: d.nv, i: this.ni, ni: d.ni, p }); this.nv += d.nv; this.ni += d.ni;
   }
   grow(d) { const o = this.g, g = this.g = new THREE.BufferGeometry(), nv = Math.ceil((this.nv + d.nv) * 1.4), ni = Math.ceil((this.ni + d.ni) * 1.4); for (const k in this.at) { const a = new this.at[k][0](nv * this.at[k][1]); a.set(o.attributes[k].array.subarray(0, this.nv * this.at[k][1])); g.setAttribute(k, new THREE.BufferAttribute(a, this.at[k][1], !!this.at[k][2])); g.attributes[k].needsUpdate = true; } const I = new Uint32Array(ni); I.set(o.index.array.subarray(0, this.ni)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.index.needsUpdate = true; g.boundingSphere = o.boundingSphere; for (const m of [this.mesh, ...this.copies]) { m.geometry = g; const k = m.parts.length + 4096; if (m._multiDrawStarts.length < k) { m._multiDrawStarts = new Int32Array(k); m._multiDrawCounts = new Int32Array(k); } } o.dispose(); }
