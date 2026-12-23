@@ -1,5 +1,5 @@
 // 100,000 different people, blended from real body data the moment they are needed.
-import { THREE, V3, get, tex, rng, clamp, lerp, TAU, damp } from './util.js';
+import { ahead, THREE, V3, get, tex, rng, clamp, lerp, TAU, damp } from './util.js';
 import { patch, U } from './mat.js';
 export const PEOPLE = 100000;
 const S16 = 1e-4, FACEKEYS = ['headFat', 'headOval', 'headRound', 'headSquare', 'headLong', 'headWide', 'noseWide', 'noseLong', 'noseDeep', 'noseHump', 'noseUp', 'nostrils', 'lipLow', 'lipUp', 'mouthWide', 'mouthDown', 'eyeBig', 'eyeSlant', 'eyeApart', 'chinWide', 'chinLong', 'chinOut', 'jaw', 'cheekBone', 'cheekFull', 'brow', 'ears'];
@@ -48,6 +48,8 @@ export class Humans {
     for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) };
     this.clips.idle = this.clips.stand; this.fps = am.fps; this.hip = am.hip; this.mats = new Map();
   }
+  /** quietly downloads everybody's clothes and skins, so new people show up at once */
+  async warm() { const l = [...this.meta.files || []], go = async () => { while (l.length) await ahead(`humans/tex/${l.shift()}.webp`); }; await Promise.all([go(), go(), go()]); }
   tx(n, max) { return tex(`humans/tex/${n}.webp`, { max: max || this.tier.ptex }); }
   /** blended geometry of one part for one body */
   part(name, t, m, hide, under) {

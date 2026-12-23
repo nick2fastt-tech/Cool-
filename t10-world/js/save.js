@@ -1,19 +1,50 @@
 // The world stays the way you left it.
-const KEY = 't10-world-1';
+const KEY = 't10-world-1', DEV = Math.random().toString(36).slice(2), nap = ms => new Promise(f => setTimeout(f, ms));
+const pack = async s => { const b = new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(t); };
+const unpack = t => new Response(new Blob([Uint8Array.from(atob(t), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+/** On claude.ai the world also belongs to the player's account: phone and computer open the same one. Elsewhere this does nothing. */
+class Cloud {
+  constructor() { this.first = this.open().catch(() => null); }
+  async open() {
+    if (!window.claude?.use) return null; const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]), id = db && await user?.id?.(); if (!id) return null; const ref = db.doc(`data/users/${id}/world`); this.old = db.doc(`data/users/${id}/world-before`);
+    return new Promise(done => ref.onSnapshot(s => { if (s.metadata.fromCache || s.metadata.hasPendingWrites) return; const d = s.exists ? s.data() : null; if (!this.ref) { this.ref = ref; done(d); } else if (d && d.dev !== DEV) { this.other = d; this.news?.(); } }, () => { this.ref = null; done(null); }));
+  }
+  /** one write at a time, always the latest world */
+  put(o) { this.want = o; return this.q ||= (async () => { let n = 0; while (this.want && this.ref) { const w = this.want; this.want = null; try { await this.ref.set(w); n = 0; } catch (e) { console.warn('account save', e?.code); if (e?.code === 'unavailable' && !n++) { await nap(1200 + Math.random() * 800); this.want ||= w; } } } this.q = null; })(); }
+}
+const cloud = new Cloud(), world = async d => { if (!d?.z && !d?.j) return null; try { return JSON.parse(d.j || await unpack(d.z)); } catch { return undefined; } };
+/** what counts as a change of the world: not the clock, not people walking by */
+const far = v => Math.round(v / 4), sign = d => { const p = d.p; return JSON.stringify([far(p.x), far(p.z), p.s, p.sp, p.j, p.fly, p.god, p.inv, p.gh, p.first, p.look, p.t, d.c.real, d.c.rate, d.w, d.sk, d.g, d.sn, d.se, d.wy, d.lk, d.lc, d.still, d.sp, d.cr, d.tr, d.b, d.bulk, d.bl, d.it, d.th.map(t => [t.id, t.n, far(t.p[0]), far(t.p[2]), t.s, t.l, t.t, t.h, t.fz]), d.n.map(n => [n.seed, n.s, n.zo, n.look, n.st === 'dead']), d.vh.map(c => [c.i, c.c, c.s, c.look])]); };
 export class Save {
-  constructor(G) { this.G = G; this.t = 0; this.off = false; addEventListener('pagehide', () => this.now()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.now(); }); setInterval(() => this.now(), 20000); }
+  constructor(G) {
+    this.G = G; this.off = false; this.at = 0; this.sent = -1e9; this.input = this.back = performance.now(); addEventListener('pagehide', () => this.now(true)); setInterval(() => { if (!document.hidden) this.now(); }, 20000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.now(true); else { this.back = performance.now(); this.newer(); } });
+    for (const k of ['pointerdown', 'pointermove', 'keydown']) addEventListener(k, () => { const t = performance.now(); if (t - this.input > 60000) this.newer(); this.input = t; }, true); cloud.news = () => { if (performance.now() - this.back < 8000) this.newer(); };
+  }
+  /** somebody comes back here after playing on another device: go on with that world */
+  newer() { if (this.off || !cloud.other || cloud.other.at <= this.at) return; this.off = true; this.G.fade(() => location.reload()); }
+  /** the latest world, from this browser or from the account */
+  async first() {
+    const mine = Save.read(), t = window.claude?.use ? await Promise.race([cloud.first, nap(9000).then(() => 0)]) : null; let d = mine; if (t === 0) cloud.first.then(o => { if (!o || o.at <= this.at) return; if (!this.G.playing) { cloud.other = o; this.newer(); } else cloud.old.set({ ...o }).catch(() => { }); });
+    this.dirty = !!mine; if (t && t.at > (mine?.at || 0)) { const w = await world(t); if (w !== undefined) { d = w; this.dirty = false; this.at = t.at; } } if (d) this.at = d.at; return d;
+  }
+  /** remembers how the world looks when it starts */
+  base() { this.k = sign(this.data()); }
   static read() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
   soon() { clearTimeout(this.to); this.to = setTimeout(() => this.now(), 1500); }
   data() {
     const G = this.G, P = G.player, E = G.edit, f = v => +(+v).toFixed(2), I = G.items; const made = []; for (const e of I.all.values()) if (e.made) made.push({ i: e.id, t: e.type, x: f(e.x), y: f(e.y), z: f(e.z), r: f(e.ry), s: f(e.s), h: e.sy && e.sy !== 1 ? f(e.sy) : undefined, c: e.color });
     const look = l => l && Object.keys(l).length ? l : undefined;
-    return { v: 1, at: Date.now(), p: { x: f(P.p.x), y: f(P.p.y), z: f(P.p.z), cy: f(P.cy), f: f(P.face), s: f(P.scale), sp: P.speed, j: P.jump, fly: P.flyLock || undefined, god: P.god || undefined, inv: P.invisible || undefined, gh: P.ghost || undefined, d: f(P.dist), first: P.first || undefined, look: look(P.look2 || P.look?.mat || P.look?.color ? P.look : null), t: { ...P.t, m: P.t.m } },
+    return { v: 1, at: this.at, p: { x: f(P.p.x), y: f(P.p.y), z: f(P.p.z), cy: f(P.cy), f: f(P.face), s: f(P.scale), sp: P.speed, j: P.jump, fly: P.flyLock || undefined, god: P.god || undefined, inv: P.invisible || undefined, gh: P.ghost || undefined, d: f(P.dist), first: P.first || undefined, look: look(P.look2 || P.look?.mat || P.look?.color ? P.look : null), t: { ...P.t, m: P.t.m } },
       c: { real: G.clock.real, ms: G.clock.ms, rate: G.clock.rate, to: G.clock.to }, w: G.sky.target, sk: G.events.tint.getHex(), g: G.gravity, sn: G.events.snowSet, se: G.season, wy: f(G.waterY), lk: G.lampK, lc: G.lampCol, still: G.still || undefined, sp: G.speed, cr: [G.crowd.on, G.crowd.empty, G.crowd.dens], tr: [G.traffic.on, G.traffic.max / G.tier.cars],
       b: E.base, bulk: E.bulk, hr: 1, th: [...G.things.list.filter(e => e.hero), ...G.things.list.filter(e => !e.hero && (!e.noSave || e.riding)).slice(-400)].map(e => ({ ...G.things.save(e), fz: e.frozen || undefined, hr: e.hero ? 1 : undefined })), it: made.slice(-900), bl: G.bld.list.filter(b => b.made && !b.gone).map(b => ({ i: b.id, sd: b.seed, fe: b.fe, g: b.g, P: b.P.map(q => q.map(f)), h: f(b.h), st: b.style, col: b.col, layer: b.layer, look: look(b.look), roof: b.roof, trim: b.trim, rcol: b.rcol, g0: f(b.g0), g1: f(b.g1), o: b.obj ? [b.obj.position.x, b.obj.position.y, b.obj.position.z, b.obj.rotation.y].map(f) : undefined, k: b.k })),
       n: G.crowd.list.filter(n => n.keep && n.state !== 'fall').slice(G.tier.hi ? -140 : -80).map(n => ({ x: f(n.p.x), z: f(n.p.z), y: f(n.p.y), r: f(n.ry), s: f(n.s), seed: n.seed, t: n.t, st: ['fight', 'goto', 'flee', 'fall'].includes(n.state) ? 'walk' : n.state, cl: n.clip, zo: n.zombie || undefined, look: look(n.look), im: n.immortal || undefined, me: n.clone || undefined, stt: n.statue || undefined })), vh: G.traffic.list.filter(c => !c.ai && c.keep && !c.thing).slice(-50).map(c => ({ i: c.id, t: c.type, x: f(c.x), y: f(c.y), z: f(c.z), r: f(c.ry), s: f(c.s), c: c.color, fly: c.fly || undefined, top: c.top, boost: c.boost, wr: c.wreck || undefined, fl: c.float || undefined, sp: c.spin || undefined, look: look(c.look), acc: c.acc, fp: c.flipped || undefined, rx: f(c.rx), mine: c === P.car || c === P.lastCar || undefined })) };
   }
-  now() { if (this.off || !this.G.ready) return; try { localStorage.setItem(KEY, JSON.stringify(this.data())); } catch (e) { console.warn('save', e); } }
-  reset() { this.off = true; try { localStorage.removeItem(KEY); } catch { } this.G.fade(() => location.reload()); }
+  now(leaving) {
+    if (this.off || !this.G.ready) return; const d = this.data(), k = sign(d), t = performance.now(); if (k !== this.k) { this.k = k; this.at = d.at = Date.now(); this.dirty = true; } const s = JSON.stringify(d); try { localStorage.setItem(KEY, s); } catch (e) { console.warn('save', e); }
+    if (!cloud.ref || !this.dirty || !leaving && t - this.sent < 12000) return; this.dirty = false; this.sent = t; const o = { at: d.at, dev: DEV }; if (leaving && s.length < 2e5) cloud.put({ ...o, j: s }); else pack(s).then(z => { if (z.length < 25e4) cloud.put({ ...o, z }); }).catch(e => console.warn('save', e));
+  }
+  async reset() { this.off = true; try { localStorage.removeItem(KEY); } catch { } if (cloud.ref) await Promise.race([cloud.put({ at: Date.now(), dev: DEV, z: '' }), nap(3000)]); this.G.fade(() => location.reload()); }
   /** puts everything back */
   async load(d) {
     const G = this.G, P = G.player, E = G.edit, I = G.items; if (!d || d.v !== 1) return false; const p = d.p; try { P.t = { ...P.t, ...p.t }; P.scale = p.s || 1; P.speed = p.sp || 1; P.jump = p.j || 1; P.god = p.god; P.invisible = p.inv; P.ghost = p.gh; if (p.fly) P.fly = P.flyLock = true; P.first = !!p.first; P.cy = p.cy; P.face = p.f; P.p.set(p.x, p.y, p.z); } catch (e) { console.warn(e); }

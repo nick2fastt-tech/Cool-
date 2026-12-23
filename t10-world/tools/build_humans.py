@@ -351,5 +351,5 @@ meta['player'] = {k: v for k, v in PLAYER.items() if v}
 if 'preview' in sys.argv:
     import pickle; pickle.dump(dict(meta=meta, RB=RB, RM=RM, VT=VT, F=bodyF), open(OUT + '/../human_preview.pkl', 'wb'))
 for e in meta['parts'].values(): e.pop('_up', 0); e.pop('_p0', 0)
-open(OUT + '/humans.bin', 'wb').write(blob); json.dump(meta, open(OUT + '/humans.json', 'w'), separators=(',', ':'))
+open(OUT + '/humans.bin', 'wb').write(blob); meta['files'] = sorted(os.path.basename(p)[:-5] for p in glob.glob(OUT + '/tex/*.webp')); json.dump(meta, open(OUT + '/humans.json', 'w'), separators=(',', ':'))
 print('bin', len(blob), 'json', os.path.getsize(OUT + '/humans.json'), 'tex', sum(os.path.getsize(p) for p in glob.glob(OUT + '/tex/*')), len(layers), 'layers')

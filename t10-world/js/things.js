@@ -1,5 +1,5 @@
 // Everything T10 has made: models, light, fire, motion, and simple solid physics.
-import { THREE, V3, clamp, lerp, damp, angDiff, TAU, BASE } from './util.js';
+import { pull, THREE, V3, clamp, lerp, damp, angDiff, TAU, BASE } from './util.js';
 import { patch, dup, setLook, LOOKS } from './mat.js';
 import { LIB, SYN, build, thingMat, b, c, s, t, ico } from './lib.js';
 import { railAt, TRACK } from './lib2.js';
@@ -8,7 +8,7 @@ const R = Math.random, rr = (a, z) => a + (z - a) * R(), Y = V3(0, 1, 0), Q = ne
 export class Things {
   constructor(G) { this.G = G; this.list = []; this.nid = 0; this.geo = new Map(); this.glb = new Map(); this.ld = new GLTFLoader(); this.ld.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'plain images' }; }); /* strict pages do not let scripts fetch blob: links */ this.base = thingMat(); this.t = 0; this.portals = []; }
   geom(name) { if (!this.geo.has(name)) this.geo.set(name, build(LIB[name].f())); return this.geo.get(name); }
-  async file(f) { if (!this.glb.has(f)) this.glb.set(f, this.ld.loadAsync(BASE + 'models/props/' + f + '.glb').then(g => { g.scene.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(g.scene); g.scene.position.y -= bx.min.y; g.box = bx; g.scene.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; const q = m.material; q.side = q.transparent || q.alphaTest ? THREE.DoubleSide : q.side; if (q.transparent) { q.transparent = false; q.alphaTest = .5; } patch(q, { key: 'glb', wet: .8, snow: .9 }); } }); return g; })); return this.glb.get(f); }
+  async file(f) { if (!this.glb.has(f)) this.glb.set(f, pull(`models/props/${f}.glb`, 'arrayBuffer').catch(e => { this.glb.delete(f); throw e; }).then(b => this.ld.parseAsync(b, BASE + 'models/props/')).then(g => { g.scene.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(g.scene); g.scene.position.y -= bx.min.y; g.box = bx; g.scene.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; const q = m.material; q.side = q.transparent || q.alphaTest ? THREE.DoubleSide : q.side; if (q.transparent) { q.transparent = false; q.alphaTest = .5; } patch(q, { key: 'glb', wet: .8, snow: .9 }); } }); return g; })); return this.glb.get(f); }
   /** o: {type, x,y,z, ry, s, look, text, parts, id, item} */
   make(o) {
     const G = this.G, lib = LIB[o.type] || {}, e = { id: o.id || 'm' + Date.now().toString(36) + this.nid++, kind: 'thing', type: o.type, lib, x: o.x, z: o.z, y: o.y ?? 0, ry: o.ry || 0, rx: o.rx || 0, rz: o.rz || 0, s: o.s || 1, sx: o.sx || 1, sy: o.sy || 1, sz: o.sz || 1, look: o.look ? { ...o.look } : lib.look ? { ...lib.look } : null, text: o.text, parts: o.parts, name: o.name, spin: o.spin ?? lib.spin ?? 0, hover: o.hover ?? lib.hover ?? 0, v: V3(), w: V3(), awake: false, born: this.t, noRain: o.noRain };

@@ -16,16 +16,24 @@ export function rng(seed) {                                    // fast, well-mix
 export const hash = (x, y = 0) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 export const BASE = new URL('../assets/', import.meta.url).href;
 export const prog = { total: 0, done: 0, on: null };
-export async function get(path, type = 'arrayBuffer') {
-  prog.total++; const r = await fetch(BASE + path); if (!r.ok) throw new Error(path + ' ' + r.status); const d = await r[type](); prog.done++; prog.on?.(prog.done / prog.total); return d;
+/** made by tools/make_web.py: there the 3D data travels as text */
+const PACK = document.documentElement.dataset.pack !== undefined;
+/** downloads one file; a bad connection gets four chances */
+export async function pull(path, type, o) {
+  if (PACK && /\.(bin|glb)$/.test(path)) { const l = await pull(path + '.json', 'json', o), z = new Blob(l.map(t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return b; })); return new Response(z.stream().pipeThrough(new DecompressionStream('gzip')))[type](); }
+  for (let i = 0; ; i++) { try { const r = await fetch(BASE + path, o); if (!r.ok) throw new Error(path + ' ' + r.status); return await r[type](); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 500 * 3 ** i)); } }
 }
+export async function get(path, type = 'arrayBuffer') { prog.total++; const d = await pull(path, type); prog.done++; prog.on?.(prog.done / prog.total); return d; }
+const BC = new Map();
+/** fetches a picture before anybody needs it */
+export const ahead = path => { if (!BC.has(path)) BC.set(path, pull(path, 'blob', { priority: 'low' }).catch(() => { BC.delete(path); })); return BC.get(path); };
 const TC = new Map(); let ANISO = 4, MAXT = 4096;
 export const texSettings = (aniso, max) => { ANISO = aniso; MAXT = max; };
 export function tex(path, { srgb = true, repeat = false, max = MAXT } = {}) {
   const k = path + srgb + repeat; if (TC.has(k)) return TC.get(k);
   const t = new THREE.Texture(); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = ANISO; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; TC.set(k, t);
   t.ready = (async () => {
-    const b = await (await fetch(BASE + path)).blob(); let im = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const b = await BC.get(path) || await pull(path, 'blob'); let im = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const s = Math.max(im.width, im.height); if (s > max) im = await createImageBitmap(b, { resizeWidth: im.width * max / s, resizeHeight: im.height * max / s, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     t.image = im; t.needsUpdate = true; return t;
   })(); t.ready.catch(e => console.warn('texture', path, e)); return t;
