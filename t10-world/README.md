@@ -8,8 +8,8 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Every building opens: apartments with furniture and neighbours, stairs and lifts, shops with goods.
 - City buses on four routes that stop, open their doors and take you along.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp, things tumble and stack.
-- Arms, legs, heads and eyes can come off, wounds bleed where they are, and there are 21 ways to die.
-- The dead: an illness with fever, coughing and pale skin that spreads from person to person, and zombies that eat people.
+- Arms, legs, heads and eyes can come off, wounds bleed and spurt with the heartbeat exactly where they are, and there are 21 ways to die.
+- The dead: an illness with fever, coughing and pale skin that spreads from person to person. Zombies bite right on the skin and pull until it tears, keep apart from each other while they eat, and somebody they leave behind stands up again two to three minutes later.
 - 15 creatures: aliens, bigfoot, yeti, werewolf, mothman, trolls and more.
 - 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
 - Hundreds of T10 commands: [COMMANDS.md](COMMANDS.md).

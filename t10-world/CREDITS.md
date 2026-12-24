@@ -12,6 +12,7 @@ T10-World is built with the work below. Everything was converted, resized, recol
 - CC BY 4.0: Elvaerwyn "elvs" (T-shirt, hooded jacket, tank shirt, shorts, skinny pants, braided hair), punkduck (classic jeans), Mindfront (knitted sweater, trousers) – https://creativecommons.org/licenses/by/4.0/
 - CC BY 3.0: punkduck (tight jeans, running shoes) – https://creativecommons.org/licenses/by/3.0/
 - CC BY: culturalibre (sneakers)
+- Made for this game from the pieces above: loose T-shirt, baggy jeans, black running shoes, rounded afro
 - All of these come from the MakeHuman community asset repository – http://www.makehumancommunity.org/clothes.html
 - Movement: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 

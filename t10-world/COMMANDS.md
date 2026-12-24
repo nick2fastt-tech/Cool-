@@ -1,6 +1,6 @@
 # Things to say
 
-Say or type **T10** and then any of these. All 765 sentences below and the 183 new things were tried in the game. They are examples: other words, numbers, colours and names work too, and sentences can be joined with "and" or "then".
+Say or type **T10** and then any of these. All 779 sentences below and the 183 new things were tried in the game. They are examples: other words, numbers, colours and names work too, and sentences can be joined with "and" or "then".
 
 ## Powers and moves
 
@@ -51,6 +51,10 @@ burrito, nachos, chips, bagel, pretzel, pie, cake slice, waffle, bacon, breakfas
 ## Never die
 
 `make me immortal` · `make myself immortal` · `i can't die` · `god mode` · `i am invincible` · `let me live forever` · `make me mortal again` · `turn off god mode` · `make him immortal` · `make everyone immortal` · `make them mortal`
+
+## Restaurants and new clothes
+
+`take me to KFC` · `go to McDonald's` · `bring me to a mickey d's` · `go to kentucky fried chicken` · `I want KFC` · `eat McDonald's` · `build a McDonald's` · `spawn a KFC` · `delete the KFC` · `put on a black t shirt` · `wear baggy jeans` · `give me black asics` · `wear red asics` · `give me a round afro`
 
 ## Zombies and sickness
 
