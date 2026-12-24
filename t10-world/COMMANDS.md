@@ -1,6 +1,6 @@
 # Things to say
 
-Say or type **T10** and then any of these. All 802 sentences below and the 183 new things were tried in the game. They are examples: other words, numbers, colours and names work too, and sentences can be joined with "and" or "then".
+Say or type **T10** and then any of these. All 911 sentences below and the 183 new things were tried in the game. They are examples: other words, numbers, colours and names work too, and sentences can be joined with "and" or "then".
 
 ## Powers and moves
 
@@ -55,6 +55,22 @@ burrito, nachos, chips, bagel, pretzel, pie, cake slice, waffle, bacon, breakfas
 ## Restaurants and new clothes
 
 `take me to KFC` · `go to McDonald's` · `bring me to a mickey d's` · `go to kentucky fried chicken` · `I want KFC` · `eat McDonald's` · `build a McDonald's` · `spawn a KFC` · `delete the KFC` · `put on a black t shirt` · `wear baggy jeans` · `give me black asics` · `wear red asics` · `give me a round afro`
+
+## Clothes and hair of other people
+
+`make her wear a red summer dress` · `make her wear a long dress` · `give her a floral dress` · `make her wear a cardigan` · `make her wear a black skirt` · `make her wear a long skirt` · `make her wear a plaid shirt` · `make her wear bell bottoms` · `make her wear a pantsuit` · `make her wear a christmas sweater` · `make her wear a pink polka hoodie` · `make him wear a dress` · `make him wear a plaid hoodie` · `make her wear flats` · `make him wear boots` · `make her wear blue jeans` · `wear a black hoodie` · `wear a dress` · `make everyone wear red dresses` · `make him wear a black suit` · `make her wear a black suit` · `make her wear a black hoodie` · `give her a black hoodie` · `put her in a black hoodie` · `make the woman wear a black hoodie` · `dress her in a red dress` · `have her wear a red dress` · `make everyone wear hoodies` · `make her hair blue` · `make his hair blue` · `dye her hair red` · `turn his hair green` · `make her shirt green` · `make his shirt red` · `make her dress red` · `make his pants blue` · `change her shoes to red` · `make his shoes green` · `make her skirt blue` · `make everyones shirts red` · `make my hair blue` · `make my shirt red` · `make him get up` · `make her stand up` · `make her feet bigger` · `give her a red dress` · `give her a gun` · `turn her into a giant` · `duplicate her` · `give her a car` · `make her car fly` · `tell her to dance` · `make her say hello` · `make her fight me` · `tell him to sit down and relax` · `take off her shoes` · `make her walk`
+
+## Shoes, socks and feet
+
+Sizes go from 7.5 to 12 for men and from 5.5 to 11.5 for women. Bare feet get dirty outside.
+
+`make her barefoot` · `take off his shoes` · `take off his shoes and socks` · `take her socks off` · `put her shoes back on` · `give her a pedicure` · `give her french tips on her toes` · `paint her toenails red` · `remove her nail polish` · `make her feet size 11` · `make his feet size 7` · `make her feet dirty` · `wash her feet` · `take off her socks and shoes` · `take off everyones shoes and socks` · `make everyone barefoot` · `spawn a barefoot woman` · `spawn 3 barefoot men` · `take off my shoes` · `make me barefoot` · `put my shoes back on` · `make her wear white socks`
+
+## Sit, relax, walk
+
+Somebody who sits takes the shoes and socks off by hand. Without a chair nearby people sit on the ground.
+
+`make her relax` · `make him relax` · `let her relax her feet` · `make them relax` · `make her dance` · `make him sit` · `make her sit down` · `make them sit` · `make him stand up` · `make everyone sit` · `make her get up` · `make her stand still` · `make her run` · `make her run away` · `make her sit` · `make her jump` · `make her swim` · `make her fall down` · `make her bow` · `make her clap` · `make her follow me` · `make her fly` · `make her bigger` · `make her tiny` · `make her invisible` · `make her 10 feet tall` · `make her come here` · `make her wave` · `make her moonwalk` · `make her immortal`
 
 ## Zombies and sickness
 

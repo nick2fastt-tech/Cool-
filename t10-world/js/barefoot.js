@@ -1,9 +1,10 @@
 // What you can say about shoes, socks, feet and nail polish.
 import { clamp } from './util.js';
 import { RANGE, PEDI, onFeet } from './feet.js';
-import { OUTFITS, wearOf } from './humans.js';
+import { OUTFITS, wearOf, traits } from './humans.js';
 import { color, outfit } from './words.js';
 import { who } from './dark.js';
+import { phrase } from './t10.js';
 import { unwind, putBack } from './relax.js';
 const X = s => new RegExp('^(?:' + s + ')$'), WHO = "(him|her|them all|them|everyone|everybody|all of them|that .+?|this .+?|the .+?|those .+?|all .+?|all the .+?|a person|someone|somebody|people|me)", OWN = "(my|his|her|their|everyone'?s?|everybody'?s?|that .+?|this .+?|the .+?'?s?|those .+?|all .+?)", SHOE = '(?:shoes?|sneakers?|trainers|boots?|kicks|high ?tops|footwear|heels|loafers)', SOCK = '(?:socks?)', pick = l => l[Math.random() * l.length | 0];
 const whom = (T, w) => { w = (w || 'him').replace(/'s?$/, ''); return /^(my|me|myself)$/.test(w) ? [T.G.player] : who(T, w === 'his' ? 'him' : w === 'their' ? 'them' : w); };
@@ -19,9 +20,23 @@ const bare = (T, l, all) => { const sit = l.filter(n => n.state === 'sit' && n.s
 const paint = s => { const w = s.split(' '); let c = null; for (let i = 0; i < w.length && !c; i++) c = color(w, i); const f = /french|tips?\b/.test(s); return [f ? 2 : 1, c?.hex || (f ? '#f7f5f1' : pick(PEDI)[1])]; };
 const NUM = { five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }, UN = '(?:make |let |have |get |tell |force )?';
 const SKIRT = /^(maxi|midi|pencil)$/, LOW = /^(baggy|jeans|jeansF|joggers|slacks|leggings|kneeshorts|harem|denim|bootcut|straight|shorts|cargo|sweats)$/;
+const able = n => n.t && n.hp > 0 && !n.zombie && !n.gone && !n.rag && !n.driver && !n.bus;
 export const FEET = [
+  // ---- come along
+  [X(`(everyone |everybody |you all |you guys |guys |you |hey )?(?:please )?(?:come )?(?:follow|come with|walk with|stay with|come along with|go with) me(?: home| inside| outside| around| everywhere)?`), function (m) { const G = this.G, P = G.player.p; let l = /every|all|guys/.test(m[1] || '') ? whom(this, 'everyone') : (this.last || []).filter(n => n.kind === 'person' && n !== G.player); l = l.filter(able).slice(0, 40); if (!l.length) { const n = G.crowd.near(P, 25, able); if (n) l = [n]; } if (!l.length) return false; for (const n of l) G.crowd.order(n, 'follow'); this.last = l; return true; }],
+  [X(`(?:stop following(?: me)?|do ?n'?t follow me(?: anymore)?|leave me alone|(?:wait|stay|stop)(?: right)? here|wait for me|you can (?:go|leave)(?: now)?)`), function (m) { const l = this.G.crowd.list.filter(n => n.state === 'follow'); if (!l.length) return false; for (const n of l) this.G.crowd.order(n, /here|wait for/.test(m[0]) ? 'stop' : 'walk'); this.last = l; return true; }],
   // ---- clothes on somebody else: him, her, everyone
   [X(`${UN}${WHO} (?:to )?(?:wears?|puts? on|dress(?:es)?(?: up)? (?:in|like|as)|changes? into|be (?:in|wearing|dressed (?:in|as|like))|change (?:his|her|their|my) (?:clothes|outfit) (?:to|into)) (.+)|(?:put|dress) ${WHO} (?:up )?(?:in|into|as|like) (.+)`), function (m) { const x = m[2] || m[4]; if (/\bno\b|without|\bhair\b/.test(x)) return false; const o = outfit(x); if (!o) return false; const l = whom(this, m[1] || m[3]).filter(n => n.t && !n.t.cr).slice(0, 60); if (!l.length) return false; for (const n of l) this.redress(n, o); if (l[0] !== this.G.player) this.last = l; return true; }],
+  // ---- a man becomes a woman and the other way round
+  [X(`(?:turn|make|change|transform|switch) ${WHO} (?:in ?to |to )?(?:a |an |be a )?(man|men|woman|women|guys?|lady|ladies|males?|females?|gentleman)`), function (m) {
+    if (m[1] === 'me') return false; const x = /wom|lad|fem/.test(m[2]) ? 'f' : 'm', l = whom(this, m[1]).filter(n => n !== this.G.player && n.t && !n.t.cr && n.t.sex && !n.t.player && n.t.sex !== x && !n.rag && n.hp > 0).slice(0, 40); if (!l.length) return false;
+    for (const n of l) { const a = n.t; let b = null, bd = 1e9; for (let i = 1; i < 400; i++) { const t = traits(((a.seed || 0) + i * 61) % 100000); if (t.sex !== x || t.race !== a.race) continue; const d = Math.abs(t.age - a.age) + Math.abs(t.dark - a.dark) * 40; if (d < bd) { bd = d; b = t; } } if (!b) continue; n.t = b; this.rebody(n); if (n.zombie) n.zombify(true); this.G.edit.note(() => { if (!n.gone) { n.t = a; this.rebody(n); } }); }
+    this.last = l; return true;
+  }],
+  // ---- something else to wear
+  [X(`(?:change|switch|swap) ${OWN} (?:clothes|clothing|outfits?|fit|drip)(?: (?:to|into|for) (?:something |some |an? )?(?:new|different|else|random|other|another)(?: ones?| clothes| outfit)?)?|(?:give|get) ${WHO} (?:a |an |some |the )?(?:random|new|different|other|another|fresh|nice|cool)(?: new| random| nice| cool| set of)* (?:clothes|clothing|outfits?|fit|drip)|(?:make|let|have|tell) ${WHO} (?:to )?(?:wear|change into|put on) (?:a |an |some )?(?:random |new |different |other |another |something )(?:clothes|clothing|outfits?|new|different|else|nice|cool)?`), function (m) { const l = whom(this, m[1] || m[2] || m[3]).filter(n => n.t && !n.t.cr && n.t.sex).slice(0, 60); if (!l.length) return false; l.forEach(n => this.restyle(n)); if (l[0] !== this.G.player) this.last = l; return true; }],
+  // ---- a place to sit
+  [X(`(?:make |let |have |get |tell |force |put )?${WHO} (?:to )?(?:(?:sits?|take a seat|have a seat|rest)(?: down)? )?(?:on|in|at) (?:the |that |a |an |this |some )?(.+)`), function (m, s) { if (m[1] === 'me' || !/\b(sits?|seat|rest)\b/.test(s)) return false; const G = this.G, down = /^(?:ground|floor|grass|street|sidewalk|road|dirt)$/.test(m[2]), t = down ? '' : phrase(m[2].split(' '), 0)?.spec?.t; if (!down && (!t || !G.SEAT[t] || G.SEAT[t].lie)) return false; const l = whom(this, m[1]).filter(n => n !== G.player && able(n)).slice(0, 8); if (!l.length) return false; for (const n of l) { if (n.room) G.rooms.free(n); n.body.overlay(null); n.keep = true; n.time = 1e9; n.path = null; n.rx = null; if (!down && !G.crowd.seatFor(n, t, 30)) { const p = n.p, e = G.things.make({ type: t, x: p.x, y: p.y, z: p.z, ry: n.ry, s: 1 }); this.fxOn(e, .8); G.edit.note(() => { if (!e.gone) this.drop0(e); }); } G.crowd.sitDown(n, down ? 'ground' : t); } this.last = l; return true; }],
   // ---- the colour of somebody's hair, shirt, pants, dress, shoes
   [X(`(?:make|turn|change|paint|colou?r|dye|set) ${OWN} hair (?:to |into |be |in )?(.+)`), function (m) { if (m[1] === 'my') return false; const h = this.hair(m[2] + ' hair'); if (!h) return false; const l = whom(this, m[1]).filter(n => n.t && !n.t.cr).slice(0, 60); if (!l.length) return false; for (const n of l) this.setHair(n, h); this.last = l; return true; }],
   [X(`(?:make|turn|change|paint|colou?r|dye|set) ${OWN} (t ?shirts?|t-shirts?|shirts?|tees?|tops?|blouses?|sweaters?|hoodies?|jackets?|coats?|cardigans?|tunics?|jerseys?|polos?|dress(?:es)?|gowns?|skirts?|pants|jeans|shorts|trousers|slacks|sweatpants|joggers|leggings|suits?|overalls|clothes|outfits?|shoes?|sneakers?|boots?|heels|flats|kicks) (?:to |into |be |a |all |in )*(.+)`), function (m) {
@@ -30,7 +45,10 @@ export const FEET = [
     for (const n of l) { const t = n.t, now = wearOf(t), had = now.some(T) && !(/^(dress|gown)/.test(k) && !now.some(q => /^(maxi|midi|pencil)$/.test(q.n))); if (!had) { if (o) this.redress(n, o); continue; } const old = t.wear; t.wear = now.map(q => T(q) ? { ...q, c: c.hex } : q); n.redress(); if (n !== this.G.player) n.keep = true; this.fxOn(n, .6); this.G.edit.note(() => { if (!n.gone) { t.wear = old; n.redress(); } }); }
     return true;
   }],
+  // ---- spawn a woman with a red pedicure
+  [X(`((?:spawn|create|make|add|give me|bring(?: me)?|summon) .*?\\b(?:man|men|woman|women|guys?|girls?|lady|ladies|person|people)\\b.*?) (?:with|who has|and) (?:a |an |some |her |his |their |the )?(.*?)(?:pedicure|pedi|painted toe ?nails|painted toes|toe ?nails|toe ?nail polish|nail polish|french tips)(?: on (?:her|his|their) toes)?`), function (m, s) { if (!this.one(m[1])) return false; const l = this.last.filter(n => n.kind === 'person' && n.t && !n.t.cr), p = paint((m[2] || '') + (/french/.test(s) ? ' french' : '')); return l.length ? change(this, l, t => { t.pol = p; off(t, 1); }) : false; }],
   // ---- shoes and socks off
+  [X(`(?:with |but |wearing )?(?:no|without) (?:${SHOE}|${SOCK})(?: (?:and|n|or) (?:no )?${SOCK})?(?: on)?`), function () { const l = (this.last || []).filter(n => n.t && !n.t.cr && n.t.sex); return l.length ? change(this, l, t => off(t, 1)) : false; }],
   [X(`${UN}${WHO} (?:to )?(?:takes?|kicks?|pulls?|slips?)(?: off)? (?:his |her |their |my |all |the )*(?:${SHOE}|${SOCK})(?: (?:and|n) (?:his |her |their |my )?${SOCK})?(?: off)?`), function (m, s) { return bare(this, whom(this, m[1]), /socks?/.test(s)); }],
   [X(`(?:take|kick|pull|slip|remove|get rid of|delete)(?: off)? ${OWN} (?:${SHOE}|${SOCK})(?: (?:and|n) (?:his |her |their |my )?${SOCK})?(?: off)?`), function (m, s) { return bare(this, whom(this, m[1]), /socks?/.test(s)); }],
   [X(`(?:take|remove|pull|kick)(?: off)? (?:the )?(?:${SHOE}|${SOCK})(?: (?:and|n) (?:the )?${SOCK})?(?: off)?(?: (?:of|off|from|on) ${WHO})?|(?:${SHOE}|${SOCK})(?: (?:and|n) ${SOCK})? off`), function (m, s) { return bare(this, whom(this, m[1] || 'him'), /socks?/.test(s)); }],

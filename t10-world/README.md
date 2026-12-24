@@ -54,7 +54,7 @@ Sentences the game does not know by itself are handed to Claude when the page is
 ## Files
 
 - `index.html`, `js/` – the game (three.js, no build step)
-  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js` · wounds, sickness and creatures: `gore.js`, `undead.js`, `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
+  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js`, clothes that move `cloth.js` (made by `tools/wear.py`), feet and shoes `feet.js`, `barefoot.js`, `relax.js` (made by `tools/feet.py`) · wounds, sickness and creatures: `gore.js`, `undead.js`, `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
   - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`
   - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`

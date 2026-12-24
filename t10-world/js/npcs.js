@@ -77,9 +77,13 @@ export class Crowd {
   greet(n) { if (['walk', 'stand', 'talk', 'phone'].includes(n.state) && !n.zombie) { n.back = n.state === 'walk' ? 'walk' : n.state; n.state = 'greet'; n.time = 3.4; this.G.audio?.voice(n, R() < .2 ? 'laugh' : 'talk'); } }
   /** T10 orders */
   /** a free chair or bench close by, or the ground */
-  sitDown(n) {
-    const G = this.G, p = n.p, S = G.SEAT; let b = null, bd = 6; if (!n.t.cr && n.s < 1.3 && n.s > .75) for (const e of [...G.items.near(p.x, p.z, 6, e => S[e.type]), ...G.things.list.filter(e => S[e.type] && Math.hypot(e.x - p.x, e.z - p.z) < 6)]) { if (S[e.type].lie || S[e.type].low || e.hidden || e.gone || Math.abs(e.y - p.y) > .9 || Math.abs(e.s - 1) > .3) continue; const q = S[e.type], c = Math.cos(e.ry), s = Math.sin(e.ry); for (const o of q.w ? [-.42, .42] : [0]) { const X = (q.x || 0) + o, Z = q.z || 0, x = e.x + (X * c + Z * s) * e.s, z = e.z + (Z * c - X * s) * e.s, d = Math.hypot(x - p.x, z - p.z); if (d > bd || this.list.some(m => m !== n && m.seat?.e === e && Math.hypot(m.seat.x - x, m.seat.z - z) < .4) || G.player.seat?.e === e) continue; bd = d; b = { x, y: e.y + q.y * e.s, z, ry: e.ry + (q.r || 0), up: q.y * e.s, e }; } }
-    if (!b) { n.state = 'do'; n.clip = n.t.cr || n.body.skirt?.() !== true ? 'gsit' : 'gkneel'; return; } n.seat = b; const f = () => { n.state = 'sit'; n.seat = b; n.sitT = .7; n.time = 1e9; }; if (bd < .7) return f(); n.state = 'goto'; n.to = V3(b.x + Math.sin(b.ry) * .45, b.y, b.z + Math.cos(b.ry) * .45); n.then = f; n.run = 1.5; n.gt_ = 12;
+  seatFor(n, want, R0 = 6) {
+    const G = this.G, p = n.p, S = G.SEAT; let b = null, bd = R0; if (!n.t.cr && n.s < 1.3 && n.s > .75) for (const e of [...G.items.near(p.x, p.z, R0, e => S[e.type]), ...G.things.list.filter(e => S[e.type] && Math.hypot(e.x - p.x, e.z - p.z) < R0)]) { if (want && e.type !== want || S[e.type].lie || S[e.type].low || e.hidden || e.gone || Math.abs(e.y - p.y) > .9 || Math.abs(e.s - 1) > .3) continue; const q = S[e.type], c = Math.cos(e.ry), s = Math.sin(e.ry); for (const o of q.w ? [-.42, .42] : [0]) { const X = (q.x || 0) + o, Z = q.z || 0, x = e.x + (X * c + Z * s) * e.s, z = e.z + (Z * c - X * s) * e.s, d = Math.hypot(x - p.x, z - p.z); if (d > bd || this.list.some(m => m !== n && m.seat?.e === e && Math.hypot(m.seat.x - x, m.seat.z - z) < .4) || G.player.seat?.e === e) continue; bd = d; b = { x, y: e.y + q.y * e.s, z, ry: e.ry + (q.r || 0), up: q.y * e.s, e, d }; } }
+    return b;
+  }
+  sitDown(n, want) {
+    const b = want === 'ground' ? null : this.seatFor(n, want, want ? 30 : 6), bd = b?.d;
+    if (!b) { n.state = 'do'; n.clip = n.t.cr || n.body.skirt?.() !== true ? 'gsit' : 'gkneel'; return; } n.seat = b; const f = () => { n.state = 'sit'; n.seat = b; n.sitT = .7; n.time = 1e9; }; if (bd < .7) return f(); n.state = 'goto'; n.to = V3(b.x + Math.sin(b.ry) * .45, b.y, b.z + Math.cos(b.ry) * .45); n.then = f; n.run = 1.5; n.gt_ = 8 + bd;
   }
   order(n, act, arg) {
     if (act === 'sit') { if (n.state === 'sit' && n.seat || n.state === 'dead' || n.rag) return; if (!n.room) { n.body.overlay(null); n.time = 1e9; n.keep = true; n.inf = null; n.path = null; return this.sitDown(n); } } n.then = null;
