@@ -111,11 +111,17 @@ def props():
         if not LO[name]: del LO[name]
         for s in J.get('skins', []):
             if 'inverseBindMatrices' in s: a = J['accessors'][s['inverseBindMatrices']]; s['inverseBindMatrices'] = add(read(J, D, s['inverseBindMatrices']), a['componentType'], a['type'])
+        use = {}  # what every picture is for: how strongly it may be packed depends on it
+        for m in J.get('materials', []):
+            u = m.get('pbrMetallicRoughness', {})
+            for k, t in (('rm', m.get('occlusionTexture')), ('rm', u.get('metallicRoughnessTexture')), ('nor', m.get('normalTexture')), ('emi', m.get('emissiveTexture')), ('col', u.get('baseColorTexture'))):
+                if t: x = J['textures'][t['index']]; use[x.get('extensions', {}).get('EXT_texture_webp', x).get('source')] = k
         for i, im in enumerate(J.get('images', [])):
+            pic[f'{name}.{i}.webp'] = use.get(i, 'rm')
             v = J['bufferViews'][im['bufferView']]; d = np.frombuffer(D, np.uint8, v['byteLength'], v.get('byteOffset', 0)); os.makedirs(f'{O}/pics', exist_ok=True); open(f'{O}/pics/{name}.{i}.webp', 'wb').write(d.tobytes()); vw.append(dict(buffer=0, byteOffset=W.put(d), byteLength=len(d))); im['bufferView'] = len(vw) - 1
         J['accessors'], J['bufferViews'] = acc, vw; W.b += b'\0' * (-len(W.b) % 4); J['buffers'] = [dict(byteLength=len(W.b))]; js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
         open(f'{B}/models/props/{f}', 'wb').write(struct.pack('<4sIIII', b'glTF', 2, 28 + len(js) + len(W.b), len(js), 0x4E4F534A) + js + struct.pack('<II', len(W.b), 0x004E4942) + W.b)
-    open(f'{B}/models/props_lod.bin', 'wb').write(LW.b); json.dump(LO, open(f'{B}/models/props_lod.json', 'w'), separators=(',', ':')); print('things', t0, '->', t1, 'triangles')
+    open(f'{B}/models/props_lod.bin', 'wb').write(LW.b); json.dump(LO, open(f'{B}/models/props_lod.json', 'w'), separators=(',', ':')); json.dump(pic, open(f'{O}/pics.json', 'w')); print('things', t0, '->', t1, 'triangles')
 
 
 def rest():

@@ -4,6 +4,11 @@ T10-World is built with the work below. Everything was converted, resized, recol
 
 ## Map
 - Streets, buildings, trees and places: © OpenStreetMap contributors, Open Database License (ODbL) – https://www.openstreetmap.org/copyright
+- More buildings, house numbers and shops: Overture Maps Foundation – https://overturemaps.org
+  - Buildings: © OpenStreetMap contributors and Microsoft Building Footprints (ODbL); Esri Community Maps contributors (CC BY 4.0) – https://creativecommons.org/licenses/by/4.0/
+  - House numbers: National Address Database, U.S. Department of Transportation (public domain)
+  - Names and places of shops: Overture Maps Foundation (CDLA Permissive 2.0) – https://cdla.dev/permissive-2-0/
+- The map of the game (`assets/world`) is made from this data and is offered under the Open Database License (ODbL) too
 - Elevation: Terrain Tiles on AWS (Mapzen/Tilezen), including data from the U.S. Geological Survey (3DEP, SRTM, GMTED2010) and NOAA (ETOPO1) – https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 
 ## People

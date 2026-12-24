@@ -32,8 +32,14 @@ class Store {
 
     /** begins to unpack what is not there yet */
     void start() {
-        Thread t = new Thread(() -> { try { text(); } catch (Throwable e) { bad = e; } finally { ready.get(TEXT).countDown(); } }, "t10-text"); t.start(); final int[] next = {0}; int n = Math.max(2, Math.min(5, Runtime.getRuntime().availableProcessors() - 1));
-        for (int i = 0; i < n; i++) new Thread(null, () -> { for (;;) { int g; synchronized (next) { if (next[0] >= ORDER.length()) return; g = ORDER.charAt(next[0]++); } try { unpack(g); } catch (Throwable e) { bad = e; } finally { ready.get(g).countDown(); } } }, "t10-" + i, 1 << 20).start();
+        Thread t = new Thread(() -> { try { text(); } catch (Throwable e) { bad = e; } finally { ready.get(TEXT).countDown(); } }, "t10-text"); t.start(); final int n = Math.max(2, Math.min(5, Runtime.getRuntime().availableProcessors() - 1)); final int[] next = {0, n}; final StringBuilder again = new StringBuilder();
+        for (int i = 0; i < n; i++) new Thread(null, () -> work(next, again), "t10-" + i, 1 << 20).start();
+    }
+    /** one worker: takes part after part. what did not fit into the memory next to the others is done again at the end, alone */
+    private void work(int[] next, StringBuilder again) {
+        for (;;) { int g; synchronized (next) { if (next[0] >= ORDER.length()) break; g = ORDER.charAt(next[0]++); } try { unpack(g); } catch (OutOfMemoryError e) { synchronized (next) { again.append((char) g); } continue; } catch (Throwable e) { bad = e; } ready.get(g).countDown(); }
+        synchronized (next) { if (--next[1] > 0) return; }
+        for (int i = 0; i < again.length(); i++) { int g = again.charAt(i); try { unpack(g); } catch (Throwable e) { bad = e; } finally { ready.get(g).countDown(); } }
     }
     private void unpack(int g) throws IOException {
         int[] p = part.get(g); File f = new File(dir, "" + (char) g); if (f.length() == p[2]) return; Unpack u = new Unpack(bytes(p[0], p[1]), 0); u.f = new Codec.Out();

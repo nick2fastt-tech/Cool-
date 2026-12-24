@@ -183,7 +183,8 @@ def bundle(R):
     F = {}; J = json.load(open(f'{B}/humans/humans.json')); men, women = R.pop('men'), R.pop('women'); [F.update(r) for r in R.values()]; H = [['t', js({**J, 'parts': 0}).split('"parts":0')[0] + '"parts":{']]
     for i, n in enumerate(J['parts']): g, q = ('w', women) if J['parts'][n]['s'] == 'f' else ('m', men); t, a, b = q['parts'][n]; H += [['t', (',' if i else '') + f'"{n}":{{{t},'], [g, a, b - a], ['t', '}']]
     H.append(['t', '}' + js({**J, 'parts': 0}).split('"parts":0')[1]]); F['assets/humans/humans.json'] = H; F['assets/humans/humans.bin'] = [['m', 0, men['end']], ['w', 0, women['end']]]
-    code = {}
+    code = {}; ES = os.environ['ESBUILD']; shutil.rmtree(M, ignore_errors=True)  # code without comments and long names
+    for d, w in (('js', []), ('vendor', ['--legal-comments=none'])): subprocess.run([ES, *(f'{O}/{d}/{f}' for f in sorted(os.listdir(f'{O}/{d}')) if f.endswith('.js') and not f.endswith('.min.js')), '--minify', '--format=esm', '--target=chrome80', '--charset=utf8', '--log-level=warning', f'--outdir={M}/{d}', *w], check=True)
     for d in ('js', 'vendor'):
         for f in sorted(os.listdir(f'{O}/{d}')): code[f'{d}/{f}'] = [['t', open(f'{M}/{d}/{f}' if os.path.exists(f'{M}/{d}/{f}') else f'{O}/{d}/{f}').read()]]
     code['CREDITS.md'] = [['t', open(f'{O}/CREDITS.md').read()]]; F = {**code, **F}; pics = b''; place = {}
@@ -191,7 +192,7 @@ def bundle(R):
         for f in sorted(fs):
             q = os.path.relpath(f'{root}/{f}', O)
             if q.endswith(('.webp', '.avif')) and (not q.startswith('pics/') or q.endswith('.avif')): d = open(f'{root}/{f}', 'rb').read(); d += b'\0' * (-len(d) % 4); place[q] = (len(pics), len(d)); pics += d; (None if q.startswith('pics/') else F.__setitem__(q, [['p', q]]))
-            elif not q.startswith('pics/') and q not in F and q != 'index.html' and not q.startswith('assets/fonts/'): print('not in the package:', q)
+            elif not q.startswith('pics/') and q not in F and q not in ('index.html', 'pics.json') and not q.startswith('assets/fonts/'): print('not in the package:', q)
     body = b''; lines = []; cur = {}
     for q, segs in F.items():
         w = []

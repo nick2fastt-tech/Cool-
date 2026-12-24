@@ -108,7 +108,6 @@ export class T10 {
   }
   gunMod(t) { return gunMod(this, t); }
   /** gone without a trace and without undo */
-  drop0(e) { const G = this.G; if (e.kind === 'person') G.crowd.remove(e); else if (e.kind === 'car') G.traffic.remove?.(e); else G.things.remove(e); }
   setSky(k, over) { const G = this.G, o = { ...G.sky.target }; G.events.weather(k, over); G.edit.note(() => Object.assign(G.sky.target, o)); return true; }
   clock(h, m = 0) { const G = this.G, o = { ...G.clock }; G.setTime(h, m); G.edit.note(() => { Object.assign(G.clock, o); }); return true; }
   val(o, k, v) { const a = o[k]; o[k] = v; this.G.edit.note(() => { o[k] = a; }); return true; }
