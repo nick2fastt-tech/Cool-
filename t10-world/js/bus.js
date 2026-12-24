@@ -3,6 +3,7 @@ import { THREE, V3, clamp, lerp, damp, angDiff, smooth, TAU, tex } from './util.
 import { patch, U } from './mat.js';
 import { LITE } from './lite.js';
 import { traits } from './humans.js';
+import { cabin } from './cloth.js';
 const R_ = Math.random, rr = (a, b) => a + (b - a) * R_(), FL = .36, FR = .70, IN = 1.215, SIDE = 1.275, WB = 6.3, FA = 3.35, DOOR = [[4.5, 5.7], [-.55, .85]], T1 = V3(), T2 = V3(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), QY = new THREE.Quaternion(), UP = V3(0, 1, 0);
 /** what you bump into in there: x0 x1 z0 z1 */
 const RECT = [[4.36, 5.95, -1.3, -.36], [4.84, 5.12, -.32, -.04], [5.4, 5.95, -1.3, .44], [2.69, 4.01, .76, 1.3], [2.69, 4.01, -1.3, -.76], [-1.3, 2.48, -1.3, -.335], [1.12, 2.48, .335, 1.3], [-4.76, -2.5, -1.3, -.335], [-4.76, -2.5, .335, 1.3], [-6, -5.16, -1.3, 1.3]];
@@ -127,6 +128,7 @@ export class Buses {
     const G = this.G, P = G.player; this.t += dt; const c = this.on; if (c && !c.gone && !P.rag) {
       c.obj.updateMatrixWorld(); const D = M1.copy(c.inn.M).invert().premultiply(c.obj.matrixWorld), a = angDiff(c.inn.ry, c.ry); P.p.applyMatrix4(D); if (P.head) P.head.applyMatrix4(D); if (Math.abs(a) > 1e-7) { P.cy -= a; P.face += a; const s = Math.sin(a), k = Math.cos(a), x = P.v.x; P.v.x = x * k + P.v.z * s; P.v.z = -x * s + P.v.z * k; } const cam = G.cam; if (cam && !G.xr) { cam.position.applyMatrix4(D); cam.quaternion.premultiply(QY.setFromAxisAngle(UP, a)); } const r = P.body.root; r.position.copy(P.p); r.rotation.y = P.face; if (P.fo) P.fo = null;
     }
+    for (const c of this.list) cabin(c, c.inn.air ||= [0, 0]);
     for (const c of this.list) for (const n of c.inn.r) if (n.bus) { if (n.state === 'bus') this.place(n); else if (c === this.on || c.speed > .1) { c.obj.updateMatrixWorld(); } }
     this.board_(dt); this.light(dt);
   }
