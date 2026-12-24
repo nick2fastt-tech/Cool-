@@ -130,7 +130,7 @@ def vnoise(n, seed, ax=1., ay=1.):                                  # smooth noi
         for b in (0, 1):
             for c in (0, 1): o = o + G[(i[0] + a) & 63, (i[1] + b) & 63, (i[2] + c) & 63] * (f[0] if a else 1 - f[0]) * (f[1] if b else 1 - f[1]) * (f[2] if c else 1 - f[2])
     return o
-hgt, crease, blood, shade, nail = np.zeros((5, NP_), np.float32)
+hgt, crease, blood, shade, nail = np.zeros((5, NP_), np.float32); edge = np.full(NP_, -9., np.float32); smin = lambda a, b, k: (lambda h: a * h + b * (1 - h) - k * h * (1 - h))(np.clip(.5 + .5 * (b - a) / k, 0, 1))
 sole = sm(-.15, -.6, NY); upper = sm(-.05, .45, NY); y_ = Y - fl; wob = [vnoise(7, 21) - .5, vnoise(3, 22) - .5, vnoise(16, 23) - .5]
 def line(dist, d, w, mask):                                         # a fold: a fine valley between two soft swellings
     global hgt, crease
@@ -175,15 +175,15 @@ shade += sole * (1 - np.clip(blood, 0, 1)) * .035 + (vnoise(5, 43) - .5) * .06 +
 # nails: measured on the nail faces of the base mesh
 fc = {k: (f, t) for k, (f, t) in enumerate(F0)}; PL = [[12685, 12604, 12876, 12601], [12308, 12647, 12366, 12648, 12450, 12644], [12702, 12912, 12909, 12698, 12890, 12697], [12934, 12796, 12490, 12795, 12939, 12794], [13105, 13074, 13030, 13073]]; VM = V0; PL[4] += [k for k, (f, t) in fc.items() if G0[k] == 'body' and VM[f][:, 0].min() > 2.556 and VM[f][:, 0].max() < 2.648 and 1.47 < VM[f][:, 2].mean() < 1.505 and np.cross(VM[f[2]] - VM[f[0]], VM[f[3]] - VM[f[1]])[1] > 0 and VM[f][:, 1].mean() > fl + .10 and k not in PL[4]]
 for i, l in enumerate(PL):
-    f = np.array([fc[k][0] for k in l]); p = VM[f]; n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1]).sum(0); n /= np.linalg.norm(n); fw = np.array([TOE[i][0][0] - TOE[i][1][0], 0, TOE[i][0][1] - TOE[i][1][1]]); fw /= np.linalg.norm(fw); fw -= n * (fw @ n); fw /= np.linalg.norm(fw); ac = np.cross(n, fw); v = VM[np.unique(f)]; a, b = v @ fw, v @ ac; c0 = (b.max() + b.min()) / 2; hw = (b.max() - b.min()) / 2 * (1.10 if i else 1.14); ba, le = a.min() - .004, (a.max() - a.min()) * 1.05
+    f = np.array([fc[k][0] for k in l]); p = VM[f]; n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1]).sum(0); n /= np.linalg.norm(n); fw = np.array([TOE[i][0][0] - TOE[i][1][0], 0, TOE[i][0][1] - TOE[i][1][1]]); fw /= np.linalg.norm(fw); fw -= n * (fw @ n); fw /= np.linalg.norm(fw); ac = np.cross(n, fw); v = VM[np.unique(f)]; a, b = v @ fw, v @ ac; c0 = (b.max() + b.min()) / 2; hw = (b.max() - b.min()) / 2 * (1.10 if i else 1.14); ba, le = a.min() - .004, (a.max() - a.min()) * 1.05; kl, kw, off = [(1, 1, 0), (1.06, 1, 0), (1.36, 1, 0), (1.62, .98, 0), (.74, .76, -.05)][i]; ba, le, hw = ba + le * (1 - kl + off), le * kl, hw * kw  # every nail in the right proportion: 15, 10, 9, 8 and 7 mm wide
     pt = np.stack([X, Y, Z], -1); u = (pt @ ac - c0) / hw; t = (pt @ fw - ba) / le; fac = sm(.12, .45, NX * n[0] + NY * n[1] + NZ * n[2]) * (tid == i) * (np.abs(pt @ n - v.mean(0) @ n) < .10); r = np.abs(u); base_ = .20 * np.clip(r, 0, 1) ** 2.2; tip_ = 1 - .13 * r ** 2.4; side = 1 - .10 * np.clip(.45 - t, 0, 1)
-    dd = np.minimum(np.minimum((t - base_) * le, (tip_ - t) * le), (side - r) * hw) / mm; ins = sm(-.22, .22, dd) * fac; ed_ = np.exp(-((dd + .10) / .42) ** 2) * fac; free = sm(.35, -.1, (tip_ - t) * le / mm) * sm(1.25, 1.0, t) * (r < 1) * fac; print('nail', i + 1, 'width %.1f mm, length %.1f mm' % (hw * 200, le * 100), 'points', int((ins > .5).sum()))
-    hgt = hgt * (1 - ins) + ins * (.42 - .34 * r ** 2 + .05 * np.cos(u * 21 + 3 * wob[0]) * .12) - .42 * ed_ * (1 - free); crease = crease * (1 - ins); shade = shade * (1 - ins) - .16 * ed_ * (1 - ins); nail = np.where(ins > .02, np.maximum(nail, ins * (1 + np.clip((t - base_) / np.maximum(tip_ - base_, .1), 0, 1))), nail); blood += .30 * np.exp(-(np.clip(-dd, 0, 9) / 2.2) ** 2) * fac * (1 - ins)
+    dd = smin(smin((t - base_) * le / mm, (tip_ - t) * le / mm, .5), (side - r) * hw / mm, 1.1 if i else 2.) + .10; near_ = (fac > .02) & (np.abs(u) < 1.6) & (t > -.6) & (t < 1.5); ins = sm(-.22, .22, dd) * fac; ed_ = np.exp(-((dd + .10) / .42) ** 2) * fac; free = sm(.35, -.1, (tip_ - t) * le / mm) * sm(1.25, 1.0, t) * (r < 1) * fac; print('nail', i + 1, 'width %.1f mm, length %.1f mm' % (hw * 200, le * 100), 'points', int((ins > .5).sum()))
+    hgt = hgt * (1 - ins) + ins * (.42 - .34 * r ** 2 + .05 * np.cos(u * 21 + 3 * wob[0]) * .12) - .42 * ed_ * (1 - free); crease = crease * (1 - ins); shade = shade * (1 - ins) - .16 * ed_ * (1 - ins); al = np.clip((t - base_) / np.maximum(tip_ - base_, .1), 0, 1); al = np.clip(al + .17 * np.clip(r, 0, 1) ** 2 * np.clip(al / .66, 0, 1) ** 2 * np.clip((1 - al) / .34, 0, 1), 0, 1); nail = np.where(near_ & (dd > -.75), 1 + al, nail); edge = np.where(near_, np.maximum(edge, dd), edge); blood += .30 * np.exp(-(np.clip(-dd, 0, 9) / 2.2) ** 2) * fac * (1 - ins)
 def pack(size):
-    a = np.clip(.5 + hgt / 3.2, 0, 1); b = np.clip(.5 + shade - crease * .30, 0, 1); c = np.where(nail >= 1, .54 + .46 * (nail - 1), np.where(nail > 0, np.clip(blood, 0, 1) * .42 * (1 - nail) + .54 * nail, np.clip(blood, 0, 1) * .42)); o = []
-    for q in (a, b, c):
-        g = np.full((SZ, SZ), float(q.mean()) if q is not c else .1, np.float32); g[WR] = q; o.append(Image.fromarray((g * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS))
-    s = Image.new('L', (size, size * 3))
+    a = np.clip(.5 + hgt / 3.2, 0, 1); b = np.clip(.5 + shade - crease * .30, 0, 1); c = np.where(nail >= 1, .54 + .46 * (nail - 1), np.clip(blood, 0, 1) * .42); e_ = np.clip(.5 + edge / 3.2, 0, 1); o = []
+    for q in (a, b, c, e_):
+        g = np.full((SZ, SZ), .1 if q is c else 0. if q is e_ else float(q.mean()), np.float32); g[WR] = q; o.append(Image.fromarray((g * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS))
+    s = Image.new('L', (size, size * 4))
     for k, im in enumerate(o): s.paste(im, (0, k * size))
     return s
 os.makedirs(OUT_ + '/tex', exist_ok=True); sh = pack(1024); sh.convert('RGB').save(OUT_ + '/tex/feet.webp', quality=88, method=6); print('feet.webp', os.path.getsize(OUT_ + '/tex/feet.webp') // 1024, 'KB')
@@ -196,4 +196,4 @@ for n in ('socks', 'feet'):
     if n not in meta['files']: meta['files'].append(n)
 if ONLY != 'paint': json.dump(meta, open(OUT_ + '/humans.json', 'w'), separators=(',', ':')); print('humans.bin', open(OUT_ + '/humans.bin', 'wb').write(blob)); print('humans.bin', len(blob), 'was', os.path.getsize(SRC + '/humans.bin'))
 if PIC:                                                             # how it looks, from the side of the numbers
-    sh.crop((0, 0, 1024, 3072)).resize((512, 1536)).save(PIC + '/feet_sheet.png'); lt = np.array([-.35, .8, .5]); lt /= np.linalg.norm(lt)
+    sh.resize((512, 2048)).save(PIC + '/feet_sheet.png'); lt = np.array([-.35, .8, .5]); lt /= np.linalg.norm(lt)
