@@ -6,6 +6,7 @@ import { LITE } from './lite.js';
 import { phrase } from './t10.js';
 import * as W from './words.js';
 import { MORE2 } from './power2.js';
+import { GROUND } from './where.js';
 import { SCENES } from './scenes.js';
 export const R = Math.random, rr = (a, b) => a + (b - a) * R(), pick = l => l[R() * l.length | 0], A = n => Array.from({ length: Math.max(0, n | 0) }, (_, i) => i), PI = Math.PI, ANY = { k: 'person', f: {}, any: true };
 export const alive = n => n && !n.gone && n.hp > 0 && n.state !== 'dead' && !n.bus;
@@ -183,4 +184,4 @@ function hud(off) { document.body.classList.toggle('bare', off); }
 function photo(T, cv) { const G = T.G, P = G.player, f = T.fwd(), e = G.things.make({ type: 'photo', x: P.p.x + f.x * 1.1, y: P.p.y + 1.15, z: P.p.z + f.z * 1.1, ry: Math.atan2(-f.x, -f.z), hover: 0 }); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(.36, .27), new THREE.MeshBasicMaterial({ map: t, color: 0xb0b0b0 })); m.position.set(0, .245, .009); e.in.add(m); e.noSave = true; e.made = 1; e.pop = .01; e.frozen = true; T.last = [e]; T.sel = e; G.fx.task(9, null, () => { if (!e.gone && !e.riding) { e.frozen = false; G.things.drop(e); } }); }
 /** without sound nothing happens, and nothing breaks */
 for (const k in SOUND) { const f = SOUND[k]; SOUND[k] = (G, ...a) => { if (G.audio?.on) f(G, a[0] || G.player.p, ...a.slice(1)); return true; }; }
-export const POWER = [...ONE, ...MORE2, ...SCENES];
+export const POWER = [...GROUND, ...ONE, ...MORE2, ...SCENES];
