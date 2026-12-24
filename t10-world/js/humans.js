@@ -2,7 +2,7 @@
 import { ahead, THREE, V3, get, tex, rng, clamp, lerp, TAU, damp } from './util.js';
 import { poseOf } from './ragdoll.js';
 import { jawMap, lipsAt, ball, JAW, LID, PULL, HOLE, FLESH } from './bite.js';
-import { arms, jolt, stir, feet, nibble } from './arms.js';
+import { arms, jolt, stir, gaze, feet, nibble } from './arms.js';
 import { patch, U } from './mat.js';
 export const PEOPLE = 100000;
 const S16 = 1e-4, FACEKEYS = ['headFat', 'headOval', 'headRound', 'headSquare', 'headLong', 'headWide', 'noseWide', 'noseLong', 'noseDeep', 'noseHump', 'noseUp', 'nostrils', 'lipLow', 'lipUp', 'mouthWide', 'mouthDown', 'eyeBig', 'eyeSlant', 'eyeApart', 'chinWide', 'chinLong', 'chinOut', 'jaw', 'cheekBone', 'cheekFull', 'brow', 'ears'];
@@ -233,7 +233,7 @@ export class Person {
     if (this.rag) return this.limp(this.rag); const a = this.anim; if (!a.a) this.play('stand'); a.at += dt * (a.sp || 1); if (a.w < 1) { a.w = Math.min(1, a.w + dt / (a.fade || .2)); a.bt += dt * (a.bs || 1); } a.uw = damp(a.uw || 0, a.uw_ || 0, 9, dt); if (a.up) a.ut += dt;
     const sw = a.w * a.w * (3 - 2 * a.w), H = this.H; for (let i = 0; i < 22; i++) { this.sample(a.a, a.at, i, qa); if (a.w < 1 && a.b) { this.sample(a.b, a.bt, i, qb); qa.slerp(qb, 1 - sw); } if (a.up && a.uw > .01 && UPPER.has(H.bones[i])) { this.sample(a.up, a.ut, i, qb); qa.slerp(qb, a.uw); } this.bones[i].quaternion.copy(qa); }
     const v = Person.v, w = Person.w; this.root3(a.a, a.at, v); if (this.gr) { this.grip(...this.gr); } if (a.w < 1 && a.b) { this.root3(a.b, a.bt, w); v.lerp(w, 1 - sw); } const s = this.hip0 - this.floor, r = s / H.hip; if (!moveRoot) { v.x *= a.a.loop ? 1 : 0; v.z *= a.a.loop ? 1 : 0; } this.bones[0].position.set(v.x * r, v.y * r + (this.airY || 0), v.z * r); this.body.position.y = 0;
-    const sl = this.root.hx || this.root.hz; if (!sl) this.root.lieK = this.hipY = 0; if (this.hold || this.jolt || this.stir || sl || this.bite) { const B = this.bones; for (let i = 0; i < 22; i++) B[i].quaternion.toArray(QH, i * 4); if (sl) { const h = feet(this, QH, v.x * r, v.y * r + (this.airY || 0), v.z * r); B[0].position.y += h; } if (this.jolt) jolt(this, QH, dt); if (this.stir) stir(this, QH); if (this.hold) arms(this, QH, v.x * r, v.y * r + (this.airY || 0) + (sl ? this.hipY : 0), v.z * r); if (this.bite) { this.bite.go?.(this); nibble(this, QH, v.x * r, B[0].position.y, v.z * r); } for (let i = 1; i < 22; i++) B[i].quaternion.fromArray(QH, i * 4); }
+    const sl = this.root.hx || this.root.hz; if (!sl) this.root.lieK = this.hipY = 0; if (this.hold || this.jolt || this.stir || this.gaze || sl || this.bite) { const B = this.bones; for (let i = 0; i < 22; i++) B[i].quaternion.toArray(QH, i * 4); if (sl) { const h = feet(this, QH, v.x * r, v.y * r + (this.airY || 0), v.z * r); B[0].position.y += h; } if (this.jolt) jolt(this, QH, dt); if (this.stir) stir(this, QH); if (this.gaze) gaze(this, QH, v.x * r, B[0].position.y, v.z * r, dt); if (this.hold) arms(this, QH, v.x * r, v.y * r + (this.airY || 0) + (sl ? this.hipY : 0), v.z * r); if (this.bite) { this.bite.go?.(this); nibble(this, QH, v.x * r, B[0].position.y, v.z * r); } for (let i = 1; i < 22; i++) B[i].quaternion.fromArray(QH, i * 4); }
   }
   dispose() { this.drop([...(this.old || []), ...this.meshes]); this.old = null; this.meshes = []; this.skel.dispose(); this.root.removeFromParent(); }
 }

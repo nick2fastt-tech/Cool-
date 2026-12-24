@@ -75,6 +75,20 @@ export function stir(b, Q) {
   if (s.kick) for (const [u, l, k] of [[14, 15, 20], [18, 19, 24]]) { fk(u); spin(u, up(dir(u, l)), s.kick * U(k)); }
 }
 
+const GC = [0, 0, 0], GF = [0, 0, 0];
+/** the head follows a point, as far as a neck can, and twitches now and then. b.gaze = { p: [x, y, z] inside the body's own space, w (how much), i (stands around: sways), ev (seconds between twitches) } */
+export function gaze(b, Q, px, py, pz, dt) {
+  const g = b.gaze, of = b.of, par = b.H.par, ks = (x, y) => x + (y - x) * (1 - Math.exp(-dt * 3.2)); g.cw = ks(g.cw, g.w); g.ci = ks(g.ci, g.i); g.t += dt; g.h += dt; if ((g.tw -= dt) < 0) { g.tw = g.ev * (.4 + Math.random() * 1.2); g.h = 0; g.a = (Math.random() < .5 ? -1 : 1) * (.16 + Math.random() * .3); g.y = (Math.random() - .5) * .6; g.arm = Math.random() < .5 ? 7 : 11; }
+  const fk = i => { const p = par[i], k = i * 3; mul(G, i * 4, G, p * 4, Q, i * 4); rot(t0, G, p * 4, of[k], of[k + 1], of[k + 2]); for (let j = 0; j < 3; j++) P[k + j] = P[p * 3 + j] + t0[j]; }, spin = (j, x, y, z, a) => { axis(q0, x, y, z, a); mul(q2, 0, q0, 0, G, j * 4); inv(q1, G, par[j] * 4); mul(Q, j * 4, q1, 0, q2, 0); fk(j); }; P[0] = px; P[1] = py; P[2] = pz; for (let i = 0; i < 4; i++) G[i] = Q[i]; fk(1); fk(2);
+  if (g.ci > .01) { spin(1, 0, 0, 1, g.ci * .05 * Math.sin(g.t * .9)); spin(2, 1, 0, 0, g.ci * (.09 + .035 * Math.sin(g.t * 1.3))); } fk(3); fk(4); fk(5);
+  if (g.p && g.cw > .01) {
+    const u = [...rot(t0, G, 12, 0, 1, 0)], f = [...rot(t0, G, 12, 0, 0, 1)], r = [...rot(t0, G, 12, 1, 0, 0)], d = unit([g.p[0] - P[15], g.p[1] - P[16], g.p[2] - P[17]]), lies = u[1] < .5 && f[1] > .25, yw = clamp(Math.atan2(dot(d, r), dot(d, f)), -1.2, 1.2), pt = clamp(Math.asin(clamp(dot(d, u), -1, 1)), -.75, lies ? .22 : 1.05), cp = Math.cos(pt), e = 1 - Math.exp(-dt * 4.5);
+    const D = [Math.sin(yw) * cp, Math.sin(pt), Math.cos(yw) * cp], c = g.c ||= [0, 0, 1]; for (let i = 0; i < 3; i++) GC[i] = c[i] + (D[i] - c[i]) * e; const n = unit(GC); c[0] = n[0]; c[1] = n[1]; c[2] = n[2];
+    for (const [j, w] of [[4, .42], [5, 1]]) { rot(GF, G, 20, 0, 0, 1); const h = unit(GF), k = w * g.cw, t = unit([h[0] + (r[0] * n[0] + u[0] * n[1] + f[0] * n[2] - h[0]) * k, h[1] + (r[1] * n[0] + u[1] * n[1] + f[1] * n[2] - h[1]) * k, h[2] + (r[2] * n[0] + u[2] * n[1] + f[2] * n[2] - h[2]) * k]), x = cross(h, t), l = Math.hypot(...x); if (l > 1e-5) spin(j, x[0] / l, x[1] / l, x[2] / l, Math.atan2(l, dot(h, t))); if (j === 4) fk(5); }
+  }
+  if (g.h < .9) { const k = Math.min(1, g.h * 22) * Math.exp(-g.h * 6.5), f = [...rot(t0, G, 20, 0, 0, 1)], u = [...rot(t0, G, 20, 0, 1, 0)]; spin(5, f[0], f[1], f[2], g.a * k); spin(5, u[0], u[1], u[2], g.y * k); if (g.arm) { const c = g.arm - 1; fk(c); fk(g.arm); const s = rot(t0, G, g.arm * 4, 1, 0, 0); spin(g.arm, s[0], s[1], s[2], -.35 * Math.abs(g.a) * k); } }
+}
+
 /** shortest turn from one direction to another */
 const turn = (o, a, b) => { const c = cross(a, b), d = 1 + dot(a, b), l = 1 / (Math.hypot(c[0], c[1], c[2], d) || 1); o[0] = c[0] * l; o[1] = c[1] * l; o[2] = c[2] * l; o[3] = d * l; return o; };
 const LEGS = [[14, 15, 16], [18, 19, 20]], DY = [0, 0], g1 = [0, 0, 0, 1], g2 = [0, 0, 0, 1], g3 = [0, 0, 0, 1];
