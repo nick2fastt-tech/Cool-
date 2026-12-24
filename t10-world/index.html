@@ -105,7 +105,7 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:
   function no3d() { try { return !d.createElement('canvas').getContext('webgl2'); } catch (e) { return true; } }
   function retry() {
     var n = +get('t10try') || 0; set('t10go', 1); t.classList.add('go'); if (n < 2) { set('t10try', n + 1); setTimeout(function () { location.reload(); }, 600); return; }
-    set('t10try', 0); set('t10go', ''); t.classList.remove('go'); var e = d.getElementById('sos') || m.appendChild(d.createElement('div')); e.id = 'sos'; e.textContent = !no3d() ? 'Check your internet, then tap again.' : window.T10Native ? 'Update "Android System WebView" and Chrome in the Play Store, then tap again.' : 'This browser has 3D turned off. Update it or try Chrome, then tap again.';
+    set('t10try', 0); set('t10go', ''); t.classList.remove('go'); var e = d.getElementById('sos') || m.appendChild(d.createElement('div')); e.id = 'sos'; e.textContent = window.T10Native && T10Native.full && T10Native.full() ? 'Your phone is full. Free 100 MB, then tap again.' : !no3d() ? 'Check your internet, then tap again.' : window.T10Native ? 'Update "Android System WebView" and Chrome in the Play Store, then tap again.' : 'This browser has 3D turned off. Update it or try Chrome, then tap again.';
   }
   function bad() { if (T.enter || dead) return; dead = true; if (T.go || get('t10go')) retry(); }
   m.addEventListener('pointerdown', function () { t.classList.remove('tap'); void t.offsetWidth; t.classList.add('tap'); });

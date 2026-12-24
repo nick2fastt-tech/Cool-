@@ -3,7 +3,9 @@ package world.t10.game;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -27,7 +29,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Locale;
@@ -43,6 +47,9 @@ public class MainActivity extends Activity {
     private SpeechRecognizer ears;
     private TextToSpeech voice;
     private boolean voiceReady;
+    /** the game's files, the same for every start of the screen */
+    private static Store store;
+    private static AssetFileDescriptor pack;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -54,6 +61,7 @@ public class MainActivity extends Activity {
         p.preferredDisplayModeId = steady();
         w.setAttributes(p);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        files();
         open();
         voice = new TextToSpeech(this, status -> {
             voiceReady = status == TextToSpeech.SUCCESS;
@@ -85,6 +93,18 @@ public class MainActivity extends Activity {
         for (Display.Mode m : d.getSupportedModes())
             if (m.getPhysicalWidth() == now.getPhysicalWidth() && m.getPhysicalHeight() == now.getPhysicalHeight() && Math.abs(m.getRefreshRate() - 60f) < 1.5f) return m.getModeId();
         return 0;
+    }
+
+    /** the small package inside the app: it is unpacked while the title is on the screen, once after every install */
+    @SuppressWarnings("deprecation")
+    private synchronized void files() {
+        if (store != null && store.trouble() == null) return;
+        try {
+            if (pack == null) pack = getAssets().openFd("t10.pack");
+            PackageInfo i = getPackageManager().getPackageInfo(getPackageName(), 0);
+            store = new Store(new FileInputStream(pack.getFileDescriptor()).getChannel(), pack.getStartOffset(), getNoBackupFilesDir(), i.versionCode + "-" + i.lastUpdateTime);
+            store.start();
+        } catch (Exception e) { store = null; }
     }
 
     private void open() {
@@ -132,8 +152,12 @@ public class MainActivity extends Activity {
             String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
             if (path.contains("..")) return answer("text/plain", 403, "Forbidden", null);
             try {
-                WebResourceResponse a = answer(type(path), 200, "OK", null);
-                a.setData(getAssets().open("www" + path));
+                boolean first = path.equals("/index.html") || path.startsWith("/assets/fonts/"); // the title is there at once
+                Store s = store;
+                InputStream in = first ? getAssets().open("www" + path) : s == null ? null : s.open(path);
+                if (in == null) return answer("text/plain", 404, "Not Found", null);
+                WebResourceResponse a = answer(first ? type(path) : s.type(path, type(path)), 200, "OK", null);
+                a.setData(in);
                 return a;
             } catch (IOException e) {
                 return answer("text/plain", 404, "Not Found", null);
@@ -179,6 +203,10 @@ public class MainActivity extends Activity {
 
     /** What the game can ask the phone for. */
     private class Bridge {
+        /** true when the files could not be unpacked, nearly always because the phone is full. then it tries again */
+        @JavascriptInterface
+        public boolean full() { boolean t = store == null || store.trouble() != null; if (t) files(); return t; }
+
         @JavascriptInterface
         public void startListening() {
             runOnUiThread(() -> {
