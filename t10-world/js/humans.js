@@ -99,10 +99,20 @@ export class Humans {
     for (let f = 0; f < n; f++) { for (let i = 0; i < 22; i++) { l.fromArray(c.q, (f * 22 + i) * 4).normalize(); const a = par[i]; if (a < 0) { q[i].copy(l); p[i].set(0, c.p[f * 3 + 1] * .001 * r, 0); } else { p[i].set(B[i][0] - B[a][0], B[i][1] - B[a][1], B[i][2] - B[a][2]).applyQuaternion(q[a]).add(p[a]); q[i].multiplyQuaternions(q[a], l); } } L[f] = Math.min(...T.map(([i, h]) => p[i].y - h)); }
     for (let f = 0; f < n; f++) { let s = 0, w = 0; for (let k = -4; k <= 4; k++) { const g = clamp(f + k, 0, n - 1), u = 5 - Math.abs(k); s += L[g] * u; w += u; } c.p[f * 3 + 1] -= s / w / r * 1000; }
   }
+  /** hanging arms let the shoulders sink, raised arms lift them (the body was modelled with the arms half up). the arms keep pointing where they did */
+  shoulders(c) {
+    const J = this.meta.joints.m.base, Q = c.q, I = 1 / 32767; for (const [k, u, e, sd] of [[6, 7, 8, 1], [10, 11, 12, -1]]) {
+      let x = J[e][0] - J[u][0], y = J[e][1] - J[u][1], z = J[e][2] - J[u][2]; const l = Math.hypot(x, y, z), a0 = Math.acos(-y / l); x /= l; y /= l; z /= l;
+      for (let f = 0; f < c.n; f++) {
+        const o = (f * 22 + k) * 4, p = (f * 22 + u) * 4; qa.set(Q[o] * I, Q[o + 1] * I, Q[o + 2] * I, Q[o + 3] * I).normalize(); qb.set(Q[p] * I, Q[p + 1] * I, Q[p + 2] * I, Q[p + 3] * I).normalize(); qb.premultiply(qa); SH.set(x, y, z).applyQuaternion(qb); const a = Math.acos(clamp(-SH.y, -1, 1)), w = sd * (a < a0 ? -SINK * (1 - a / a0) : Math.min(.3, (a - a0) * .16)) / 2;
+        qc.set(0, 0, Math.sin(w), Math.cos(w)); qa.premultiply(qc); qc.copy(qa).invert(); qb.premultiply(qc); Q[o] = qa.x * 32767; Q[o + 1] = qa.y * 32767; Q[o + 2] = qa.z * 32767; Q[o + 3] = qa.w * 32767; Q[p] = qb.x * 32767; Q[p + 1] = qb.y * 32767; Q[p + 2] = qb.z * 32767; Q[p + 3] = qb.w * 32767;
+      }
+    }
+  }
   async load(tier) {
     this.tier = tier; const [meta, bin, am, ab] = await Promise.all([get('humans/humans.json', 'json'), get('humans/humans.bin'), get('humans/anims.json', 'json'), get('humans/anims.bin')]);
     this.meta = meta; this.b = bin; this.bones = meta.bones; this.par = meta.parents; this.clips = {}; PLAYER.m = { ...meta.player, player: 1 };
-    for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) };
+    for (const [k, c] of Object.entries(am.clips)) this.clips[k] = { name: k, n: c.n, loop: c.loop, speed: c.speed, dur: c.n / am.fps, q: new Int16Array(ab, c.o, c.n * 88), p: new Int16Array(ab, c.o + c.n * 176, c.n * 3) }; for (const c of Object.values(this.clips)) this.shoulders(c);
     this.clips.idle = this.clips.stand; for (const k of ['getupf', 'getupb']) this.clips[k].head = this.headDir(this.clips[k]); this.fps = am.fps; this.hip = am.hip; for (const k of ['getupf', 'getupb', 'laydown']) this.level(this.clips[k]); this.mats = new Map();
   }
   /** where each point of the skin goes when a hand closes */
@@ -163,7 +173,7 @@ export class Humans {
     const TONES = ['#b98a6f', '#b48263', '#ae7a5a', '#a87553', '#a1704f', '#83583f', '#6d4a36', '#5b3d2d', '#4e3427']; let k = t.tone; if (k === undefined) k = t.race === 'afr' ? lerp(.52, 1, clamp((t.dark + .75) / 1.65)) : t.race === 'asi' ? clamp(.24 + t.dark * .45, .14, .5) : t.eth === 'lat' ? lerp(.26, .6, clamp(t.dark)) : clamp(.14 + t.dark * .55, 0, .34);
     const x = clamp(k) * (TONES.length - 1.001), i = x | 0, c = C(TONES[i]).lerp(C(TONES[i + 1]), x - i), age = t.m.old > .45 ? 'o' : 'y', a = this.meta.avg[t.player ? 'skin_m_afr_y' : `skin_${t.sex}_${t.race}_${age}`]; const top = Math.max(c.r, c.g, c.b); c.setRGB(Math.min(c.r / a[0], 9), Math.min(c.g / a[1], 9), Math.min(c.b / a[2], 9)); c.top = top; return c; }
 }
-const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1), WV = V3(), TIP = [1, 2, 3, 4, 5, 5, 7, 8, 9, 9, 11, 12, 13, 13, 15, 16, 17, 17, 19, 20, 21, 21];
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), SH = V3(), SINK = .21, ONE = V3(1, 1, 1), WV = V3(), TIP = [1, 2, 3, 4, 5, 5, 7, 8, 9, 9, 11, 12, 13, 13, 15, 16, 17, 17, 19, 20, 21, 21];
 const UPPER = new Set(['spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r']);
 export class Person {
   constructor(H, t) {
