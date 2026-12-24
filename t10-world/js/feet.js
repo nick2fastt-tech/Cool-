@@ -12,6 +12,10 @@ export function feetOf(t) {
   t.foot = clamp(Math.round(((f ? 8 : 9.6) + (t.height - (f ? 1.625 : 1.755)) * 17 + r.gauss() * .85) * 2) / 2, a, b); const p = r(), q = r.pick(PEDI); if (t.pol === undefined) t.pol = f ? p < (t.age > 62 ? .35 : .62) ? q : null : p < .03 ? [1, '#15151a'] : null; t.sock ||= r.pick(SOCK); return t;
 }
 /** what somebody has on their feet: the name of a shoe, 'socks', or nothing. the player keeps socks on */
+/** what is on each foot. t.fr: what is on the right one while somebody takes their shoes off */
+export const eachFoot = t => t.fr === undefined || t.fr === t.shoes || t.player ? [[onFeet(t), 0]] : [[onFeet(t), 1], [onFeet({ ...t, shoes: t.fr }), -1]];
+/** only the triangles of one side. at(i): x of a point */
+export const oneSide = (I, at, s) => { const o = []; for (let i = 0; i < I.length; i += 3) if ((at(I[i]) + at(I[i + 1]) + at(I[i + 2])) * s > 0) o.push(I[i], I[i + 1], I[i + 2]); return Uint16Array.from(o); };
 export const onFeet = t => t.shoes ? t.shoes : t.player ? 'socks' : '';
 const hex = h => parseInt(h.slice(1), 16);
 /** four numbers for the shader: 1 + style, dirt, colour of the polish, the brightest the skin gets */

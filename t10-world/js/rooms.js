@@ -4,12 +4,14 @@ import { THREE, V3, rng, clamp, lerp, damp, smooth, hash, angDiff } from './util
 import { LIB, SYN, build as parts_ } from './lib.js';
 import { furnish, plans, core, floor, stairBox, touch, SW, SL, RUN, UP, IN, SZ, panes } from './plan.js';
 import { HSEAT } from './home.js';
+import { traits } from './humans.js';
+import { atHome, beside, tidy } from './relax.js';
 import { U } from './mat.js';
 import { LITE } from './lite.js';
 import { SEAT, USE } from './hands.js';
 import { build, roomMat, RU, leafParts, cabParts, DOORS, shapeOf } from './roommesh.js';
 const PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), A = n => [...Array(Math.max(0, n | 0)).keys()], T1 = V3();
-Object.assign(SEAT, HSEAT);
+Object.assign(SEAT, HSEAT); const SOFT = /sofa|chair|couch|bench|stool|bed/;
 /** how high you stand (or a cup stands) on these */
 const TOP = { sofa: .47, 'club chair': .47, 'double bed': .53, 'single bed': .53, 'dining chair': .47, 'office chair': .5, booth: .5, pew: .48, 'barber chair': .54, 'kitchen counter': .9, 'kitchen sink': .9, 'kitchen stove': .92, 'office desk': .745, 'checkout counter': 1.005, 'coffee table': .425, dresser: .88, 'flat screen tv': .5, 'bathroom sink': .85, bathtub: .14, shower: .1, 'exercise bike': .9, 'weight bench': .47, altar: 1.02, 'reception desk': 1.15, workbench: .91, toilet: .42, 'factory machine': .95, 'salon mirror': .87, 'school desk': .73, podium: 1.12, 'covered car': 1.1 }, LOW = new Set(['dining chair', 'office chair', 'bar stool']);
 const dirOf = d => [0, -PI / 2, PI, PI / 2][d];
@@ -265,12 +267,12 @@ export class Rooms {
     const G = this.G, I = n.I; n.ppl = []; n.dead ||= new Set(); if (G.crowd.empty || G.noPeople) return; const max = LITE.on ? 7 : 14; let on = 0; for (const m of G.crowd.list) if (m.room) on++; let i = 0; const zz = [];
     for (const q of n.rooms) for (const o of q.ppl) { const id = i++; if (!n.dead.has(id)) zz.push([q, o, id]); } zz.sort((a, b) => (b[1].st === 'clerk') - (a[1].st === 'clerk'));
     for (const [q, o, id] of zz) {
-      if (on >= max) break; on++; const w = this.wor(I, o.x, o.z), m = G.crowd.add({ x: w.x, z: w.z, seed: hash(I.sd + id * 13 + n.u * 131, n.f * 7 + 5) * 1e5 | 0, keep: true, state: 'room' }); m.p.y = I.y0 + n.F.y; m.gy = undefined; m.ry = I.ry + (o.ry || 0); m.room = n; m.home_ = q; m.act = o.st; m.pid = id; m.post = { x: w.x, z: w.z, ry: m.ry }; n.ppl.push(m);
-      if (o.on && (o.st === 'sit' || o.st === 'lie')) { const e = o.on, S = SEAT[e.t], c = Math.cos(e.ry), s = Math.sin(e.ry); if (S) { const X = (S.x || 0) + (o.off || 0), Z = (S.z || 0) * (S.two ? o.k || 1 : 1), a = this.wor(I, e.x + X * c + Z * s, e.z - X * s + Z * c); m.seat = { x: a.x, y: I.y0 + n.F.y + S.y + (o.st === 'lie' ? .02 : 0), z: a.z, ry: I.ry + e.ry + (S.two ? (Z > 0 ? PI : 0) : S.r || 0), e: this.proxy(I, n.F, e), root: o.st === 'lie', clip: o.st === 'lie' ? 'fallback' : 'sit', lie: o.st === 'lie' }; m.state = 'sit'; if (o.st === 'lie') { m.body.play('fallback', 0, 1, true); m.body.anim.at = (m.body.anim.a?.dur || 2) - .04; } } }
-      m.sync();
+      if (on >= max) break; on++; const w = this.wor(I, o.x, o.z), t = traits(hash(I.sd + id * 13 + n.u * 131, n.f * 7 + 5) * 1e5 | 0), nx = atHome(t, o.st, q, n, id), m = G.crowd.add({ x: w.x, z: w.z, t, keep: true, state: 'room' }); m.body.calm = 1; m.p.y = I.y0 + n.F.y; m.gy = undefined; m.ry = I.ry + (o.ry || 0); m.room = n; m.home_ = q; m.act = o.st; m.pid = id; m.post = { x: w.x, z: w.z, ry: m.ry }; n.ppl.push(m);
+      if (o.on && (o.st === 'sit' || o.st === 'lie')) { const e = o.on, S = SEAT[e.t], c = Math.cos(e.ry), s = Math.sin(e.ry); if (S) { const X = (S.x || 0) + (o.off || 0), Z = (S.z || 0) * (S.two ? o.k || 1 : 1), a = this.wor(I, e.x + X * c + Z * s, e.z - X * s + Z * c); m.seat = { x: a.x, y: I.y0 + n.F.y + S.y + (o.st === 'lie' ? .02 : 0), z: a.z, ry: I.ry + e.ry + (S.two ? (Z > 0 ? PI : 0) : S.r || 0), e: this.proxy(I, n.F, e), root: o.st === 'lie', clip: o.st === 'lie' ? 'fallback' : 'sit', lie: o.st === 'lie' }; m.state = 'sit'; if (o.st === 'lie') { m.body.play('fallback', 0, 1, true); m.body.anim.at = (m.body.anim.a?.dur || 2) - .04; } else if (nx === 'rest') m.seat.clip = 'relax'; else if (nx === 'soon' && SOFT.test(e.t)) m.soon = 1; } }
+      m.sync(); if (nx === 'rest' && m.seat) beside(G, m);
     }
   }
-  empty(n) { const G = this.G; for (const m of n.ppl || []) { if (m.state === 'dead' || m.hp <= 0) n.dead.add(m.pid); if (!m.gone && m.room === n) G.crowd.remove(m); } n.ppl = null; }
+  empty(n) { const G = this.G; for (const m of n.ppl || []) { if (m.state === 'dead' || m.hp <= 0) n.dead.add(m.pid); if (!m.gone && m.room === n) G.crowd.remove(m); } n.ppl = null; tidy(G); }
   people() { let n = 0; for (const m of this.G.crowd.list) if (m.room) n++; this.G.crowd.inn = n + (this.I ? 5 : 0); }
   /** what somebody does at home or at work */
   live(n, dt) {
