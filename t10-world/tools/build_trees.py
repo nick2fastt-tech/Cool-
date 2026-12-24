@@ -76,6 +76,11 @@ def conifer(seed, H, R, rows, per, bush=False, wide=.62):
             for q, (e, s_) in enumerate(((0, -1), (0, 1), (1, 1), (1, -1))):
                 v = base * (1 - e) + tip * e + sd * s_ * w * .5; V.append(v); n = o * .75 + up * .6; Nm.append(n / np.linalg.norm(n)); UV.append(((s_ + 1) / 2, 1 - e)); SW.append(.2 + .5 * t * e)
             I += [b, b + 1, b + 2, b, b + 2, b + 3]
+            if bush: continue
+            b = len(V); h = up * math.cos(tw * .8) - np.cross(up, o) * math.sin(tw * .8); w2 = w * .62                    # needles that hang from the branch: seen from the side the tree is closed
+            for e, s_ in ((0, -1), (0, 1), (1, 1), (1, -1)):
+                v = base * (1 - e) + tip * e + h * (s_ * .5 - .28) * w2; V.append(v); n = o * .85 + up * (.35 + .25 * s_); Nm.append(n / np.linalg.norm(n)); UV.append(((s_ + 1) / 2, 1 - e)); SW.append(.2 + .5 * t * e)
+            I += [b, b + 1, b + 2, b, b + 2, b + 3]
     return V, Nm, UV, I, SW
 def pack(parts):
     """parts: [(V,N,UV,I,SW,isLeaf)]"""
@@ -93,7 +98,7 @@ def make(name):
         info = dict(h=float(N[:, 1].max() + big * .3), r=float(np.abs(N[:, [0, 2]]).max() + big * .4), tr=float(rad[1]))
     else:
         H, R, rows, per, bush = dict(fir=(12.5, 2.7, 30, 9, False), arbor=(3.2, .62, 13, 9, True), bush=(1.25, .95, 7, 10, True))[name]; tN = np.array([[0, H * k / 6, 0] for k in range(7 if not bush else 2)]) * (1 if not bush else .3); rad = np.linspace(.17 if not bush else .04, .015, len(tN)); kids = [[k + 1] for k in range(len(tN) - 1)] + [[]]
-        for f in (1, .5): fir = name == 'fir' and f < 1; out.append(pack([tubes(tN, None, kids, rad, 0, 7 if not fir else 5) + (0,), conifer(3, H, R * (1 if f == 1 else 1.05), 23 if fir else int(rows * f), 8 if fir else int(per * (1 if f == 1 else .7)) + (0 if f == 1 else 1), bush, .95 if fir else .62) + (1,)]))
+        for f in (1, .5): fir = name == 'fir' and f < 1; out.append(pack([tubes(tN, None, kids, rad, 0, 7 if not fir else 5) + (0,), conifer(3, H, R * (1 if f == 1 else 1.05), 24 if fir else int(rows * f), 7 if fir else int(per * (1 if f == 1 else .7)) + (0 if f == 1 else 1), bush, .95 if fir else .62) + (1,)]))
         info = dict(h=H, r=R, tr=float(rad[0]))
     return name, out, info
 def leafcards():
