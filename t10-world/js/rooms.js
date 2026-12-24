@@ -16,7 +16,7 @@ Object.assign(SEAT, HSEAT); const SOFT = /sofa|chair|couch|bench|stool|bed/;
 const TOP = { sofa: .47, 'club chair': .47, 'double bed': .53, 'single bed': .53, 'dining chair': .47, 'office chair': .5, booth: .5, pew: .48, 'barber chair': .54, 'kitchen counter': .9, 'kitchen sink': .9, 'kitchen stove': .92, 'office desk': .745, 'checkout counter': 1.005, 'coffee table': .425, dresser: .88, 'flat screen tv': .5, 'bathroom sink': .85, bathtub: .14, shower: .1, 'exercise bike': .9, 'weight bench': .47, altar: 1.02, 'reception desk': 1.15, workbench: .91, toilet: .42, 'factory machine': .95, 'salon mirror': .87, 'school desk': .73, podium: 1.12, 'covered car': 1.1 }, LOW = new Set(['dining chair', 'office chair', 'bar stool']);
 const dirOf = d => [0, -PI / 2, PI, PI / 2][d];
 export class Rooms {
-  constructor(G) {
+  constructor(G) { G.SEAT = SEAT;
     this.G = G; this.map = new Map(); this.I = null; this.room = null; this.q = []; this.t = 0; this.mat = roomMat(); this.far = new THREE.Group(); G.scene.add(this.far); this.leafG = new Map(); this.out = null; this.lamps = 1; this.pad = null; this.v = V3(); this.near_ = []; G.phys.rooms = this; G.world.rooms = this; G.hands.spots.push((P, see) => this.offer(P, see));
     // one small piece with this surface, so that its shader is ready before you open the first door
     const g = new THREE.BufferGeometry(), f = (k, a, s, n) => g.setAttribute(k, new THREE.BufferAttribute(a, s, n)); f('position', new Float32Array([0, -60, 0, .1, -60, 0, 0, -60, .1]), 3); f('normal', new Int8Array(12).fill(127), 4, true); for (const k of ['aC', 'aM', 'aL']) f(k, new Uint8Array(12), 4, true); f('aR', new Int16Array(12), 4); this.dummy = new THREE.Mesh(g, this.mat); this.dummy.frustumCulled = false; this.far.add(this.dummy);

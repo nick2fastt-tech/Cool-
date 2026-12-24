@@ -4,8 +4,8 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 
 - Runs in a browser on PC and phones, and as an Android app.
 - Real streets, hills, trees and buildings from open map data.
-- 100,000 different people, 15 outfits, traffic, weather, and a day and night that follow New York time.
-- Every building opens: apartments with furniture and neighbours, stairs and lifts, shops with goods.
+- 100,000 different people with feet in real sizes, 30 outfits that move with the wind and the legs, traffic, weather, and a day and night that follow New York time.
+- Every building opens: apartments with furniture and neighbours who take their shoes and socks off at home, stairs and lifts, shops with goods.
 - City buses on four routes that stop, open their doors and take you along.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp, things tumble and stack.
 - Arms, legs, heads and eyes can come off, wounds bleed and spurt with the heartbeat exactly where they are, and there are 21 ways to die.

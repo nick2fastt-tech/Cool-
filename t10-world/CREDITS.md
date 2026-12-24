@@ -10,9 +10,13 @@ T10-World is built with the work below. Everything was converted, resized, recol
 - Base body, skins, hair, eyes and system clothes: MakeHuman Community, CC0
 - CC0 clothes from the MakeHuman community: namuhekam (polo), toigo (tucked T-shirt, wool pants, suits), janexx (old sweater), joepal (female T-shirt)
 - CC BY 4.0: Elvaerwyn "elvs" (T-shirt, hooded jacket, tank shirt, shorts, skinny pants, braided hair), punkduck (classic jeans), Mindfront (knitted sweater, trousers) – https://creativecommons.org/licenses/by/4.0/
+- More women's clothes, CC0: toigo (fisherman sweater, harem pants, two suits, ballet flats, ankle boots)
+- More women's clothes, CC BY 4.0: Mindfront (long open cardigan, lusekofta, knitted sweater, trousers), punkduck (lace-up blouse) – https://creativecommons.org/licenses/by/4.0/
+- More women's clothes, CC BY: Elvaerwyn "elvs" (untucked shirt, boho top, ruffle sleeve peasant blouse, bootcut and straight jeans), drednicolson (asymmetric tunic and sash)
 - CC BY 3.0: punkduck (tight jeans, running shoes) – https://creativecommons.org/licenses/by/3.0/
 - CC BY: culturalibre (sneakers)
 - Made for this game from the pieces above: loose T-shirt, baggy jeans, black running shoes, rounded afro
+- Made for this game on the base body: feet and their skin, socks, the long, knee-length and pencil skirts, denim, cloth patterns and folds
 - All of these come from the MakeHuman community asset repository – http://www.makehumancommunity.org/clothes.html
 - Movement: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
