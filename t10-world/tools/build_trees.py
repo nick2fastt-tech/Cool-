@@ -66,12 +66,12 @@ def cards(N, kids, rad, r, cy, cr, ch, size, count, maxr=.05, quads=2, droop=.25
                 v = p2 + x * a * s + y * e * s; V.append(v); m = (v - c) / [cr, ch * .6, cr]; m = m / (np.linalg.norm(m) + 1e-6) * .8 + n * (1 if n @ o > 0 else -1) * .35 + [0, .15, 0]; Nm.append(m / np.linalg.norm(m)); UV.append(((a + .5) if f else .5 - a, .5 - e)); SW.append(.35 * (v[1] / top) ** 2 + .35 + .3 * (e + .5))
             I += [b, b + 1, b + 2, b, b + 2, b + 3]
     return V, Nm, UV, I, SW
-def conifer(seed, H, R, rows, per, bush=False):
+def conifer(seed, H, R, rows, per, bush=False, wide=.62):
     r = np.random.default_rng(seed); V, Nm, UV, I, SW = [], [], [], [], []
     for k in range(rows):
         t = min(.985, max(0., (k + r.uniform(-.2, .2)) / rows)); y = H * (.07 + .92 * t) if not bush else H * (.02 + .95 * t); L = R * ((1 - t) ** .85 * (1 if not bush else 0) + (math.sqrt(max(0, 1 - (t * 1.0) ** 2.6)) if bush else 0)) * r.uniform(.85, 1.12) + .12; m = max(3, int(per * (1 - t * .55)))
         for j in range(m):
-            a = (j + r.uniform(-.3, .3)) / m * math.tau + k * 1.7; o = np.array([math.cos(a), 0, math.sin(a)]); dr = (-.32 + .75 * t) if not bush else 1.1; w = L * (.62 if not bush else .9); up = np.array([0, 1., 0]); tw = r.uniform(-.5, .5); sd = np.cross(up, o) * math.cos(tw) + up * math.sin(tw); b = len(V)
+            a = (j + r.uniform(-.3, .3)) / m * math.tau + k * 1.7; o = np.array([math.cos(a), 0, math.sin(a)]); dr = (-.32 + .75 * t) if not bush else 1.1; w = L * (wide if not bush else .9); up = np.array([0, 1., 0]); tw = r.uniform(-.5, .5); sd = np.cross(up, o) * math.cos(tw) + up * math.sin(tw); b = len(V)
             base = np.array([0, y, 0]) + o * L * (.02 if not bush else .45); tip = base + (o * 1 + up * dr) * L * (1 if not bush else .62)
             for q, (e, s_) in enumerate(((0, -1), (0, 1), (1, 1), (1, -1))):
                 v = base * (1 - e) + tip * e + sd * s_ * w * .5; V.append(v); n = o * .75 + up * .6; Nm.append(n / np.linalg.norm(n)); UV.append(((s_ + 1) / 2, 1 - e)); SW.append(.2 + .5 * t * e)
@@ -93,7 +93,7 @@ def make(name):
         info = dict(h=float(N[:, 1].max() + big * .3), r=float(np.abs(N[:, [0, 2]]).max() + big * .4), tr=float(rad[1]))
     else:
         H, R, rows, per, bush = dict(fir=(12.5, 2.7, 30, 9, False), arbor=(3.2, .62, 13, 9, True), bush=(1.25, .95, 7, 10, True))[name]; tN = np.array([[0, H * k / 6, 0] for k in range(7 if not bush else 2)]) * (1 if not bush else .3); rad = np.linspace(.17 if not bush else .04, .015, len(tN)); kids = [[k + 1] for k in range(len(tN) - 1)] + [[]]
-        for f in (1, .5): out.append(pack([tubes(tN, None, kids, rad, 0, 7) + (0,), conifer(3, H, R * (1 if f == 1 else 1.05), int(rows * f), int(per * (1 if f == 1 else .7)) + (0 if f == 1 else 1), bush) + (1,)]))
+        for f in (1, .5): fir = name == 'fir' and f < 1; out.append(pack([tubes(tN, None, kids, rad, 0, 7 if not fir else 5) + (0,), conifer(3, H, R * (1 if f == 1 else 1.05), 23 if fir else int(rows * f), 8 if fir else int(per * (1 if f == 1 else .7)) + (0 if f == 1 else 1), bush, .95 if fir else .62) + (1,)]))
         info = dict(h=H, r=R, tr=float(rad[0]))
     return name, out, info
 def leafcards():
