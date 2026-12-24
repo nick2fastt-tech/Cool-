@@ -58,6 +58,7 @@ export function patch(m, o = {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vWN; varying vec3 vE; varying float vIn_; uniform vec4 uIn0,uIn1; uniform float uTime,uWind,uShake; ' + (o.vhead || ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=position;\n' + (o.vpos || ''))
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (o.vnormal || ''))
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + (o.vskin || ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wp_=vec4(transformed,1.); vec3 wn_=objectNormal;
         #ifdef USE_INSTANCING

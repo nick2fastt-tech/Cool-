@@ -74,3 +74,24 @@ export function feet(b, Q, px, py, pz) {
     mul(g1, 0, turn(q0, unit(a0), unit(sub(K1, H1))), 0, G, u * 4); mul(g2, 0, turn(q0, unit(sub(F0, K0)), unit(sub(T1, K1))), 0, G, l * 4); mul(q2, 0, g3, 0, G, f * 4); mul(Q, u * 4, inv(q1, G, 0), 0, g1, 0); mul(Q, l * 4, inv(q1, g1, 0), 0, g2, 0); mul(Q, f * 4, inv(q1, g2, 0), 0, q2, 0);
   } return h;
 }
+
+const MW = [0, 0, 0], AX = [0, 0, 0], BEND = [0, .75, .70, .65, .85], EASE = [0, .55, .65, .75, 1], OFF = [0, 0, 0], H1 = [0, 0, 0, 1];
+/** a mouth that goes to a point, and hands that hold on. b.bite = { w (how much), t [x, y, z] (where the mouth goes, inside the body's own space), d [x, y, z] (which way the face looks), l, r (hands) or null, hw }. leaves b.bite.e: how far the mouth is still away */
+export function nibble(b, Q, px, py, pz) {
+  const t = b.bite, w = clamp(t.w), of = b.of, par = b.H.par, jp = b.jp, mo = b.mo; if (w < .004 || !mo) return; N.set(Q); P[0] = px; P[1] = py; P[2] = pz; for (let i = 0; i < 4; i++) G[i] = Q[i];
+  const fk = i => { const p = par[i], g = p * 4, u = p * 3, k = i * 3; mul(G, i * 4, G, g, N, i * 4); rot(t0, G, g, of[k], of[k + 1], of[k + 2]); P[k] = P[u] + t0[0]; P[k + 1] = P[u + 1] + t0[1]; P[k + 2] = P[u + 2] + t0[2]; }; for (let i = 1; i < 6; i++) fk(i);
+  // the face turns to what it bites, as far as a neck can
+  const want = () => { rot(AX, G, 12, 0, 0, 1); const d = unit(t.d), cs = dot(AX, d), mx = 1.15; let f = d; if (cs < Math.cos(mx)) { const s = unit([d[0] - AX[0] * cs, d[1] - AX[1] * cs, d[2] - AX[2] * cs]); f = [AX[0] * Math.cos(mx) + s[0] * Math.sin(mx), AX[1] * Math.cos(mx) + s[1] * Math.sin(mx), AX[2] * Math.cos(mx) + s[2] * Math.sin(mx)]; } rot(t1, G, 20, 0, 0, 1); turn(q0, unit(t1), f); mul(H1, 0, q0, 0, G, 20); if (t.roll) { axis(q3, f[0], f[1], f[2], t.roll); mul(q1, 0, q3, 0, H1, 0); for (let i = 0; i < 4; i++) H1[i] = q1[i]; } rot(OFF, H1, 0, mo[0] - jp[15], mo[1] - jp[16], mo[2] - .004 - jp[17]); MW[0] = t.t[0] - OFF[0]; MW[1] = t.t[1] - OFF[1]; MW[2] = t.t[2] - OFF[2]; };
+  for (let k = 0; k < 7; k++) { want(); for (let j = 4; j > 0; j--) { const u = j * 3, a = [P[15] - P[u], P[16] - P[u + 1], P[17] - P[u + 2]], c = [MW[0] - P[u], MW[1] - P[u + 1], MW[2] - P[u + 2]], x = cross(a, c), l = Math.hypot(x[0], x[1], x[2]); if (l < 1e-6) continue; const an = Math.min(.5, Math.atan2(l, dot(a, c)) * EASE[j]); axis(q0, x[0] / l, x[1] / l, x[2] / l, an); mul(q2, 0, q0, 0, G, u / 3 * 4); inv(q1, G, par[j] * 4); mul(q3, 0, q1, 0, q2, 0);
+    // no back bends further than a back does
+    inv(q1, Q, j * 4); mul(q2, 0, q3, 0, q1, 0); let s = Math.hypot(q2[0], q2[1], q2[2]), g = 2 * Math.atan2(s, Math.abs(q2[3])); const m = BEND[j]; if (g > m && s > 1e-6) { const v = q2[3] < 0 ? -1 : 1; axis(q0, q2[0] * v / s, q2[1] * v / s, q2[2] * v / s, m); mul(N, j * 4, q0, 0, Q, j * 4); } else for (let i = 0; i < 4; i++) N[j * 4 + i] = q3[i]; for (let i = j; i < 6; i++) fk(i); } }
+  want(); inv(q1, G, 16); mul(N, 20, q1, 0, H1, 0); fk(5); t.e = [MW[0] - P[15], MW[1] - P[16], MW[2] - P[17]];
+  // hands
+  for (const [T, c, u, l, h, sd] of [[t.l, 6, 7, 8, 9, 1], [t.r, 10, 11, 12, 13, -1]]) {
+    fk(c); fk(u); if (!T || !(t.hw > .01)) continue; const s = [P[u * 3], P[u * 3 + 1], P[u * 3 + 2]], a0 = [of[l * 3], of[l * 3 + 1], of[l * 3 + 2]], b0 = [of[h * 3], of[h * 3 + 1], of[h * 3 + 2]], L1 = Math.hypot(...a0), L2 = Math.hypot(...b0), D = sub(T, s), d = clamp(Math.hypot(...D), Math.abs(L1 - L2) + .06, L1 + L2 - .006), n = unit(D); rot(AX, G, 12, sd * .8, -.75, -.25); const pd = dot(AX, n), pp = unit([AX[0] - n[0] * pd, AX[1] - n[1] * pd, AX[2] - n[2] * pd]), a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), H = Math.sqrt(Math.max(1e-5, L1 * L1 - a * a)), K = [n[0] * a + pp[0] * H, n[1] * a + pp[1] * H, n[2] * a + pp[2] * H], E = [n[0] * d - K[0], n[1] * d - K[1], n[2] * d - K[2]];
+    rot(t1, G, c * 4, a0[0], a0[1], a0[2]); mul(q2, 0, turn(q0, unit(t1), unit(K)), 0, G, c * 4); inv(q1, G, c * 4); mul(q3, 0, q1, 0, q2, 0); slerpTo(N, u * 4, Q, u * 4, q3, t.hw); fk(u); fk(l); rot(t1, G, u * 4, b0[0], b0[1], b0[2]); mul(q2, 0, turn(q0, unit(t1), unit(E)), 0, G, u * 4); inv(q1, G, u * 4); mul(q3, 0, q1, 0, q2, 0); slerpTo(N, l * 4, Q, l * 4, q3, t.hw);
+  }
+  for (const i of [1, 2, 3, 4, 5, 7, 8, 11, 12]) { q3[0] = N[i * 4]; q3[1] = N[i * 4 + 1]; q3[2] = N[i * 4 + 2]; q3[3] = N[i * 4 + 3]; slerpTo(Q, i * 4, Q, i * 4, q3, w); }
+}
+/** o = a on the way to b */
+function slerpTo(o, oi, a, ai, b, k) { const d = a[ai] * b[0] + a[ai + 1] * b[1] + a[ai + 2] * b[2] + a[ai + 3] * b[3] < 0 ? -k : k, j = 1 - k, x = a[ai] * j + b[0] * d, y = a[ai + 1] * j + b[1] * d, z = a[ai + 2] * j + b[2] * d, w = a[ai + 3] * j + b[3] * d, l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1); o[oi] = x * l; o[oi + 1] = y * l; o[oi + 2] = z * l; o[oi + 3] = w * l; }
