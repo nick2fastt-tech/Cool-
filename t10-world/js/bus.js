@@ -4,6 +4,7 @@ import { patch, U } from './mat.js';
 import { LITE } from './lite.js';
 import { traits } from './humans.js';
 import { cabin } from './cloth.js';
+import { stopAt } from './streets.js';
 const R_ = Math.random, rr = (a, b) => a + (b - a) * R_(), FL = .36, FR = .70, IN = 1.215, SIDE = 1.275, WB = 6.3, FA = 3.35, DOOR = [[4.5, 5.7], [-.55, .85]], T1 = V3(), T2 = V3(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), QY = new THREE.Quaternion(), UP = V3(0, 1, 0);
 /** what you bump into in there: x0 x1 z0 z1 */
 const RECT = [[4.36, 5.95, -1.3, -.36], [4.84, 5.12, -.32, -.04], [5.4, 5.95, -1.3, .44], [2.69, 4.01, .76, 1.3], [2.69, 4.01, -1.3, -.76], [-1.3, 2.48, -1.3, -.335], [1.12, 2.48, .335, 1.3], [-4.76, -2.5, -1.3, -.335], [-4.76, -2.5, .335, 1.3], [-6, -5.16, -1.3, 1.3]];
@@ -48,8 +49,8 @@ export class Buses {
   build(S) {
     const G = this.G, w = G.world, it = G.items, at = (a, d) => ({ x: S.x + S.ux * a + S.nx * (S.e + d), z: S.z + S.uz * a + S.nz * (S.e + d) }), ry = Math.atan2(-S.nx, -S.nz); S.p = at(1.75, 1.15); S.y = w.height(S.p.x, S.p.z);
     for (const [a, d] of [[1.75, .5], [1.75, 1.3], [-3.2, .5], [-3.2, 1.3]]) { const q = at(a, d); for (const e of it.near(q.x, q.z, 1.25)) if (e.kind === 'prop' || e.kind === 'sign' && /^u/.test(e.id)) it.remove(e); }
-    const q = at(3.05, .55), e = it.add('post', { id: 'bs' + S.id, x: q.x, z: q.z, y: w.height(q.x, q.z), ry, face: [['busstop', .46, 2.42, Math.PI / 2], ['bn' + S.R.no, .46, 1.98, Math.PI / 2]] }); G.fronts.posts.set(e.id, e);
-    const free = [-2.6, -.9, .8].every(a => [1.6, 2.6, 3.2].every(d => { const c = at(a - .9, d); return [2, 3, 6, 0].includes(w.type(c.x, c.z)) && !G.bld.near(c.x, c.z, .5).some(b => G.bld.inside(b, c.x, c.z)); })), c = at(-1.75, 3.35); if (free && !it.near(c.x, c.z, 2.2, e => e.kind !== 'car').length) { it.add('shelter', { id: 'bh' + S.id, x: c.x, z: c.z, y: Math.max(w.height(c.x, c.z), w.height(c.x + S.ux * 1.5, c.z + S.uz * 1.5) - .1), ry, face: [[['ad1', 'ad2', 'ad3'][S.i % 3], 1, 1.27, Math.PI / 2, 1.665, .66], [['ad2', 'ad3', 'ad1'][S.i % 3], 1, 1.27, -Math.PI / 2, 1.575, .66]] }); G.fronts.posts.set('bh' + S.id, it.all.get('bh' + S.id)); S.sh = c; }
+    const q = at(3.05, .55), e = stopAt(G, 'bs' + S.id, q.x, q.z, ry, S.R.no); for (const o of it.near(q.x, q.z, 26, o => o.type === 'stop' && /^ur/.test(o.id))) it.remove(o);
+    const free = (S.R.no !== '10' || !S.i) && [-2.6, -.9, .8].every(a => [1.6, 2.6, 3.2].every(d => { const c = at(a - .9, d); return [2, 3, 6, 0].includes(w.type(c.x, c.z)) && !G.bld.near(c.x, c.z, .5).some(b => G.bld.inside(b, c.x, c.z)); })), c = at(-1.75, 3.35); if (free && !it.near(c.x, c.z, 2.2, e => e.kind !== 'car').length) { it.add('shelter', { id: 'bh' + S.id, x: c.x, z: c.z, y: Math.max(w.height(c.x, c.z), w.height(c.x + S.ux * 1.5, c.z + S.uz * 1.5) - .1), ry, face: [[['ad1', 'ad2', 'ad3'][S.i % 3], 1, 1.27, Math.PI / 2, 1.665, .66], [['ad2', 'ad3', 'ad1'][S.i % 3], 1, 1.27, -Math.PI / 2, 1.575, .66]] }); G.fronts.posts.set('bh' + S.id, it.all.get('bh' + S.id)); S.sh = c; }
   }
   /** metres from a to b along the loop, always forward */
   gap(R, a, b) { const d = (b - a) % R.len; return d < 0 ? d + R.len : d; }

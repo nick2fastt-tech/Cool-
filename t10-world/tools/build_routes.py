@@ -37,7 +37,8 @@ cost = {}
 ROUTES = [('6', 'NEPPERHAN AV', 'ASHBURTON AV', 5, [(-456, -49), (-246, -54), (0, 118), (150, 316), (448, 472), (621, 697), (631, 791), (436, 797), (3, 803), (-187, 831), (-382, 895), (-447, 480), (-519, 248), (-583, 1)]),
           ('7', 'YONKERS AV', 'GETTY SQ', 5, [(613, 353), (392, 371), (137, 333), (38, 168), (-118, 60), (-217, -16), (-277, 67), (-354, 180), (-177, 267), (-52, 256), (102, 214), (211, 392), (392, 371), (894, 365), (1066, 327), (1048, 430), (1051, 630), (806, 769), (658, 452)]),
           ('8', 'NEW MAIN ST', 'SOUTH BROADWAY', 4, [(-456, -49), (-415, -125), (-275, -302), (-231, -443), (-193, -611), (-177, -573), (-172, -279), (-206, -31), (-277, 67), (-354, 180), (-442, 229), (-519, 248), (-583, 1)]),
-          ('10', 'MAPLE ST', 'WALNUT ST', 3, [(-113, 43), (35, 42), (225, -5), (450, -89), (503, 49), (590, 295), (613, 353), (392, 371), (137, 333), (38, 168), (-118, 60)])]
+          ('10', 'ELM ST', 'MAPLE ST', 3, [(-113, 43), (35, 42), (225, -5), (271, 63), (299, 134), (382, 102), (503, 49), (590, 295), (613, 353), (392, 371), (137, 333), (38, 168), (-118, 60)])]
+REAL = [tuple(map(float, q)) for q in re.findall(r'\[(-?\d+), (-?\d+)\]', re.search(r'export const STOPS = (\[\[.*?\]\]);', open(__file__.replace('tools/build_routes.py', 'js/streets.js')).read()).group(1))]   # the real stop places on the open map
 CT = {}
 NB = {}
 for p, l in ADJ.items():
@@ -104,8 +105,17 @@ for no, a_, b2, per, wp in ROUTES:
     elif no == '6': i0 = int(np.argmin(np.hypot(*(P - np.array((-85, 62))).T)))
     elif no == '7': i0 = int(np.argmin(np.hypot(*(P - np.array((-95, 74))).T)))
     elif no == '8': i0 = int(np.argmin(np.hypot(*(P - np.array((-181, -120))).T)))
+    # first the real stops along the way, on our side of the street
+    for q in REAL:
+        dq = np.hypot(*(P - np.array(q)).T); i = int(np.argmin(dq))
+        if dq[i] > 13 or nor[i] @ (np.array(q) - P[i]) < 0: continue
+        nc = lambda j: min((min(abs(j - q), m - abs(j - q)) for q in big), default=99); best = min((CO[(i + d) % m] - max(0, 17 - nc((i + d) % m)) * 14 + max(0, 5 - nc((i + d) % m)) * 14 + abs(d + 3) * 5, (i + d) % m) for d in range(-26, 27))   # real ones do stand near corners
+        if best[0] < 420 and all(min((best[1] - s) % m, (s - best[1]) % m) > 90 for s in stops): stops.append(best[1]); print('  real stop', q, '->', P[best[1]].round())
+    fix_ = list(stops)
     for k in range(cnt):
-        t = i0 + k * m / cnt; w = 34 if k == 0 else 70; best = min((CO[int(t + d) % m] + abs(d) * (2.2 if k == 0 else .7), int(t + d) % m) for d in range(-w, w + 1)); stops.append(best[1]) if best[0] < 400 else print('  no place near', P[int(t) % m].round(), best)
+        t = i0 + k * m / cnt
+        if any(min((t - s) % m, (s - t) % m) < 120 for s in fix_): continue
+        w = 0; w = 34 if k == 0 else 70; best = min((CO[int(t + d) % m] + abs(d) * (2.2 if k == 0 else .7), int(t + d) % m) for d in range(-w, w + 1)); stops.append(best[1]) if best[0] < 400 else print('  no place near', P[int(t) % m].round(), best)
     stops = sorted(set(stops)); stops = [s for i, s in enumerate(stops) if (s - stops[i - 1]) % m > 110 or len(stops) == 1]; sh = np.zeros(m); info = []
     for i in stops:
         R = seg[own[i]][2]; o = nor[i] @ (P[i] - SA[own[i]]); v = max(0, R['hw'] - 1.275 - .28 - o)

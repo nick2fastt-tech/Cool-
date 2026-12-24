@@ -39,7 +39,7 @@ const SHOPS = ['grocery', 'grocery', 'deli', 'pizza', 'restaurant', 'clothes', '
 export function floor(I, f) { let F = I.fl.get(f); if (F?.ready) return F; const g = plans(I, f); while (!g.next().done); return I.fl.get(f); }
 export const plans = (I, f) => { I.fg ||= new Map(); let g = I.fg.get(f); if (!g) I.fg.set(f, g = floorG(I, f)); return g; };
 /** what a shop sells: the sign outside and the room inside agree */
-export const shopType = (b, s) => b.shop || SHOPS[hash((hash(b.seed * 1e6 | 0, 91) * 1e9 | 0) * 7 + (s || 0) * 13, 5) * SHOPS.length | 0];
+export const shopType = (b, s) => b.shop || b.types?.[s || 0] || SHOPS[hash((hash(b.seed * 1e6 | 0, 91) * 1e9 | 0) * 7 + (s || 0) * 13, 5) * SHOPS.length | 0];
 function* floorG(I, f) {
   const { U, V, nf } = I, T = TK, r = rng(hash(I.sd, f * 31 + 7) * 1e9 | 0), F = { f, y: f * I.fh, h: I.ch, rooms: [], doors: [], r }; I.fl.set(f, F); F.h = I.fh - .28; F.pn = [0, 1, 2, 3].map(s => panes(I, f, s));
   const room = (k, q, o = {}) => { const m = { i: F.rooms.length, k, u: 0, x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, d: [], items: [], ppl: [], ...o }; F.rooms.push(m); return m; }, link = (a, b, o = {}) => { const e = touch(a, b, T); if (!e) return null; const w = o.w ?? .86, lo = e.lo + w / 2 + .12, hi = e.hi - w / 2 - .12; if (hi < lo - .02) return null; const at = clamp(o.at ?? (o.mid ? (lo + hi) / 2 : r() < .72 ? r() < .5 ? lo + .1 : hi - .1 : lerp(lo, hi, r())), lo, Math.max(lo, hi)), d = { i: F.doors.length, ax: e.ax, p: e.p, at, w, h: o.h ?? 2.06, a: a.i, b: b.i, leaf: o.leaf || 0, g: e.g, no: o.no }; F.doors.push(d); a.d.push(d); b.d.push(d); return d; };
