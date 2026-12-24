@@ -5,7 +5,7 @@ import { OUTFITS, wearOf, traits } from './humans.js';
 import { color, outfit } from './words.js';
 import { who } from './dark.js';
 import { phrase } from './t10.js';
-import { unwind, putBack } from './relax.js';
+import { unwind, putBack, NOSOCK } from './relax.js';
 const X = s => new RegExp('^(?:' + s + ')$'), WHO = "(him|her|them all|them|everyone|everybody|all of them|that .+?|this .+?|the .+?|those .+?|all .+?|all the .+?|a person|someone|somebody|people|me)", OWN = "(my|his|her|their|everyone'?s?|everybody'?s?|that .+?|this .+?|the .+?'?s?|those .+?|all .+?)", SHOE = '(?:shoes?|sneakers?|trainers|boots?|kicks|high ?tops|footwear|heels|loafers)', SOCK = '(?:socks?)', pick = l => l[Math.random() * l.length | 0];
 const whom = (T, w) => { w = (w || 'him').replace(/'s?$/, ''); return /^(my|me|myself)$/.test(w) ? [T.G.player] : who(T, w === 'his' ? 'him' : w === 'their' ? 'them' : w); };
 /** changes something about somebody's feet, and can be undone */
@@ -14,7 +14,7 @@ export function change(T, l, f, magic = 1) {
   l.forEach((n, i) => { const go = () => { if (n.gone) return; const a = onFeet(n.t), s = n.t.foot, c = n.t.shoeCol, k = n.t.sock; f(n.t, n); if (n !== G.player) n.keep = true; if (n.t.shoes && n.t.shoes !== 'socks') putBack(n); if (onFeet(n.t) !== a || n.t.foot !== s || n.t.shoeCol !== c || n.t.sock !== k) n.redress(); else n.body.soles?.(n.t); if (magic && i < 6) T.fxOn(n, .5); }; if (i > 3 && G.fx.task) G.fx.task(i * .08, null, go); else go(); });
   G.edit.note(() => { for (const [n, o] of old) if (!n.gone) { Object.assign(n.t, o); n.redress(); } }); return true;
 }
-const off = (t, all) => { if (t.shoes && t.shoes !== 'socks') t.shoes0 = t.shoes; if (!t.shoes && !t.player && !all) return; t.shoes = all && !t.player ? '' : 'socks'; }, on = t => { const o = OUTFITS[t.outfit]; t.shoes = t.shoes0 || (t.player ? 'asics' : pick(o.s)); };
+const off = (t, all) => { if (t.shoes && t.shoes !== 'socks') t.shoes0 = t.shoes; if (!t.shoes && !t.player && !all) return; t.shoes = (all || NOSOCK.test(t.shoes || '')) && !t.player ? '' : 'socks'; }, on = t => { const o = OUTFITS[t.outfit]; t.shoes = t.shoes0 || (t.player ? 'asics' : pick(o.s)); };
 /** who sits takes them off by hand, everyone else loses them at once */
 const bare = (T, l, all) => { const sit = l.filter(n => n.state === 'sit' && n.seat && !n.seat.lie && n !== T.G.player && n.t.shoes), o = l.filter(n => !sit.includes(n)); let k = 0; for (const n of sit) { n.soon = 0; if (unwind(n, all, .2 + k * .3)) { k++; n.keep = true; const s = n.t.shoes; T.G.edit.note(() => { n.rx = null; delete n.t.fr; n.t.shoes = s; putBack(n); n.redress(); }); } } return o.length ? change(T, o, t => off(t, all)) || k > 0 : k > 0; };
 const paint = s => { const w = s.split(' '); let c = null; for (let i = 0; i < w.length && !c; i++) c = color(w, i); const f = /french|tips?\b/.test(s); return [f ? 2 : 1, c?.hex || (f ? '#f7f5f1' : pick(PEDI)[1])]; };

@@ -160,7 +160,7 @@ export class Humans {
       flight: kind === 'skin' ? `{ float nl=dot(normal,normalize((viewMatrix*vec4(uSunDir,0.)).xyz)); float w=clamp((nl+.38)/1.38,0.,1.)-max(nl,0.); reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.32,.18)*w*uSunCol*.11; }` : kind === 'fuzz' || kind === 'hair' ? '' : '', femis: kind === 'cloth' || cr ? 'totalEmissiveRadiance+=diffuseColor.rgb*uFx.w;' : '' });
   }
   skinTint(t) {
-    const TONES = ['#b98a6f', '#b48263', '#ae7a5a', '#a87553', '#a1704f', '#83583f', '#60402e', '#432c20', '#32211b']; let k = t.tone; if (k === undefined) k = t.race === 'afr' ? lerp(.52, 1, clamp((t.dark + .75) / 1.65)) : t.race === 'asi' ? clamp(.24 + t.dark * .45, .14, .5) : t.eth === 'lat' ? lerp(.26, .6, clamp(t.dark)) : clamp(.14 + t.dark * .55, 0, .34);
+    const TONES = ['#b98a6f', '#b48263', '#ae7a5a', '#a87553', '#a1704f', '#83583f', '#6d4a36', '#5b3d2d', '#4e3427']; let k = t.tone; if (k === undefined) k = t.race === 'afr' ? lerp(.52, 1, clamp((t.dark + .75) / 1.65)) : t.race === 'asi' ? clamp(.24 + t.dark * .45, .14, .5) : t.eth === 'lat' ? lerp(.26, .6, clamp(t.dark)) : clamp(.14 + t.dark * .55, 0, .34);
     const x = clamp(k) * (TONES.length - 1.001), i = x | 0, c = C(TONES[i]).lerp(C(TONES[i + 1]), x - i), age = t.m.old > .45 ? 'o' : 'y', a = this.meta.avg[t.player ? 'skin_m_afr_y' : `skin_${t.sex}_${t.race}_${age}`]; const top = Math.max(c.r, c.g, c.b); c.setRGB(Math.min(c.r / a[0], 9), Math.min(c.g / a[1], 9), Math.min(c.b / a[2], 9)); c.top = top; return c; }
 }
 const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ONE = V3(1, 1, 1), WV = V3(), TIP = [1, 2, 3, 4, 5, 5, 7, 8, 9, 9, 11, 12, 13, 13, 15, 16, 17, 17, 19, 20, 21, 21];
