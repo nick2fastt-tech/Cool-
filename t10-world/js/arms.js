@@ -59,6 +59,22 @@ export function jolt(b, Q, dt) {
   const j = b.jolt; if ((j.t -= dt * 2.7) <= 0) { b.jolt = null; return; } const u = 1 - j.t, k = Math.sin(Math.min(1, u * 3.2) * Math.PI / 2) * j.t * j.t * .62, a = b.root.rotation.y, c = Math.cos(a), s = Math.sin(a), x = j.x * c - j.z * s, z = j.x * s + j.z * c, l = Math.hypot(x, z) || 1; for (const [i, w] of [[1, .3], [2, .45], [3, .5], [5, .75]]) { axis(q0, z / l, 0, -x / l, k * w * Math.min(1.4, l)); mul(q1, 0, q0, 0, Q, i * 4); Q[i * 4] = q1[0]; Q[i * 4 + 1] = q1[1]; Q[i * 4 + 2] = q1[2]; Q[i * 4 + 3] = q1[3]; }
 }
 
+const SD = [0, 0, 0], SW = [0, 0, 0, 1];
+/** something wakes up in a body that lies there: arms and neck shake, the head comes up, the back arches. every shake lifts a limb or slides it, so nothing goes into the ground.
+ * b.stir = { t (seconds), s (seed), a, r (how much both arms, the right arm shake), n (neck), lift, turn, tilt (head), arch, kick, claw (right forearm along the ground) }, all in radians */
+export function stir(b, Q) {
+  const s = b.stir, of = b.of, par = b.H.par, z = s.s, t = s.t, J = k => Math.sin(t * 47.3 + k * 2.1 + z) * .5 + Math.sin(t * 71.9 + k * 5.3 + z * 3) * .32 + Math.sin(t * 29.1 + k * 1.7 + z) * .18, U = k => Math.abs(J(k));
+  const fk = i => mul(G, i * 4, G, par[i] * 4, Q, i * 4), dir = (j, c) => { const k = c * 3; return unit(rot(SD, G, j * 4, of[k], of[k + 1], of[k + 2])); }; for (let i = 0; i < 4; i++) G[i] = Q[i]; const F = [...rot(SD, G, 0, 0, 0, .18)];
+  /* the turn that brings something up, whichever way it points */
+  const up = d => unit(cross(d, [F[0], 1, F[2]])), spin = (j, a, x) => { if (Math.abs(x) < 1e-4) return; axis(q0, a[0], a[1], a[2], x); mul(SW, 0, q0, 0, G, j * 4); inv(q1, G, par[j] * 4); mul(Q, j * 4, q1, 0, SW, 0); fk(j); };
+  fk(1); fk(2); if (s.arch) spin(2, up(dir(2, 3)), s.arch * .5); fk(3); if (s.arch) spin(3, up(dir(3, 4)), s.arch * .5); fk(4); const nk = s.n || 0, li = (s.lift || 0) - (s.arch || 0) * .9; spin(4, up(dir(4, 5)), li * .5 + nk * .5 * U(1)); fk(5);
+  { const h = [...rot(SD, G, 20, 0, 1, 0)]; spin(5, up(h), li * .5 + nk * .6 * U(2)); const h1 = [...rot(SD, G, 20, 0, 1, 0)], f1 = [...rot(SD, G, 20, 0, 0, 1)]; spin(5, h1, (s.turn || 0) + nk * J(3)); spin(5, f1, (s.tilt || 0) + nk * .8 * J(4)); }
+  for (const [c, u, l, h, k, m] of [[6, 7, 8, 9, 5, 1], [10, 11, 12, 13, 11, -1]]) {
+    const a = (s.a || 0) + (m < 0 ? s.r || 0 : 0), w = m < 0 ? s.claw || 0 : 0; fk(c); fk(u); if (a || s.arch) { spin(u, up(dir(u, l)), a * .5 * U(k) - (s.arch || 0) * .3); spin(u, [0, 1, 0], a * .4 * J(k + 1)); } fk(l); if (a || w) { spin(l, up(dir(l, h)), a * .8 * U(k + 2) + Math.abs(w) * .25); spin(l, dir(l, h), a * 1.1 * J(k + 3)); if (w) spin(l, [0, 1, 0], w); } fk(h); if (a) { const d = dir(l, h); spin(h, up(d), a * 1.3 * U(k + 4)); spin(h, [0, 1, 0], a * .8 * J(k + 5)); }
+  }
+  if (s.kick) for (const [u, l, k] of [[14, 15, 20], [18, 19, 24]]) { fk(u); spin(u, up(dir(u, l)), s.kick * U(k)); }
+}
+
 /** shortest turn from one direction to another */
 const turn = (o, a, b) => { const c = cross(a, b), d = 1 + dot(a, b), l = 1 / (Math.hypot(c[0], c[1], c[2], d) || 1); o[0] = c[0] * l; o[1] = c[1] * l; o[2] = c[2] * l; o[3] = d * l; return o; };
 const LEGS = [[14, 15, 16], [18, 19, 20]], DY = [0, 0], g1 = [0, 0, 0, 1], g2 = [0, 0, 0, 1], g3 = [0, 0, 0, 1];

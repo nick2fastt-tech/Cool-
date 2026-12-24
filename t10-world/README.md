@@ -9,7 +9,7 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - City buses on four routes that stop, open their doors and take you along.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp, things tumble and stack.
 - Arms, legs, heads and eyes can come off, wounds bleed and spurt with the heartbeat exactly where they are, and there are 21 ways to die.
-- The dead: an illness with fever, coughing and pale skin that spreads from person to person. Zombies bite right on the skin and pull until it tears, keep apart from each other while they eat, and somebody they leave behind stands up again two to three minutes later.
+- The dead: an illness with fever, coughing and pale skin that spreads from person to person. Zombies bite right on the skin and pull until it tears, keep apart from each other while they eat, and somebody they leave behind stands up again two to three minutes later. There are three ways to wake up: arms and neck jitter, the eyes open, it growls and gets up slowly; the whole body jolts, the eyes snap open and the neck cracks; or one hand claws at the ground and it gets up in jerks. People have real eyelids: they blink, and the dead lie there with closed eyes.
 - 15 creatures: aliens, bigfoot, yeti, werewolf, mothman, trolls and more.
 - 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
 - Hundreds of T10 commands: [COMMANDS.md](COMMANDS.md).
@@ -54,7 +54,7 @@ Sentences the game does not know by itself are handed to Claude when the page is
 ## Files
 
 - `index.html`, `js/` – the game (three.js, no build step)
-  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js` · wounds, sickness and creatures: `gore.js`, `undead.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
+  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js` · wounds, sickness and creatures: `gore.js`, `undead.js`, `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js` · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
   - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`
   - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`

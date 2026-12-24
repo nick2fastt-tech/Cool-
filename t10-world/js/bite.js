@@ -13,8 +13,21 @@ export function jawMap(H, sex) {
     let lo = -1, up = -1, bs = -9; for (const l of L) for (const u of U) { const dy = y(u) - y(l); if (dy < -.004 || dy > .014 || Math.abs(z(u) - z(l)) > .01) continue; const s = z(u) + z(l) - Math.abs(dy) * 4; if (s > bs) { bs = s; lo = l; up = u; } } const w = new Int8Array(np), c = new Uint8Array(np); if (lo < 0) return { w, c, lips: [] };
     const walk = s => { const d = new Uint8Array(np).fill(255), q = [s]; d[s] = 0; for (let h = 0; h < q.length; h++) { const a = q[h]; if (d[a] > 60) break; for (let i = at[a]; i < at[a + 1]; i++) if (d[nb[i]] === 255) { d[nb[i]] = d[a] + 1; q.push(nb[i]); } } return d; }, dl = walk(lo), du = walk(up), si = new Uint8Array(b, e.si, np * 4), sw = new Uint8Array(b, e.sw, np * 4), my = (y(lo) + y(up)) / 2, mz = (z(lo) + z(up)) / 2, lips = [];
     for (let i = 0; i < np; i++) { if (!cn[i]) continue; let h = 0; for (let j = 0; j < 4; j++) if (si[i * 4 + j] === 5) h += sw[i * 4 + j] / 255; w[i] = 127 * clamp((du[i] - dl[i]) / 7) * h * st(z(i), hd[2] + .005, hd[2] + .045); if (Math.abs(x(i)) < .033 && Math.abs(y(i) - my) < .037 && z(i) < mz - .003 && z(i) > hd[2] - .02 && N[i * 3 + 2] < .25 && (y(i) > my - .008 || N[i * 3 + 1] > -.15) && (y(i) < my + .008 || N[i * 3 + 1] < .3)) c[i] = 1; if (Math.min(dl[i], du[i]) < 4 && z(i) > mz - .005 && Math.abs(x(i)) < .012) lips.push(i); }
-    return { w, c, lips };
+    lidsOf(H, sex, w, P); return { w, c, lips };
   })();
+}
+/** the middle of the eyeball and its size, from the two eyes of a face */
+export function ball(P) { let a = 9, b = -9, z = -9; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] < a) a = P[i + 1]; if (P[i + 1] > b) b = P[i + 1]; if (P[i + 2] > z) z = P[i + 2]; } const r = (b - a) * .555; return [(a + b) / 2, z - r, r]; }
+/** which skin is an upper eyelid. a lid turns around the eye: the weight says how far (-127: 60 degrees). also for the lashes on it */
+function lidsOf(H, sex, w, P) {
+  const e = H.meta.parts['eyes_' + sex], n = e.np, E = new Int16Array(H.b, e.p, n * 3), Q = new Float32Array(n * 3); let x0 = 0, m = 0; for (let i = 0; i < n * 3; i++) Q[i] = E[i] * 1e-4; for (let i = 0; i < n; i++) if (Q[i * 3] > 0) { x0 += Q[i * 3]; m++; } x0 /= m; const [cy, cz, r] = ball(Q), D = 180 / Math.PI, C = 27, W = 1.5, cols = Array.from({ length: C }, () => []), at = (p, i) => { const x = p[i * 3] * 1e-4, s = x < 0 ? -1 : 1, dx = (x * s - x0) * 1e3, dy = p[i * 3 + 1] * 1e-4 - cy, dz = p[i * 3 + 2] * 1e-4 - cz; return [dx, Math.atan2(dy, dz) * D, Math.hypot(dx * 1e-3, dy, dz)]; }, np = P.length / 3;
+  for (let i = 0; i < np; i++) { const [dx, a, l] = at(P, i); if (Math.abs(dx) > 20 || l < r - .0007 || l > r + .0045 || a < -40 || a > 40) continue; for (let c = 0; c < C; c++) if (Math.abs(dx - (c - 13)) < W) cols[c].push(a); }
+  /* the widest gap between the rows of a column is the open eye */
+  const up = new Float32Array(C), lo = new Float32Array(C); for (let c = 0; c < C; c++) { const L = cols[c].sort((a, b) => a - b); let g = 0, k = -1; for (let i = 1; i < L.length; i++) if (L[i - 1] < 4 && L[i] > -16 && L[i] - L[i - 1] > g) { g = L[i] - L[i - 1]; k = i; } if (k > 0 && g > 5) { up[c] = L[k]; lo[c] = L[k - 1]; } else up[c] = lo[c] = NaN; }
+  for (let c = 1; c < 13; c++) for (const q of [13 - c, 13 + c]) { const v = q < 13 ? q + 1 : q - 1; if (isNaN(up[q])) { const h = (up[v] + lo[v]) / 2, k = Math.max(0, (up[v] - lo[v]) / 2 - 4); up[q] = h + k; lo[q] = h - k; } }
+  const get = (F, dx) => { const q = clamp(dx + 13, 0, C - 1.001), i = q | 0; return F[i] + (F[i + 1] - F[i]) * (q - i); };
+  for (let i = 0; i < np; i++) { const [dx, a, l] = at(P, i); if (Math.abs(dx) > 13.4 || l < r - .0025 || l > .027 || a < -30 || a > 60) continue; const u = get(up, dx), o = get(lo, dx), g = u - o; if (g < .5 || a < (u + o) / 2) continue; const k = clamp(1 - (a - u - 3) / 24), f = k * k * (3 - 2 * k) * (1 - st(l, .0185, .0235)); w[i] = -Math.round(127 * clamp((g + 1.6) * f / 60)); }
+  const h = H.meta.parts['lashes_' + sex]; if (h) { const L = new Int16Array(H.b, h.p, h.np * 3), v = new Int8Array(h.np), c = new Uint8Array(h.np); for (let i = 0; i < h.np; i++) { const [dx, a] = at(L, i), u = get(up, dx), o = get(lo, dx); if (a > (u + o) / 2) v[i] = -Math.round(127 * clamp((u - o + 1.6) / 60)); } (H.lw ||= {})[sex] = { w: v, c }; }
 }
 /** the middle of the lips of one body. get: where a point of the model is in P */
 export function lipsAt(b, P, get) { let y = 0, z = 0, n = 0; for (const i of jawMap(b.H, b.t.sex).lips) { const j = get(i); if (j < 0) continue; y += P[j * 3 + 1]; z += P[j * 3 + 2]; n++; } b.mo = n ? [0, y / n, z / n] : [0, b.jp[16] - .03, b.jp[17] + .11]; b.jaw(b.jwa || 0); }
@@ -39,6 +52,8 @@ export function inBody(b, v) { const m = b.body.matrixWorld.elements, s = 1 / (m
 // ------------------------------------------------------------ what both kinds of shaders share
 /** opens the jaw. j: vec4 (how far, height of the mouth, lips, hinge), w: how much this point belongs to the jaw */
 export const JAW = (j, w) => `if(${w}>0.&&${j}.x>0.){ float a_=${j}.x*${w},s_=sin(a_),c_=cos(a_); vec2 h_=vec2(${j}.y+.045,${j}.w),d_=transformed.yz-h_; transformed.yz=vec2(d_.x*c_-d_.y*s_,d_.y*c_+d_.x*s_)+h_; }`;
+/** closes the eyes. e: vec4 (0 open .. 1 closed, height and depth of the middle of the eye), w: how far this point turns, v: what turns, o: around what */
+export const LID = (e, w, v, o) => `if(${w}<-.004&&${e}.x!=0.){ float a_=${e}.x*${w}*1.0472,s_=sin(a_),c_=cos(a_); vec2 d_=${v}.yz-${o}; ${v}.yz=vec2(d_.x*c_+d_.y*s_,d_.y*c_-d_.x*s_)+${o}; }`;
 /** skin between teeth: a: the place (xyz) and how wide (w), o: where to. t: the point to move, p: the point on the closed body */
 export const PULL = (a, o, t, p) => `if(${a}.w>0.){ float d_=distance(${p},${a}.xyz)/${a}.w; if(d_<1.){ float k_=1.-d_; ${t}+=${o}.xyz*(k_*k_*(3.-2.*k_)); } }`;
 /** a bite is a hole: the skin sinks in. w: wound with a negative size */
