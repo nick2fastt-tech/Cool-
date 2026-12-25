@@ -7,7 +7,7 @@ import { L, setL } from './engine.js';
 import { Actor, angle } from './actor.js';
 import { person } from './cast.js';
 import { rig } from './rig.js';
-import { SCRIPT } from '../../episodes/film/script.js';
+import { SCRIPT, SHOUTS } from '../../episodes/film/script.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), P = Math.PI, S_ = Math.sin, C_ = Math.cos, D = P / 180;
@@ -33,6 +33,8 @@ export class Stage {
     if (o.shot !== false && !o.off) { if (o.shot) this.shot(t0 - (o.pre ?? 0.16), typeof o.shot === 'string' ? { type: o.shot, who } : { who, ...o.shot }); else if (this.auto) this.cover(l, to); }
     return l;
   }
+  // a short shout: only the voice and the mouth, no camera and no gestures
+  yell(who, i, t, o = {}) { const id = `ex_${who}_${i}`, text = SHOUTS[who]?.[i] ?? 'Aaah!', m = this.tm[id], dur = m?.d ?? 0.6, l = { id, who, text, mood: 's', t0: t, t1: t + dur, words: m?.w, loud: m?.l }; this.voice.push({ id, t, who, ...(o.fx ? { fx: o.fx } : {}), ...(o.gain ? { gain: o.gain } : {}), ...(o.off ? { off: o.off } : {}) }); const a = this.A[who]; if (a && !o.off) { a.speak(l, { still: true }); if (o.face !== null) a.face(t - 0.08, o.face ?? 'surprised', 5); } return l; }
   // choose a camera for a line the way an editor would: close on the speaker, wider now and then, listeners on long lines
   cover(l, to) {
     const t = l.t0 - 0.16, a = this.A[l.who], cur = this.shots[this.shots.length - 1], len = l.t1 - l.t0, since = cur ? t - cur.t : 99; if (!a) { if (since > 6) this.shot(t, { type: 'group', who: this.here.slice(0, 5) }); return; }

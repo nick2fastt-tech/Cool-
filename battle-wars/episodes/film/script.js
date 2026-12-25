@@ -405,3 +405,5 @@ export const SCRIPT = {
   ],
 };
 export const words = () => Object.values(SCRIPT).flat().reduce((s, l) => s + l[2].split(/\s+/).length, 0);
+// short shouts for fights and surprises: st.yell(who, number, time)
+export const SHOUTS = { aaron: ['Hyah!', 'Whoa!', 'Aaah!', 'Hah! Take that!', 'Ugh!', 'Yeah!', 'Huh?'], flare: ['Hah!', 'Whoa!', 'Aaah!', 'Burn!', 'Ow!', 'Come on!', 'Huh?'], eric: ['Rawr!', 'Whoa!', 'Aaah!', 'Yay!', 'Ow!', 'Wheee!', 'Huh?'], leon: ['Hah!', 'Whoa!', 'Look out!', 'Ugh!', 'Hm.'], greg: ['Hm.', 'Whoa.', 'Ow.', 'Yay.', 'Oh no.'], juniper: ['Hyah!', 'Whoa!', 'Aaah!', 'Yeah!', 'Ow!'], santa: ['Ho ho ho!', 'Oh, my!', 'Ho ho!', 'Merry Christmas!'], bleak: ['Hah!', 'No!', 'Ugh!', 'Enough!', 'Aaah!'], quozz: ['Charge!', 'Aaah!', 'Retreat!', 'Fire!', 'Whoa!'], blip: ['Oh!', 'Yay!', 'Eep!', 'Whoa!', 'Wheee!'], kid: ['Yay!', 'Wow!', 'Santa!'] };

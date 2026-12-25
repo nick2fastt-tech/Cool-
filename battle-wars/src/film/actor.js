@@ -89,13 +89,15 @@ export class Actor extends Hero {
   join(film) { this.film = film; this.P = packActor(this.root); film.scene.add(this.root, this.P.holder); return this; }
   take(t0, at = [0, 0, 0, 0]) { super.take(t0, at); this.moves = this.active0 = []; const k = this.takes[this.takes.length - 1]; k.moves = this.moves; k.vary = this.vary = []; this.at = { x: at[0], y: at[1], z: at[2], yaw: at[3] ?? 0 }; this.stance = [...this.keys[0].v]; return this; }
   // ---- where the body is
-  placeAt(t) { const p = this.placeAt0(t); return this.flyF ? this.flyF(t, p) ?? p : p; }
+  placeAt(t) { let p = this.placeAt0(t); if (this.flyF) p = this.flyF(t, p) ?? p; if (this.airs) for (const s of this.airs) if (t >= s.t0 && t < s.t1) return s.pos(t, p) ?? p; return p; }
+  // between two times the body follows its own path: pos(t, p) -> [x, y, z, yaw], rot(t) -> [pitch, roll]
+  air(t0, t1, pos, rot) { (this.airs ??= []).push({ t0, t1, pos, rot }); this.tumble ??= (x) => this.tumbleAt(x); return this; }
   // fn(t, [x, y, z, yaw]) may move the body anywhere: flying, falling, being thrown
   fly(fn) { this.flyF = fn; return this; }
   // the whole body turned around its middle: held lean (pitch forward, roll sideways) and full flips
   tilt(t, pitch, roll = 0, f = 2) { (this.tl ??= []).push({ t, pitch, roll, f }); this.tl.sort((a, b) => a.t - b.t); this.tumble ??= (x) => this.tumbleAt(x); return this; }
   flip(t, dur, n = 1, o = {}) { (this.fl ??= []).push({ t, dur, n, ax: o.ax ?? 'x' }); this.tumble ??= (x) => this.tumbleAt(x); return this; }
-  tumbleAt(t) { let a = 0, b = 0, p0 = 0, r0 = 0; for (const k of this.tl ?? []) { if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); a += (k.pitch - p0) * s; b += (k.roll - r0) * s; p0 = k.pitch; r0 = k.roll; } for (const k of this.fl ?? []) { const x = clamp((t - k.t) / k.dur); if (x > 0 && x < 1) { const e = x * x * (3 - 2 * x) * 0.6 + x * 0.4, v = Math.PI * 2 * k.n * e; if (k.ax === 'x') a += v; else b += v; } } return a || b ? [a, b] : null; }
+  tumbleAt(t) { let a = 0, b = 0, p0 = 0, r0 = 0; if (this.airs) for (const s of this.airs) if (s.rot && t >= s.t0 && t < s.t1) return s.rot(t); for (const k of this.tl ?? []) { if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); a += (k.pitch - p0) * s; b += (k.roll - r0) * s; p0 = k.pitch; r0 = k.roll; } for (const k of this.fl ?? []) { const x = clamp((t - k.t) / k.dur); if (x > 0 && x < 1) { const e = x * x * (3 - 2 * x) * 0.6 + x * 0.4, v = Math.PI * 2 * k.n * e; if (k.ax === 'x') a += v; else b += v; } } return a || b ? [a, b] : null; }
   placeAt0(t) {
     let i0 = 0; const pl = this.places; for (let i = pl.length - 1; i > 0; i--) if (t > pl[i].t + 6) { i0 = i; break; } const p = [...pl[i0].p]; for (let i = i0 + 1; i < pl.length; i++) { const k = pl[i]; if (t <= k.t) break; const s = k.hard ? 1 : spring(t - k.t, k.f, k.z); for (let c = 0; c < 4; c++) p[c] += (k.p[c] - pl[i - 1].p[c]) * s; }
     for (const m of this.moves ?? []) { if (t <= m.t0) break; if (t < (m.cut ?? m.t1)) { const q = m.body(t); return [q.x, q.y, q.z, q.yaw]; } } return p;
@@ -108,6 +110,8 @@ export class Actor extends Hero {
   stopAt(t) { for (const m of this.moves ?? []) if (m.t0 < t && (m.cut ?? m.t1) > t + 1e-3) { m.cut = t; const i = this.places.indexOf(m.end); if (i >= 0) this.places.splice(i, 1); if (this.steps) this.steps = this.steps.filter((q) => q.m !== m || q.t <= t); return m; } return null; }
   // jump straight to a place (at a cut)
   put(t, x, z, yaw = this.at.yaw, y = 0) { this.stopAt(t); this.places.push({ t, p: [x, y, z, yaw], f: 1, z: 1, hard: true }); this.at = { x, y, z, yaw }; return this; }
+  // a clean start at a cut: new spot, standing normally, nothing left over from before
+  place(t, x, z, yaw = 0, y = 0, o = {}) { for (const s of this.airs ?? []) if (s.t0 < t && s.t1 > t) s.t1 = t; this.put(t, x, z, yaw, y); const r = this.rest; this.pose(t, { ...B.up, ...(o.body ? (typeof o.body === 'string' ? B[o.body] : o.body) : {}), ...arms(o.L ?? r[0], o.R ?? r[1]), fL: { p: [0.1, 0, 0.03], yaw: 0.12, pitch: 0 }, fR: { p: [0.1, 0, -0.03], yaw: 0.12, pitch: 0 }, ...(o.pose ?? {}) }, { f: 30, z: 1 }); if (o.face) this.face(t, o.face, 30); this.busyL = this.busyR = 0; return this; }
   // walk or run; returns the arrival time. to: [x, z, yaw]; o: { via, run, speed, t1, y }
   go(t0, to, o = {}) {
     { const m = this.stopAt(t0); if (m) { const q = m.body(t0); this.at = { x: q.x, y: q.y, z: q.z, yaw: q.yaw }; this.places.push({ t: t0 - 1e-4, p: [q.x, q.y, q.z, q.yaw], f: 1, z: 1, hard: true }); } }

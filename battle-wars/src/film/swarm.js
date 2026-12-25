@@ -25,6 +25,7 @@ export const SOCKS = [0xd0202c, 0xf4f0e8, 0x2a62d8, 0x3aa050, 0xe8a020, 0x7a3aa8
 export const socks = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.sock(), surface('weave', { color: 0xffffff, size: 0.18, s: 8 })]]), n, { cols: SOCKS, ...o });
 export const cans = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.can(), plain(0xffffff, { rough: 0.25, metal: 0.55, coat: 0.6 })]]), n, { cols: [0xe02030, 0x3a72e8, 0x3aaa5a, 0xf8b030], ...o });
 export const wads = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.wad(), plain(0xf4f0e4, { rough: 0.95 })]]), n, { cast: false, ...o });
+export const balls = (film, n, o = {}) => new Swarm(film, mats(() => [[ball(0.078, 16, 12), plain(0xffffff, { rough: 0.3, coat: 0.6 })]]), n, { cols: [0xe02838, 0x2a7af0, 0x30c050, 0xffc020, 0xff70c0], ...o });
 export const boxes = (film, n, o = {}) => new Swarm(film, mats(() => { const g = rbox(0.38, 0.045, 0.38, 0.003, 0.2), t = new THREE.PlaneGeometry(0.374, 0.374); g.translate(0, 0.0225, 0); t.rotateX(-P / 2); t.translate(0, 0.0464, 0); return [[g, surface('card', { color: 0xc89a66, size: 0.5 })], [t, Pr.pizzaTop()]]; }), n, o);
 export const rags = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.rag(), surface('weave', { color: 0xffffff, size: 0.2, s: 8, sheen: 0x282828 })]]), n, { cols: [0x2a62d8, 0xc8402c, 0xe8e0d0, 0x3a9a5a, 0xe0a030, 0x7a3aa8, 0x6a6a78], ...o });
 
