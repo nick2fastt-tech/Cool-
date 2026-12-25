@@ -108,7 +108,7 @@ export class Hero {
   placeAt(t) { const p = [...this.places[0].p]; for (let i = 1; i < this.places.length; i++) { const k = this.places[i]; if (t <= k.t) break; const s = spring(t - k.t, k.f, k.z); for (let c = 0; c < 4; c++) p[c] += (k.p[c] - this.places[i - 1].p[c]) * s; } return p; }
   solve(t) {
     const J = this.b.J, v = this.chan(t), pl = this.placeAt(t); let hop = 0, tuck = 0; for (const h of this.hops) { const x = (t - h.t) / h.dur; if (x > 0 && x < 1) { hop += h.h * 4 * x * (1 - x); tuck = Math.max(tuck, h.tuck * S(x * P)); } }
-    this.root.position.set(pl[0], pl[1] + hop, pl[2]); this.root.rotation.y = pl[3];
+    this.root.position.set(pl[0], pl[1] + hop, pl[2]); const tb = this.tumble?.(t); if (tb) { const c = V3(0, (tb[2] ?? DIM.hipY) * (this.cfg.scale ?? 0.86), 0), q = this.root.quaternion.setFromEuler(new THREE.Euler(tb[0], pl[3], tb[1], 'YXZ')); this.root.position.add(c).sub(c.clone().applyQuaternion(q)); } else this.root.rotation.set(0, pl[3], 0);
     J.hips.position.set(v[K.hx], DIM.hipY + v[K.hy], v[K.hz]); J.hips.rotation.set(v[K.hrx], v[K.hry], v[K.hrz], 'YXZ'); J.spine.rotation.set(v[K.srx], v[K.sry], v[K.srz], 'YXZ'); J.chest.rotation.set(v[K.crx], v[K.cry], v[K.crz], 'YXZ');
     const br = S(t * 1.9 + this.seed); J.chest.scale.set(1 + 0.006 * br, 1, 1 + 0.012 * br);
     const Qh = Q().copy(J.hips.quaternion), Qc = Q().copy(Qh).multiply(J.spine.quaternion).multiply(J.chest.quaternion);
@@ -160,7 +160,9 @@ export class Hero {
   frame(t, fresh = true, cut = t) {
     let k = this.takes[0]; for (const q of this.takes) if (q.t0 <= cut + 1e-6) k = q; if (this.active !== k) { this.active = k; Object.assign(this, k); }
     if (fresh || !this.sw) this.sim(t); this.solve(t); const f = this.faceAt(t); this.h.set(f); this.f = f;
-    this.h.sway(this.cfg.greg ? this.sw.hat : this.sw.hair, t); this.b.scarf?.set(this.sw.scarf.x * 1.1, this.sw.scarf.z * 1.1, t); return this;
+    let sh = this.cfg.greg ? this.sw.hat : this.sw.hair, sc = this.sw.scarf; const wd = this.wind?.(t); // wind: how far (in metres) loose tips are blown, in world directions
+    if (wd && wd.lengthSq() > 1e-8) { const J = this.b.J, l = wd.length(), iq = J.headC.getWorldQuaternion(Q()).invert(), ic = J.chest.getWorldQuaternion(Q()).invert(), fl = (a, b) => 0.72 + 0.2 * Math.sin(t * a + (this.cfg.seed ?? 1)) + 0.14 * Math.sin(t * b + 1.7), h = wd.clone().multiplyScalar(fl(13, 21)); h.y += l * 0.22 * Math.sin(t * 17 + 2); h.applyQuaternion(iq); sh = sh.clone().add(this.cfg.greg ? h.multiplyScalar(5) : h.multiplyScalar(1 / this.h.R0 * 0.75)); const q = wd.clone().multiplyScalar(1.7 * fl(9, 16)).applyQuaternion(ic); q.x += (q.x < 0 ? -1 : 1) * Math.max(0, -q.z) * 0.6 + l * 0.35 * Math.sin(t * 11); q.z = Math.max(q.z, -0.02); sc = sc.clone().add(q); }
+    this.h.sway(sh, t); this.b.scarf?.set(sc.x * 1.1, sc.z * 1.1, t); return this;
   }
   handPos(a, off = [0, -0.06, 0]) { return this.b.J.hand[a].localToWorld(V3(...off)); }
   mouthPos() { return this.b.J.headC.localToWorld(V3(0, -0.57 * this.h.R0, 0.97 * this.h.R0)); }

@@ -34,6 +34,9 @@ export const A = {
   crossL: { p: [-0.1, -0.02, 0.215], f: [-0.95, 0.25, 0.05], n: [0, -0.1, -1], sw: 0.1, sh: 0.008, g: 'relaxed' },
   crossR: { p: [-0.1, -0.075, 0.195], f: [-0.95, 0.3, 0.05], n: [0, -0.1, -1], sw: 0.1, sh: 0.008, g: 'relaxed' },
   thumb: { p: [0.27, 0.2, 0.34], f: [-0.75, 0.1, 0.65], n: [-0.6, 0, -0.75], sw: 0.25, sh: 0, g: 'thumb' },
+  wheel: { p: [0.165, -0.03, 0.44], f: [-0.45, 0.62, 0.64], n: [-0.55, -0.35, -0.6], sw: 0.1, sh: 0, g: 'hold' },
+  hat: { p: [0.13, 0.5, 0.05], f: [-0.75, 0.35, 0.3], n: [-0.2, -1, 0.1], sw: 0.1, sh: 0.03, g: 'relaxed' },
+  float: { p: [0.4, 0.06, 0.12], f: [0.75, 0.25, 0.45], n: [0, -0.9, 0.35], sw: 0.1, sh: 0.02, g: 'open' },
   knee: { p: [0.14, -0.25, 0.32], f: [-0.12, -0.35, 0.93], n: [0, -1, -0.2], sw: 0.2, sh: 0, g: 'relaxed' },
   mug: { p: [0.2, 0.0, 0.3], f: [-0.45, 0.12, 0.88], n: [-0.9, 0, 0.35], sw: 0.12, sh: 0, g: [0.95, 1.0, 1.05, 1.1, 0.7, 0] },
   sip: { p: [0.07, 0.24, 0.27], f: [-0.6, 0.35, 0.55], n: [-0.7, 0.3, -0.6], sw: 0.35, sh: 0.012, g: [0.95, 1.0, 1.05, 1.1, 0.7, 0] },
@@ -86,11 +89,18 @@ export class Actor extends Hero {
   join(film) { this.film = film; this.P = packActor(this.root); film.scene.add(this.root, this.P.holder); return this; }
   take(t0, at = [0, 0, 0, 0]) { super.take(t0, at); this.moves = this.active0 = []; const k = this.takes[this.takes.length - 1]; k.moves = this.moves; k.vary = this.vary = []; this.at = { x: at[0], y: at[1], z: at[2], yaw: at[3] ?? 0 }; this.stance = [...this.keys[0].v]; return this; }
   // ---- where the body is
-  placeAt(t) {
+  placeAt(t) { const p = this.placeAt0(t); return this.flyF ? this.flyF(t, p) ?? p : p; }
+  // fn(t, [x, y, z, yaw]) may move the body anywhere: flying, falling, being thrown
+  fly(fn) { this.flyF = fn; return this; }
+  // the whole body turned around its middle: held lean (pitch forward, roll sideways) and full flips
+  tilt(t, pitch, roll = 0, f = 2) { (this.tl ??= []).push({ t, pitch, roll, f }); this.tl.sort((a, b) => a.t - b.t); this.tumble ??= (x) => this.tumbleAt(x); return this; }
+  flip(t, dur, n = 1, o = {}) { (this.fl ??= []).push({ t, dur, n, ax: o.ax ?? 'x' }); this.tumble ??= (x) => this.tumbleAt(x); return this; }
+  tumbleAt(t) { let a = 0, b = 0, p0 = 0, r0 = 0; for (const k of this.tl ?? []) { if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); a += (k.pitch - p0) * s; b += (k.roll - r0) * s; p0 = k.pitch; r0 = k.roll; } for (const k of this.fl ?? []) { const x = clamp((t - k.t) / k.dur); if (x > 0 && x < 1) { const e = x * x * (3 - 2 * x) * 0.6 + x * 0.4, v = Math.PI * 2 * k.n * e; if (k.ax === 'x') a += v; else b += v; } } return a || b ? [a, b] : null; }
+  placeAt0(t) {
     let i0 = 0; const pl = this.places; for (let i = pl.length - 1; i > 0; i--) if (t > pl[i].t + 6) { i0 = i; break; } const p = [...pl[i0].p]; for (let i = i0 + 1; i < pl.length; i++) { const k = pl[i]; if (t <= k.t) break; const s = k.hard ? 1 : spring(t - k.t, k.f, k.z); for (let c = 0; c < 4; c++) p[c] += (k.p[c] - pl[i - 1].p[c]) * s; }
     for (const m of this.moves ?? []) { if (t <= m.t0) break; if (t < m.t1) { const q = m.body(t); return [q.x, q.y, q.z, q.yaw]; } } return p;
   }
-  headAt(t, dy = 0) { const p = this.placeAt(t), h = this.hipDrop(t); return V3(p[0] + h[0], p[1] + this.H + h[1] + dy, p[2] + h[2]); }
+  headAt(t, dy = 0) { const p = this.placeAt(t), h = this.hipDrop(t), v = V3(p[0] + h[0], p[1] + this.H + h[1] + dy, p[2] + h[2]), tb = this.tumble?.(t); if (tb) { const c = V3(p[0], p[1] + 0.95 * this.sc, p[2]), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tb[0], p[3], tb[1], 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -p[3])); v.sub(c).applyQuaternion(q).add(c); } return v; }
   hipDrop(t) { let k = this.keys[0]; for (const q of this.keys) { if (q.t > t) break; k = q; } const p = this.placeAt(t), x = k.v[K.hx] * this.sc, z = (k.v[K.hz] + S(k.v[K.srx] + k.v[K.crx] + k.v[K.hrx]) * 0.4) * this.sc; return [x * C(p[3]) + z * S(p[3]), k.v[K.hy] * this.sc, z * C(p[3]) - x * S(p[3])]; }
   // out of the picture between two times
   gone(a, b) { (this.offs ??= []).push([a, b]); this.hid = (t) => this.offs.some(([x, y]) => t >= x - 1e-6 && t < y); return this; }

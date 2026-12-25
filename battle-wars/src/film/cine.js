@@ -246,7 +246,9 @@ void main() {
   #endif
   col += emi;
   #endif
+  #ifndef NOFOG
   if (uFogP.x > 0.0) { float f = 1.0 - exp(-vz * uFogP.x * exp(-max(0.0, vWP.y - uFogP.z) * uFogP.y)); col = mix(col, uFogC, clamp(f, 0.0, 1.0)); }
+  #endif
   col = min(col, vec3(50.0));
   gl_FragColor = vec4(col, uPass > 0.5 ? vz * 0.01 : 1.0);
   #ifdef BLEND
@@ -260,7 +262,7 @@ export function cine(o = {}) {
   const d = {}, U = { ...G, uBase: u(new THREE.Color(o.color ?? 0xffffff)), uEmis: u(o.emissive ? new THREE.Color().copy(o.emissive) : BLACK.clone()), uRough: u(o.rough ?? 0.6), uMetal: u(o.metal ?? 0), uCoat: u(o.coat ?? 0), uCoatR: u(o.coatR ?? 0.1), uSpec: u(o.spec ?? 1), uOp: u(o.op ?? 1), uEnvK: u(o.envK ?? 1) };
   if (o.map) { d.MAP = 1; U.uMap = u(o.map); } if (o.nmap) { d.NMAP = 1; U.uNor = u(o.nmap); U.uNorK = u(o.nk ?? 1); } if (o.orm) { d.OMAP = 1; U.uOrm = u(o.orm); } if (o.emap) { d.EMAP = 1; U.uEmi = u(o.emap); }
   if (o.map || o.nmap || o.orm || o.emap || o.uvs) { d.UVS = 1; U.uRep = u(o.rep ? new THREE.Vector2(...o.rep) : new THREE.Vector2(1, 1)); }
-  if (o.sheen) { d.SHEEN = 1; U.uSheen = u(new THREE.Color().copy(o.sheen)); } if ((o.coat ?? 0) > 0) d.COAT = 1; if (o.set) d.SET = 1; if (o.skin) d.SKIN = 1; if (o.unlit) d.UNLIT = 1; if (o.atest) d.ATEST = 1; if (o.side === THREE.DoubleSide) d.TWOSIDE = 1; if (o.op != null && o.op < 1 || o.blend) d.BLEND = 1;
+  if (o.sheen) { d.SHEEN = 1; U.uSheen = u(new THREE.Color().copy(o.sheen)); } if ((o.coat ?? 0) > 0) d.COAT = 1; if (o.set) d.SET = 1; if (o.skin) d.SKIN = 1; if (o.unlit) d.UNLIT = 1; if (o.nofog) d.NOFOG = 1; if (o.atest) d.ATEST = 1; if (o.side === THREE.DoubleSide) d.TWOSIDE = 1; if (o.op != null && o.op < 1 || o.blend) d.BLEND = 1;
   if (o.mirror) { d.MIRROR = 1; U.uMirB = u(o.mirror.blur ?? 1.5); }
   if (o.hair) { d.HAIR = 1; Object.assign(U, o.hair.U, { uHS: u(new THREE.Vector2(o.hair.s1 ?? 0.5, o.hair.s2 ?? 0.6)), uHC: u(new THREE.Color(o.hair.c ?? 0xffe2c0)) }); }
   if (o.cut) { d.CUT = 1; Object.assign(U, o.cut); }
