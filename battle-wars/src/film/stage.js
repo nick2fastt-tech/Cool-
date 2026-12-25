@@ -5,6 +5,7 @@ import { rng, clamp, lerp, smoothstep, noise1 } from '../util.js';
 import { spring, bump } from '../hd/hero.js';
 import { L, setL } from './engine.js';
 import { Actor, angle } from './actor.js';
+import { person } from './cast.js';
 import { rig } from './rig.js';
 import { SCRIPT } from '../../episodes/film/script.js';
 import { MeshBVH } from 'three-mesh-bvh';
@@ -14,14 +15,14 @@ export const ALL = {}; for (const [sc, ls] of Object.entries(SCRIPT)) for (const
 let TIMING = null; const timing = async () => (TIMING ??= await fetch('/episodes/film/timing.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
 const guess = (t) => { const w = t.split(/\s+/); return w.length * 0.31 + (t.match(/[.!?,]/g)?.length ?? 0) * 0.16 + 0.25; };
 // extra height on top of the head: hair, antlers, hats
-const TOP = { flare: 0.2, eric: 0.17, aaron: 0.06, greg: 0.13, santa: 0.1, juniper: 0.12 };
+const TOP = { flare: 0.2, eric: 0.17, aaron: 0.06, greg: 0.13, santa: 0.12, juniper: 0.09, bleak: 0.17, quozz: 0.13, blip: 0.16, kid: 0.05 };
 // how much of a person each kind of shot shows: frame height in metres, where it looks (below eye line), lens
 const SIZE = { xcu: { h: 0.46, y: 0.0, fov: 21, ap: 46 }, cu: { h: 0.68, y: -0.035, fov: 23, ap: 40 }, mcu: { h: 0.98, y: -0.14, fov: 26, ap: 32 }, med: { h: 1.42, y: -0.3, fov: 30, ap: 24 }, cow: { h: 1.85, y: -0.5, fov: 34, ap: 17 }, full: { h: 2.35, y: -0.68, fov: 38, ap: 12 } };
 
 export class Stage {
   constructor(film, id, o = {}) { this.film = film; this.id = id; this.T = 0; this.A = {}; this.here = []; this.shots = []; this.L = {}; this.voice = []; this.cues = []; this.upd = []; this.shakes = []; this.fades = []; this.R = rng(o.seed ?? 7); this.front = o.front ?? 0; this.mood = o.mood ?? 'warm'; this.keyAz = o.keyAz ?? 0.8; this.room = o.room ?? null; this.look = {}; this.auto = true; this.cards = []; this.lastWho = null; this.sinceWide = 9; this.flip = 1; this.log = []; }
   static async open(film, id, o) { const s = new Stage(film, id, o); s.tm = await timing(); await document.fonts.ready; return s; }
-  cast(id, x, z, yaw = 0, o = {}) { const a = o.make ? o.make() : new Actor(id); a.join(this.film); a.take(-9, [x, o.y ?? 0, z, yaw]); a.steps = []; this.A[id] = a; if (o.here !== false) this.here.push(id); return a; }
+  cast(id, x, z, yaw = 0, o = {}) { const a = o.make ? o.make() : person(id); a.join(this.film); a.take(-9, [x, o.y ?? 0, z, yaw]); a.steps = []; this.A[id] = a; if (o.here !== false) this.here.push(id); return a; }
   wait(s) { this.T += s; return this; }
   // ---- speech
   say(id, o = {}) {
@@ -103,7 +104,7 @@ export class Stage {
     const focusOn = b.ids[0] && this.A[b.ids[0]], hf = s.focus ? (typeof s.focus === 'number' ? null : V3(...s.focus)) : focusOn?.headAt(tj), fd = typeof s.focus === 'number' ? s.focus : hf ? Math.max(0.2, hf.clone().sub(S.pos).dot(F)) : dl; S.focus = fd; const tv = Math.tan(S.fov * D / 2), fgs = [], tr = []; let near = false;
     for (const k in this.A) {
       const a = this.A[k]; if (a.hid?.(tj)) { a.vis = false; a.P.show(false); continue; } const c = a.headAt(tj, -0.55 * a.sc), v = c.clone().sub(S.pos), z = v.dot(F), rr = (a.size ?? 1.05) * a.sc, lx = Math.abs(v.dot(right)), hy = Math.abs(v.clone().addScaledVector(F, -z).addScaledVector(right, -v.dot(right)).length()); const vis = s.show?.includes(k) || (z > -rr && lx < (Math.max(z, 0) * tv * 1.78 + rr) * 1.02 && hy < Math.max(z, 0) * tv + rr) && !s.hide?.includes(k); a.vis = vis; a.P.show(vis); if (!vis) continue; a._c = a.headAt(tj);
-      a.cam = S.pos; a.frame(tj, fresh, t); if (a.detail) a.detail(S); const lead = b.ids.includes(k), nr = b.near === k || (z < fd * 0.62 && !lead && (s.nearOK ?? true)), far = !lead && z > fd * 1.45 + 0.4; a.P.setLayer(nr ? L.NEAR : far ? L.MID : L.FG); if (nr) near = true; if (!nr && !far) { fgs.push(a); }
+      a.cam = S.pos; a.frame(tj, fresh, t); if (a.detail) a.detail(S); const lead = b.ids.includes(k), nr = b.near === k || (z < fd * 0.62 && !lead && (s.nearOK ?? true)), far = !lead && (a.lite && s.type !== 'cam' || z > fd * 1.45 + 0.4); a.P.setLayer(nr ? L.NEAR : far ? L.MID : L.FG); if (nr) near = true; if (!nr && !far) { fgs.push(a); }
     }
     this.S = S; if (near) S.near4 = { blur: s.nearBlur ?? 26 }; const c = V3(); let r = 0; if (fgs.length) { for (const a of fgs) c.addScaledVector(a._c, 1 / fgs.length); for (const a of fgs) r = Math.max(r, a._c.distanceTo(c)); const cl = s.type === 'xcu' || s.type === 'cu' ? 0.62 : s.type === 'mcu' ? 0.8 : s.type === 'med' ? 1.0 : 1.25; S.at = V3(c.x, cl < 1.2 ? c.y - cl * 0.35 : Math.max(0.75, c.y - 0.55), c.z); S.shadow = Math.min(4, r + cl); } else { S.at = S.look.clone(); S.shadow = 2; }
     for (const f of this.upd) f(tj, S, fresh, s); if (s.on) s.on(tj, S, x);

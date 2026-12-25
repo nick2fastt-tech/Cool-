@@ -167,7 +167,7 @@ export class Actor extends Hero {
   // look at another actor's face (or a point, or 'cam')
   eye(t, who, w = 1, o = {}) { return this.look(t, who?.headAt ? (x) => who.headAt(x) : who, w, o); }
   lookYaw(t) { let y = 0, prev = 0, i0 = 0; const p = this.placeAt(t), lk = this.looks; for (let i = lk.length - 1; i > 0; i--) if (t > lk[i].t + 3) { i0 = i; break; } for (let i = i0; i < lk.length; i++) { const k = lk[i]; if (t <= k.t && i > i0) break; const q = k.fn(t), a = clamp(angle(Math.atan2(q.x - p[0], q.z - p[2]) - p[3]), -1.6, 1.6) * k.w, s = i === i0 ? 1 : spring(t - k.t - 0.16, 1.1, 0.95); y += (a - prev) * s; prev = a; } return y; }
-  chan(t) { const v = super.chan(t); if (!this.stiff) { const y = clamp(this.lookYaw(t), -1.3, 1.3); v[K.sry] += 0.13 * y; v[K.cry] += 0.2 * y; v[K.hry] += this.seat ? 0 : 0.05 * y; } return v; }
+  chan(t) { const v = super.chan(t); if (this.belly) for (const a of ['L', 'R']) { const x = v[K[a + 'px']], y = v[K[a + 'py']] + 0.17, k = 1 - (x / 0.36) ** 2 - (y / 0.38) ** 2; if (k > 0) { const z = this.belly * Math.sqrt(k) + 0.045; if (v[K[a + 'pz']] < z && v[K[a + 'pz']] > -0.03) v[K[a + 'pz']] = z; } v[K[a + 'px']] += 0.05 * clamp((-0.05 - v[K[a + 'py']]) / 0.15) * (x > 0.2 ? 1 : 0); } if (!this.stiff) { const y = clamp(this.lookYaw(t), -1.3, 1.3); v[K.sry] += 0.13 * y; v[K.cry] += 0.2 * y; v[K.hry] += this.seat ? 0 : 0.05 * y; } return v; }
   // pick the detail level from how many pixels one millimetre covers
   detail(S_, W = 2560, max = 0) { const d = Math.max(0.2, S_.pos.distanceTo(this._c ??= V3()) - 0.25), px = 1440 / (2 * Math.tan(S_.fov * P / 360) * d), e = 0.95 / px; let k = ERR.length - 1; while (k > max && ERR[k] > e * 1.15) k--; this.P.setLod(k); return k; }
 }

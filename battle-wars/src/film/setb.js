@@ -15,7 +15,7 @@ export function rbox(w, h, d, r = 0.012, te = 0.3, bv = 2) {
 }
 export function plane(w, d, te = 0.2) { const nx = Math.max(1, Math.round(w / te)), nz = Math.max(1, Math.round(d / te)), g = new THREE.PlaneGeometry(w, d, nx, nz); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i), p.getY(i)); g.userData.metres = true; return g; }
 export const cyl = (r0, r1, h, seg = 24, rows = 1, o = {}) => { const g = new THREE.CylinderGeometry(r0, r1, h, seg, rows, !!o.open, o.a0 ?? 0, o.a1 ?? P * 2), uv = g.attributes.uv, p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) if (Math.abs(n.getY(i)) < 0.9) uv.setXY(i, uv.getX(i) * P * 2 * Math.max(r0, r1), p.getY(i)); else uv.setXY(i, p.getX(i), p.getZ(i)); g.userData.metres = true; return g; };
-export const lathe = (pts, seg = 28) => { const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.computeVertexNormals(); return g; };
+export const lathe = (pts, seg = 28) => { { const q = [[0, pts[0][1]], ...pts, [0, pts[pts.length - 1][1]]]; let a = 0; for (let i = 0; i < q.length; i++) { const u = q[i], v = q[(i + 1) % q.length]; a += u[0] * v[1] - v[0] * u[1]; } if (a < 0) pts = [...pts].reverse(); } const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.computeVertexNormals(); return g; };
 export const ball = (r, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
 
 const GHOST = new THREE.MeshBasicMaterial(); GHOST.userData = { ghost: true, size: 1, alb: new THREE.Color(0.5, 0.5, 0.5) };

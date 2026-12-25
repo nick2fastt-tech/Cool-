@@ -11,14 +11,14 @@ export const DIM = { hipY: 0.95, spineY: 0.09, chestY: 0.2, sh: [0.212, 0.2, -0.
 const both = (pt, fn, pts, o) => { pt[fn](pts.r ? rpoly(pts.p, pts.r) : poly(pts.p), o); const m = mirror(pts.p); pt[fn](pts.r ? rpoly(m, pts.r) : poly(m), o); };
 const bothL = (pt, pts, w, col, o) => { pt.light(line(pts), w, col, o); pt.light(line(mirror(pts)), w, col, o); };
 
-function skinnedLoft(rings, o, weightFn) {
+export function skinnedLoft(rings, o, weightFn) {
   const g = loft(rings, o), p = g.attributes.position, n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) { const w = clamp(weightFn(p.getX(i), p.getY(i), p.getZ(i))); si[i * 4 + 1] = 1; sw[i * 4] = 1 - w; sw[i * 4 + 1] = w; }
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   return g;
 }
 export function mirrorGeo(g) { const m = g.clone(); m.scale(-1, 1, 1); const ix = m.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } m.computeVertexNormals(); return m; }
-const skinned = (g, m, parent, bones, binds) => { const s = new THREE.SkinnedMesh(g, m); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; parent.add(s); binds.push([s, bones]); return s; };
+export const skinned = (g, m, parent, bones, binds) => { const s = new THREE.SkinnedMesh(g, m); s.castShadow = s.receiveShadow = true; s.frustumCulled = false; parent.add(s); binds.push([s, bones]); return s; };
 
 // ---------------------------------------------------------------- suit artwork
 function torsoPaint(c) {
@@ -86,7 +86,7 @@ function domePaint(c) { // shoulder armour: v 0 rim, 1 top
   for (let k = 0; k < 8; k++) p.bolt(0.0 + k * 0.125, 0.1, 6);
   return p;
 }
-function woolPaint(c, kind) {
+export function woolPaint(c, kind) {
   const p = new Painter(kind === 'torso' ? 1536 : 768, 1024, { color: css(c.coat), height: 0.35, rough: 0.92 }); p.fabric('wool', 1);
   const dk = css(c.coatDark), hi = css(0x34343c);
   if (kind === 'torso') {
@@ -105,7 +105,7 @@ export const GRIPS = { // [index, middle, ring, little, thumb, spread]
   relaxed: [0.28, 0.42, 0.5, 0.55, 0.35, 0.1], open: [0.0, 0.02, 0.05, 0.08, -0.1, 0.35], wide: [-0.12, -0.1, -0.08, -0.1, -0.35, 1], fist: [1.4, 1.45, 1.48, 1.5, 1.0, 0], point: [0.02, 1.4, 1.45, 1.5, 0.9, 0],
   thumb: [1.42, 1.45, 1.48, 1.5, -0.75, 0], cup: [0.42, 0.45, 0.48, 0.5, 0.15, 0.25], hold: [0.72, 0.78, 0.82, 0.86, 0.6, 0.1], snap: [0.35, 0.95, 1.3, 1.4, 0.95, 0], ball: [0.62, 0.66, 0.7, 0.74, 0.45, 0.5], mitt: [0.12, 0.14, 0.16, 0.18, 0.1, 0.05],
 };
-function buildHand(parent, s, gloveM, plateM, accent) {
+export function buildHand(parent, s, gloveM, plateM, accent) {
   const h = grp(parent), k = 1.13; h.scale.setScalar(k);
   mk(loft([{ y: 0.012, rx: 0.021, rz: 0.026 }, { y: -0.015, rx: 0.0205, rz: 0.029, n: 2.3 }, { y: -0.045, rx: 0.0195, rz: 0.038, n: 2.7 }, { y: -0.075, rx: 0.018, rz: 0.041, n: 2.8 }, { y: -0.092, rx: 0.012, rz: 0.036, n: 2.4 }], { seg: 30, rows: 18 }), gloveM, h);
   const thenar = mk(new THREE.SphereGeometry(1, 18, 14), gloveM, h, [-s * 0.008, -0.034, 0.027], [0.35, 0, 0], [0.017, 0.032, 0.02]);
@@ -118,13 +118,13 @@ function buildHand(parent, s, gloveM, plateM, accent) {
 }
 
 // ---------------------------------------------------------------- knitted scarf
-function knitTex(cols, w = 512, h = 512) {
+export function knitTex(cols, w = 512, h = 512) {
   const c = document.createElement('canvas'), z = document.createElement('canvas'); c.width = z.width = w; c.height = z.height = h; const x = c.getContext('2d'), y = z.getContext('2d'); y.fillStyle = '#202020'; y.fillRect(0, 0, w, h);
   const nx = 16, ny = 20, sx = w / nx, sy = h / ny, R = rng(6);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const col = cols[Math.floor(i / nx * cols.length)]; x.fillStyle = css(col, 0.55); x.fillRect(i * sx, j * sy, sx + 1, sy + 1); for (const m of [0, 1]) { const px = i * sx + sx * 0.5, py = j * sy + sy * (m ? 0.74 : 0.26); for (const [q, st, l] of [[x, css(col, 0.95 + 0.12 * R()), 1], [y, '#e8e8e8', 0]]) { q.save(); q.translate(px, py); q.rotate(m ? -0.5 : 0.5); if (l) { q.fillStyle = st; q.beginPath(); q.ellipse(0, 0, sx * 0.55, sy * 0.24, 0, 0, 7); q.fill(); q.strokeStyle = 'rgba(255,255,255,0.18)'; q.lineWidth = 1; for (let k = -2; k < 3; k++) { q.beginPath(); q.moveTo(-sx * 0.45, k * 2); q.lineTo(sx * 0.45, k * 2 + 2); q.stroke(); } } else { const g = q.createRadialGradient(0, 0, 0, 0, 0, sx * 0.55); g.addColorStop(0, '#fff'); g.addColorStop(1, '#555'); q.fillStyle = g; q.scale(1, sy * 0.45 / sx); q.beginPath(); q.arc(0, 0, sx * 0.55, 0, 7); q.fill(); } q.restore(); } } }
   return { c, z };
 }
-function buildScarf(chest, cfg) {
+export function buildScarf(chest, cfg) {
   const { c, z } = knitTex(cfg.scarf), fold = (rep) => { const m = new THREE.MeshPhysicalMaterial({ map: tex(c, true, rep), bumpMap: tex(z, false, rep), bumpScale: 5, roughness: 0.92, sheen: 0.9, sheenRoughness: 0.45, sheenColor: new THREE.Color(cfg.scarf[0]).lerp(new THREE.Color(0xffffff), 0.45), side: THREE.DoubleSide }); return m; };
   const g = grp(chest, 0, DIM.neckY, 0);
   const loop = (rx, rz, y0, tilt, hh, th, seed) => { // soft wrapped band

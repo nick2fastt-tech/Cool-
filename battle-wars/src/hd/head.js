@@ -40,7 +40,7 @@ export function makeFace(f = {}) {
 }
 
 function faceColor(F, cfg) {
-  const base = new THREE.Color(cfg.skin), red = new THREE.Color(cfg.blush ?? 0xe2553c), dark = base.clone().multiply(new THREE.Color(0xd08a78)), wht = new THREE.Color(0xffffff), stub = new THREE.Color(0x5a4a44), frk = new THREE.Color(0x9a5a34);
+  const base = new THREE.Color(cfg.skin), red = new THREE.Color(cfg.blush ?? 0xe2553c), dark = base.clone().multiply(new THREE.Color(cfg.shade ?? 0xd08a78)), wht = new THREE.Color(0xffffff), stub = new THREE.Color(0x5a4a44), frk = new THREE.Color(cfg.freckleColor ?? 0x9a5a34);
   return (c, x, y, front = 1) => {
     const a = Math.abs(x);
     const bl = front * (0.4 * G(a, y, 0.52, -0.24, 0.23, 0.16) + 0.16 * G(x, y, 0, -0.2, 0.09, 0.07) + 0.08 * G(x, y, 0, -0.93, 0.2, 0.12)) * (cfg.blushAmt ?? 1);
@@ -85,7 +85,7 @@ function headMesh(F, cfg, mat) {
 function eyeTex(cfg) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
   const row = (deg) => Math.sqrt(deg / 180) * 1024, R = rng(cfg.seed * 13 + 1);
-  x.fillStyle = '#f6f2ee'; x.fillRect(0, 0, 1024, 1024);
+  x.fillStyle = cfg.eyeWhite ?? '#f6f2ee'; x.fillRect(0, 0, 1024, 1024);
   let g = x.createLinearGradient(0, row(34), 0, row(95)); g.addColorStop(0, 'rgba(255,255,255,0.7)'); g.addColorStop(0.55, 'rgba(240,226,220,0.1)'); g.addColorStop(1, 'rgba(214,150,140,0.55)'); x.fillStyle = g; x.fillRect(0, 0, 1024, 1024);
   const pin = cfg.pupil ?? 13.5, ir = cfg.iris ?? 33;
   g = x.createLinearGradient(0, row(pin), 0, row(ir)); g.addColorStop(0, css(cfg.eyeColor, 0.75)); g.addColorStop(0.25, css(cfg.eyeColor, 1.5)); g.addColorStop(0.62, css(cfg.eyeColor, 1.1)); g.addColorStop(1, css(cfg.eyeColor, 0.4)); x.fillStyle = g; x.fillRect(0, 0, 1024, row(ir));
@@ -125,7 +125,7 @@ function buildEye(head, F, cfg, s, skin, hairM) {
   const spark = grp(sock); for (const m of [cat(-0.2, 0.25, 0.135, 1.7), cat(0.2, -0.2, 0.06, 0.9)]) spark.add(m);
   const lidM = skinMaterial({ rough: 0.5 }); lidM.side = THREE.DoubleSide;
   const NU = 34, NV = 12, up = dynGrid(NU, NV, lidM, false, 3), lo = dynGrid(NU, NV, lidM, true, 3);
-  const HX = 0.258 * (cfg.eyeSize ?? 1), HY = 0.216 * (cfg.eyeSize ?? 1), rimC = new THREE.Color(cfg.skin).multiply(new THREE.Color(0xe6b0a2)), lidC = new THREE.Color(cfg.skin).multiply(new THREE.Color(0xf2cfc4)), fc = faceColor(F, cfg), cc = new THREE.Color(), c2 = new THREE.Color();
+  const HX = 0.258 * (cfg.eyeSize ?? 1), HY = 0.216 * (cfg.eyeSize ?? 1), rimC = new THREE.Color(cfg.skin).multiply(new THREE.Color(cfg.shade ?? 0xe6b0a2)), lidC = new THREE.Color(cfg.lid ?? cfg.skin).multiply(new THREE.Color(cfg.shade ?? 0xf2cfc4)), fc = faceColor(F, cfg), cc = new THREE.Color(), c2 = new THREE.Color();
   const cr = C(s * 0.15), sr = S(s * 0.15), rim = (u, q) => { const th = P * (1 - u) * q, x = s * F.EX + HX * 1.035 * C(th), y = F.EY + HY * 1.035 * S(th), dx = x - s * F.EX, dz = F.faceZ(x, y) + 0.002 - ez; return [cr * dx - sr * dz, y - F.EY, sr * dx + cr * dz, x, y]; };
   const rims = [1, -1].map((q) => Array.from({ length: NU + 1 }, (_, j) => rim(j / NU, q)));
   const rimN = rims.map((l) => l.map((r) => { const e = 0.02, dx = (F.faceZ(r[3] + e, r[4]) - F.faceZ(r[3] - e, r[4])) / (2 * e), dy = (F.faceZ(r[3], r[4] + e) - F.faceZ(r[3], r[4] - e)) / (2 * e), n = V3(-dx, -dy, 1).normalize(); return [cr * n.x - sr * n.z, n.y, sr * n.x + cr * n.z]; }));
@@ -224,7 +224,7 @@ function buildEar(head, F, cfg, s, skin) {
   for (let i = 0; i <= nr; i++) for (let j = 0; j <= na; j++) {
     const r = i / nr, a = (j / na) * P * 2, ca = C(a), sa = S(a);
     const e = 0.155 * (1 + 0.12 * sa) * (sa < -0.2 ? 1 - 0.18 * (-sa) : 1), ey = 0.255;
-    const x = ca * r * e, y = sa * r * ey * (1 + 0.05 * ca);
+    let x = ca * r * e, y = sa * r * ey * (1 + 0.05 * ca); if (cfg.ears === 'elf') { const k = Math.max(0, sa) * r; y += 0.44 * Math.pow(k, 2.4); x = x * (1 - 0.62 * k) + 0.24 * k * k; }
     const helix = 0.075 * Math.exp(-(((r - 0.88) / 0.1) ** 2)) * smoothstep(-1.1, -0.1, sa + 0.6 * -ca), anti = 0.05 * Math.exp(-(((r - 0.52) / 0.11) ** 2)) * smoothstep(-0.7, 0.5, sa - ca * 0.4), concha = -0.08 * Math.exp(-(((x - 0.015) / 0.05) ** 2 + ((y + 0.02) / 0.08) ** 2)), trag = 0.055 * Math.exp(-(((x - 0.095) / 0.03) ** 2 + ((y + 0.03) / 0.04) ** 2));
     pos.push(x, y, 0.03 + helix + anti + concha + trag - 0.05 * smoothstep(0.92, 1, r)); c.copy(base).lerp(dk, clamp(-concha * 9 + 0.5 * Math.exp(-(((r - 0.72) / 0.07) ** 2)) * smoothstep(-0.3, 0.6, sa - ca * 0.5), 0, 0.75)); col.push(c.r, c.g, c.b);
   }
@@ -237,7 +237,7 @@ function buildEar(head, F, cfg, s, skin) {
 }
 
 // ---------------------------------------------------------------- hair styles
-function hairSpec(style, R) {
+function hairSpec(style, R, cap) {
   const L = [], add = (o) => L.push(o), j = (a) => (R() - 0.5) * a;
   const PI2 = P * 2;
   // rows of clumps over the skull: az from the front, el from the hairline up. dirF(az, k) gives the comb direction.
@@ -261,6 +261,22 @@ function hairSpec(style, R) {
     row(8, 0.66, -0.9, 0.9, wv(0.46, 0.42, 0.75, 0.35, 0.6)); row(9, 0.84, -1.05, 1.05, wv(0.56, 0.45, 0.6, 0.3, 0.7)); row(9, 1.03, -1.3, 1.3, wv(0.6, 0.45, 0.5, 0.3, 0.6)); row(10, 1.26, 0, PI2 * 0.9, wv(0.56, 0.45, 0.4, 0.2, 0.7)); row(12, 1.04, 1.2, PI2 - 1.2, wv(0.52, 0.35, 0.05, -0.2, 0.9)); row(13, 0.8, 1.1, PI2 - 1.1, wv(0.48, 0.3, 0, -0.5, 0.8));
     sides({ wave: 0.45, lift: 0.16, len: 0.33 }); return { L, hairline: [0.6, 0.2, -0.52] };
   }
+  if (style === 'ring') { sides({ len: 0.42, lift: 0.2, rise: 0.1, wave: 0.4 }); return { L, hairline: [1.2, 0.3, -0.62] }; } // only around the sides and the back
+  if (style === 'pixie') { // Juniper: short choppy hair that flicks out from under a flight cap
+    const f = (len, lift, dx, dy, dz) => (az) => ({ dir: [dx + S(az) * 0.6, dy, C(az) * dz], lift: lift + j(0.08), len: len * (0.8 + R() * 0.45), w: 0.15, flat: 0.55, curl: [0.18, -0.2, 0.05], n: 140 });
+    row(8, 0.6, -0.9, 0.9, f(0.42, 0.34, 0.8, -0.1, 0.7)); row(9, 0.8, -1.05, 1.05, f(0.5, 0.36, 0.7, 0.1, 0.7)); row(10, 1.1, 0, PI2 * 0.9, f(0.46, 0.3, 0.3, 0.1, 0.6)); row(13, 0.8, 1.1, PI2 - 1.1, f(0.5, 0.26, 0.05, -0.6, 0.8));
+    if (cap) { row(11, (az) => cap(az) - 0.05, -0.95, 0.95, (az) => ({ dir: [0.8 + S(az) * 0.4, -0.55, 0.5], lift: 0.42 + j(0.1), len: 0.4 * (0.8 + R() * 0.5), w: 0.13, flat: 0.55, curl: [0.1, 0.3, -0.1], n: 130 })); for (const s of [1, -1]) row(5, (az) => cap(az) - 0.05, s * 0.95, s * 1.35, (az) => ({ dir: [s * 0.35, -0.9, 0.35], lift: 0.3 + j(0.1), len: 0.55 * (0.8 + R() * 0.4), w: 0.13, flat: 0.55, curl: [s * 0.35, 0.25, 0.2], n: 130 })); }
+    sides({ len: 0.46, lift: 0.26, rise: 0.1, curl: [0, 0.35, 0.1] }); return { L, hairline: [0.6, 0.18, -0.6] };
+  }
+  if (style === 'curly') { // tight round curls
+    const c = (len, lift) => (az) => ({ dir: [S(az) * 0.8 + j(0.6), 0.5 + j(0.6), C(az) * 0.8 + j(0.6)], lift, len: len * (0.7 + R() * 0.5), w: 0.17, flat: 0.8, wave: 1.5, curl: [j(1.2), j(1.2), j(1.2)], n: 120 });
+    for (const [n, el] of [[9, 0.62], [10, 0.8], [10, 1.0], [9, 1.2]]) row(n, el, -1.1, 1.1, c(0.36, 0.6)); row(9, 1.36, 0, PI2 * 0.9, c(0.38, 0.7)); row(13, 1.05, 1.1, PI2 - 1.1, c(0.38, 0.6)); row(14, 0.8, 1.1, PI2 - 1.1, c(0.36, 0.55)); sides({ lift: 0.4, len: 0.26, wave: 1.2 }); if (cap) row(13, (az) => cap(az) - 0.06, -1.25, 1.25, (az) => ({ dir: [S(az) + j(0.5), -1.1, 0.3], lift: 0.34, len: 0.24 * (0.8 + R() * 0.5), w: 0.13, flat: 0.8, wave: 1.4, curl: [j(1), j(1), j(1)], n: 110 })); return { L, hairline: [0.6, 0.22, -0.52] };
+  }
+  if (style === 'swept') { // Bleak: long ash-white hair combed straight back to points
+    const b = (len, lift, dy, curl) => (az) => ({ dir: [S(az) * 0.3, dy, -0.85], lift: lift + j(0.04), len: len * (0.85 + R() * 0.35), w: 0.15, flat: 0.5, curl: [S(az) * 0.05, curl, -0.35], n: 150, streak: Math.abs(az) < 0.16 });
+    row(9, 0.7, -0.92, 0.92, b(0.8, 0.36, 0.7, -0.3)); row(9, 0.88, -1.05, 1.05, b(0.85, 0.3, 0.45, -0.2)); row(9, 1.08, -1.3, 1.3, b(0.85, 0.26, 0.25, -0.1)); row(9, 1.3, 0.3, PI2 - 0.3, b(0.8, 0.26, 0.05, 0.05)); row(12, 1.02, 1.2, PI2 - 1.2, b(0.8, 0.22, -0.1, 0.1)); row(13, 0.78, 1.1, PI2 - 1.1, b(0.75, 0.2, -0.3, 0.2));
+    sides({ rise: 0.1, lift: 0.12, len: 0.55 }); return { L, hairline: [0.72, 0.12, -0.55] };
+  }
   // Leon: slicked back with volume and a silver streak
   const sl = (len, lift, dy, curl) => (az, k, q) => ({ dir: [S(az) * 0.22 + 0.1, dy, -0.75], lift: lift + j(0.04), len: len * (0.9 + R() * 0.2), w: 0.17, flat: 0.55, curl: [0, curl, -0.42], n: 150, streak: Math.abs(az - 0.42) < 0.13 });
   row(9, 0.62, -0.92, 0.92, sl(0.7, 0.42, 0.75, -0.42)); row(9, 0.8, -1.05, 1.05, sl(0.7, 0.36, 0.5, -0.36)); row(9, 1.0, -1.2, 1.2, sl(0.68, 0.28, 0.25, -0.28)); row(9, 1.22, -1.7, 1.7, sl(0.62, 0.28, 0.1, -0.2)); row(9, 1.36, 0.5, PI2 - 0.5, sl(0.55, 0.22, 0, -0.2)); row(12, 1.04, 1.2, PI2 - 1.2, sl(0.5, 0.16, -0.3, -0.1)); row(13, 0.8, 1.1, PI2 - 1.1, sl(0.44, 0.12, -0.4, -0.05));
@@ -268,7 +284,7 @@ function hairSpec(style, R) {
 }
 
 function buildHair(head, F, cfg) {
-  const R = rng(cfg.seed * 131 + 7), spec = hairSpec(cfg.hair, R), base = new THREE.Color(cfg.hairColor);
+  const R = rng(cfg.seed * 131 + 7), spec = hairSpec(cfg.hair, R, cfg.cap), base = new THREE.Color(cfg.hairColor);
   const g = grp(head), M = hairMaterial({ spec: cfg.hairSpec ?? 0.5, spec2: 0.6, specColor: cfg.hairShine ?? 0xffe0c0, wind: 0.02 });
   const [front, sides, back] = spec.hairline;
   // scalp shell
@@ -280,7 +296,7 @@ function buildHair(head, F, cfg) {
   for (const c of spec.L) {
     const { p: root, n } = F.skull(c.az, c.el), want = V3(...c.dir).normalize(), tang = want.clone().sub(n.clone().multiplyScalar(want.dot(n))); if (tang.lengthSq() < 1e-4) tang.set(0, 0, -1);
     const d = tang.normalize().multiplyScalar(1 - c.lift).addScaledVector(n, c.lift).normalize(), steps = 7, sg = c.len / steps, pts = [root.clone().addScaledVector(n, -0.05).addScaledVector(d, -0.04), root.clone()], sideAx = V3().crossVectors(d, n).normalize(); let p = root.clone();
-    for (let i = 1; i <= steps; i++) { p = p.clone().addScaledVector(d, sg); if (c.curl) d.addScaledVector(V3(...c.curl), 0.3); if (c.wave) d.addScaledVector(sideAx, S(i * 1.6 + c.az * 3) * c.wave * 0.5); d.normalize(); const ell = Math.hypot(p.x / 0.95, p.y / 1.12, p.z / 1.03); if (ell < 1.05) p.multiplyScalar(1.05 / ell); pts.push(p.clone()); }
+    for (let i = 1; i <= steps; i++) { p = p.clone().addScaledVector(d, sg); if (c.curl) d.addScaledVector(V3(...c.curl), 0.3); if (c.wave) d.addScaledVector(sideAx, S(i * 1.6 + c.az * 3) * c.wave * 0.5); d.normalize(); const ell = Math.hypot(p.x / 0.95, p.y / 1.12, p.z / 1.03); if (ell < 1.05) p.multiplyScalar(1.05 / ell); if (cfg.cap) { const az = Math.atan2(p.x, p.z), el = Math.asin(clamp(p.y / p.length(), -1, 1)); if (el > cfg.cap(az) - 0.02) p.copy(F.skull(az, el, -0.03).p); } pts.push(p.clone()); }
     const o = { pts, n, center, w: c.w, flat: c.flat ?? 0.62, count: Math.round(c.n * 0.8), flex: clamp(c.len * 0.75, 0.2, 1), ph: R() * 6, streak: c.streak };
     clumps.push(o); cores.push({ pts, w: c.w, streak: c.streak });
   }
@@ -350,8 +366,8 @@ export function buildHead(parent, cfg) {
   { const k = cfg.eyeSize ?? 1; U.uHole.value[0].set(F.EX, F.EY, 0.258 * k, 0.216 * k); U.uHole.value[1].set(-F.EX, F.EY, 0.258 * k, 0.216 * k); }
   const mesh = headMesh(F, cfg, skin); mesh.customDepthMaterial = cutDepth(U); head.add(mesh);
   const eyes = [1, -1].map((s) => buildEye(head, F, cfg, s, skin)), brows = [1, -1].map((s) => buildBrow(head, F, cfg, s)), mouth = buildMouth(head, F, cfg);
-  for (const s of [1, -1]) buildEar(head, F, cfg, s, ear);
-  const hair = buildHair(head, F, cfg);
+  if (cfg.ears !== 'none') for (const s of [1, -1]) buildEar(head, F, cfg, s, ear);
+  const hair = cfg.hair === 'none' ? null : buildHair(head, F, cfg);
   if (cfg.gear === 'antlers') head.add(antlers());
   if (cfg.gear === 'earmuffs') head.add(earmuffs(cfg.gearColor ?? 0xf2ead8, cfg.gearBand ?? 0xd8a83a));
   return {
@@ -362,7 +378,7 @@ export function buildHead(parent, cfg) {
       const jaw = mouth.set(o.mouth), m = o.mouth; U.uMouth.value.set(m.w, m.up, m.lo, m.sm); U.uMouth2.value.set(YC, m.sk, 0, 0);
       mesh.userData.morph(jaw, o.cheek, (o.browY[0] + o.browY[1]) / 2);
     },
-    sway(v, t) { hair.mat.userData.U.uSway.value.copy(v); hair.mat.userData.U.uT.value = t; },
+    sway(v, t) { if (!hair) return; hair.mat.userData.U.uSway.value.copy(v); hair.mat.userData.U.uT.value = t; },
   };
 }
 
