@@ -1,6 +1,7 @@
 // Hands the posed scene to the C++ film renderer (tools/film/rast) and gets finished layers back.
 import * as THREE from 'three';
 import { G } from './cine.js';
+import { thin } from './pack.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const B = { MAP: 1, NMAP: 2, OMAP: 4, EMAP: 8, SHEEN: 16, COAT: 32, SET: 64, SKIN: 128, HAIR: 256, CUT: 512, UNLIT: 1024, NOFOG: 2048, TWOSIDE: 4096, MIRROR: 8192, BLEND: 32768 }, VCOL = 16384, ADDB = 65536, AMAP = 131072;
@@ -59,6 +60,10 @@ export class Native {
       if (D.HAIR) { q[p + 19] = U.uHS.value.x; q[p + 20] = U.uHS.value.y; c(21, U.uHC.value); c(24, U.uSway.value); q[p + 27] = U.uT.value; q[p + 28] = U.uWind.value; } if (D.CUT) { U.uHole.value.forEach((h, i) => { q[p + 30 + i * 4] = h.x; q[p + 31 + i * 4] = h.y; q[p + 32 + i * 4] = h.z; q[p + 33 + i * 4] = h.w; }); const a = U.uMouth.value, b = U.uMouth2.value; q[p + 38] = a.x; q[p + 39] = a.y; q[p + 40] = a.z; q[p + 41] = a.w; q[p + 42] = b.x; q[p + 43] = b.y; } R.o += 288; }
     R.end();
   }
+  // big props throw shadows with a much simpler copy of themselves (4 mm off at most)
+  castPiece(o, g, gid) {
+    if (g._ncp !== undefined) return g._ncp; const ix = g.index, n = ix ? Math.min(ix.count, g.drawRange.count) : 0; if (n < 9000 || !(g.attributes.position.array instanceof Float32Array) || o.userData.dyn) return (g._ncp = 0); const e = o.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]) || 1, a = thin(new Uint32Array(ix.array.subarray(g.drawRange.start, g.drawRange.start + n)), g.attributes.position.array, 0.004 / sc, true); if (a.length > n * 0.7) return (g._ncp = 0); const id = ++this.n; this.res.begin(2).u(id, gid, a.length, 0).ua(a).end(); return (g._ncp = id);
+  }
   // sparks, smoke, flames and glows: squares that always face the camera
   sprites(o, m) {
     const g = o.geometry, A = g.attributes, U = m.uniforms, e = o.matrixWorld.elements, C = this.res, [r, u] = this.face, id = (o._ns ??= ++this.n); let n = 1, w;
@@ -74,14 +79,14 @@ export class Native {
         const cast = lm & ((1 << 5) | (1 << 9)), seen = lm & want & ~cast, ok = Native.can(m) || !seen || (m.visible === false); if (!ok || (m.isMeshBasicMaterial && seen)) { if (m.visible !== false) { let t = 0; if (seen & tag.bgL) t |= tag.bg; if (seen & tag.fgL) t |= tag.fg; if (seen & tag.neL) t |= tag.ne; o.layers.mask |= t; this.gl.mask |= t; this.gl.n++; } if (!cast) { for (const c of o.children) rec(c); return; } }
         if (o.isMesh && m.visible !== false && (ok || cast) && !(o.isInstancedMesh && !o.count)) {
           const fxk = m.userData.fx; if (fxk && (o.geometry.attributes.aP || m.userData.bb || fxk === 11)) { const pid = fxk === 11 ? this.ribbon(o) : this.sprites(o, m); if (pid) glass.push([o, pid, this.mat(m, false), -1, -1, lm & 0x3ff & ~cast, fxk === 11 ? null : I4]); for (const c of o.children) rec(c); return; }
-          const g = o.geometry, D = m.defines ?? {}, vc = !!m.vertexColors, sk = o.isSkinnedMesh, gid = this.geo(g, vc, !!D.HAIR, sk), pid = this.piece(g, gid, ok && Native.glass(m) ? 1 : 0); let s = -1, q = -1;
+          const g = o.geometry, D = m.defines ?? {}, vc = !!m.vertexColors, sk = o.isSkinnedMesh, gid = this.geo(g, vc, !!D.HAIR, sk), pid = this.piece(g, gid, ok && Native.glass(m) ? 1 : 0); let s = -1, q = -1, lay0 = 0;
           if (sk) { const S = o.skeleton, k = S; if (!skels.has(k)) skels.set(k, { i: skels.size, S, o }); s = skels.get(k).i; }
           if (o.isInstancedMesh) { const v = `${o.instanceMatrix.version}:${o.instanceColor?.version ?? -1}:${o.count}`; q = (o._ni ??= ++this.n); if (o._nk !== v) { o._nk = v; const n = o.count, ib = g.attributes.iBake; this.res.begin(5).u(q, n, (o.instanceColor ? 1 : 0) | (ib ? 2 : 0)).fa(o.instanceMatrix.array.subarray(0, n * 16)); if (o.instanceColor) this.res.fa(o.instanceColor.array.subarray(0, n * 3)); if (ib) this.res.fa(ib.array.subarray(0, n * 3)); this.res.end(); } }
-          const gl = ok && Native.glass(m), dr = [o, pid, m.isCine || (ok && fxk) ? this.mat(m, !!o.instanceColor) : this.mat(tag.plain, false), s, q, gl ? lm & 0x3ff & ~cast : ok ? lm & 0x3ff : cast]; (gl ? glass : draws).push(dr); } } }
+          if (ok && !sk && q < 0 && (lm & cast) && !Native.glass(m)) { const cp = this.castPiece(o, g, gid); if (cp) { draws.push([o, cp, this.mat(tag.plain, false), -1, -1, lm & cast, undefined, (o._nc ??= ++this.n)]); lay0 = cast; } } const gl = ok && Native.glass(m), dr = [o, pid, m.isCine || (ok && fxk) ? this.mat(m, !!o.instanceColor) : this.mat(tag.plain, false), s, q, (gl ? lm & 0x3ff & ~cast : ok ? lm & 0x3ff : cast) & ~lay0]; (gl ? glass : draws).push(dr); } } }
       for (const c of o.children) rec(c); };
     rec(this.film.scene); const dist = (o) => { const e = o.matrixWorld.elements, q = this.eye; let c = o.geometry.boundingSphere?.center, x = e[12], y = e[13], z = e[14]; if (c && !o._ns) { x += e[0] * c.x + e[4] * c.y + e[8] * c.z; y += e[1] * c.x + e[5] * c.y + e[9] * c.z; z += e[2] * c.x + e[6] * c.y + e[10] * c.z; } return (x - q[0]) * this.fwd[0] + (y - q[1]) * this.fwd[1] + (z - q[2]) * this.fwd[2]; }; glass.forEach((d, i) => { d.r = d[0].renderOrder; d.z = dist(d[0]); d.i = i; }); glass.sort((a, b) => a.r - b.r || b.z - a.z || a.i - b.i); draws.push(...glass); const C = this.cmd; this.writeMats();
     C.begin(11).u(skels.size); const T = this.m4; for (const { S, o } of skels.values()) { const n = S.bones.length, bm = o.bindMatrix, id = bm.elements.every((v, i) => v === (i % 5 ? 0 : 1)); C.u(n); C.need(n * 64); for (let i = 0; i < n; i++) { T.multiplyMatrices(S.bones[i].matrixWorld, S.boneInverses[i]); if (!id) T.multiply(bm); C.f32.set(T.elements, C.o >> 2); C.o += 64; } } C.end();
-    C.begin(12).u(draws.length); C.need(draws.length * 92); for (const [o, pid, mid, s, q, lay, mx] of draws) { const k = C.o >> 2, e = mx ?? o.matrixWorld.elements; C.u32[k] = this.id(o); C.u32[k + 1] = pid; C.u32[k + 2] = mid; C.u32[k + 3] = s; C.u32[k + 4] = q; C.u32[k + 5] = lay; C.u32[k + 6] = !mx && o.matrixWorld.determinant() < 0 ? 1 : 0; C.f32.set(e, k + 7); C.o += 92; } C.end(); this.stats = { draws: draws.length, mats: this.mats.size };
+    C.begin(12).u(draws.length); C.need(draws.length * 92); for (const [o, pid, mid, s, q, lay, mx, nid] of draws) { const k = C.o >> 2, e = mx ?? o.matrixWorld.elements; C.u32[k] = nid ?? this.id(o); C.u32[k + 1] = pid; C.u32[k + 2] = mid; C.u32[k + 3] = s; C.u32[k + 4] = q; C.u32[k + 5] = lay; C.u32[k + 6] = !mx && o.matrixWorld.determinant() < 0 ? 1 : 0; C.f32.set(e, k + 7); C.o += 92; } C.end(); this.stats = { draws: draws.length, mats: this.mats.size };
   }
   globals(S, t, nd) {
     const C = this.cmd, v = (x) => [x.x ?? x.r, x.y ?? x.g, x.z ?? x.b]; const env = this.tex(G.uEnv.value); C.begin(10).u(env).f(...v(G.uKeyDir.value), ...v(G.uKeyCol.value)).fa(G.uKeyMat.value.elements).f(...v(G.uKeyB.value), G.uKeySet.value);

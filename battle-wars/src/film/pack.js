@@ -53,12 +53,12 @@ export function packActor(root, o = {}) {
       vo += c;
     }
     const at = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(nor, 3), skinIndex: new THREE.Uint16BufferAttribute(si, 4), skinWeight: new THREE.BufferAttribute(sw, 4) }; if (uv) at.uv = new THREE.BufferAttribute(uv, 2); if (col) at.color = new THREE.BufferAttribute(col, 3);
-    const src = new Uint32Array(lods[0]); return errs.map((e, q) => { const l = thin(src, pos, e, sloppy?.[q]), g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(l) : new Uint16Array(l), 1)); return g; });
+    const src = new Uint32Array(lods[0]); return errs.map((e, q) => { let g = null; return () => { if (g) return g; const l = thin(src, pos, e, sloppy?.[q]); g = new THREE.BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(l) : new Uint16Array(l), 1)); return g; }; }); // made only when that distance is really used
   };
   const made = []; for (const [mat, list] of groups) { made.push([build(list, [1], false, ERR), toCine(mat)]); for (const m of list) if (m.castShadow && !m.userData.noCast) shadow.push(m); }
   for (const m of keep) if (m.castShadow && m.userData.morph) shadow.push(m); // the face at rest is close enough for shadows
   const [sKey, sDome] = build(shadow, [2], true, [0.0035, 0.012], [true, true]), skel = new THREE.Skeleton(bones, inv), holder = new THREE.Group(); holder.name = 'pack:' + root.name;
-  const add = (gs, mat, layer) => { const s = new THREE.SkinnedMesh(gs[0], mat); s.frustumCulled = false; s.bind(skel, new THREE.Matrix4()); s.layers.set(layer); s.userData.lods = gs; holder.add(s); return s; };
+  const add = (gs, mat, layer) => { const s = new THREE.SkinnedMesh(gs[gs.length - 1](), mat); s.frustumCulled = false; s.bind(skel, new THREE.Matrix4()); s.layers.set(layer); s.userData.lods = gs; holder.add(s); return s; };
   const packs = made.map(([gs, mat]) => add(gs, mat, L.FG)), cast = add([sKey], new THREE.MeshBasicMaterial(), L.CAST), castD = add([sDome], new THREE.MeshBasicMaterial(), L.CASTD);
   for (const [, list] of groups) for (const m of list) m.layers.mask = 0; // originals stay as invisible bones
   for (const m of keep) {
@@ -66,8 +66,8 @@ export function packActor(root, o = {}) {
     if (isHair(m) && g.userData.lod) { const c = [g]; m.userData.pick = (k) => (c[k] ??= g.userData.lod(...[null, [0.5, 5, 1.5], [0.3, 4, 2], [0.17, 3, 2.7], [0.08, 2, 4.2]][k])); }
     else if (g.index && !m.isInstancedMesh && gridOf(g) && g.index.count > 900) { const c = [g]; m.userData.pick = (k) => { if (!c[k]) { const h = new THREE.BufferGeometry(); h.attributes = g.attributes; h.setIndex(new THREE.BufferAttribute(new Uint32Array(thinIndex(g, [1, 1.5, 2, 3, 5][k])), 1)); c[k] = h; } return c[k]; }; }
   }
-  const parts = [...packs, ...keep], P = { holder, parts, keep, packs, cast, castD, skel, bones, lod: 0, layer: -1,
-    setLod(k) { if (P.lod === k) return; P.lod = k; for (const m of packs) m.geometry = m.userData.lods[k]; for (const m of keep) if (m.userData.pick) m.geometry = m.userData.pick(k); },
+  const parts = [...packs, ...keep], P = { holder, parts, keep, packs, cast, castD, skel, bones, lod: -1, layer: -1,
+    setLod(k) { if (P.lod === k) return; P.lod = k; for (const m of packs) m.geometry = m.userData.lods[k](); for (const m of keep) if (m.userData.pick) m.geometry = m.userData.pick(k); },
     setLayer(l) { if (P.layer === l) return; P.layer = l; for (const m of parts) m.layers.set(l); },
     show(v) { holder.visible = v; root.visible = v; } };
   P.setLayer(L.FG); return P;

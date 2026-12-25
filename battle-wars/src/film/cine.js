@@ -2,6 +2,7 @@
 // Sets carry bounced light that was worked out in advance (see bake.js); characters get a key light with soft shadows,
 // two rim lights, a fill, light from the room around them, and soft contact shade from eight sky directions.
 import * as THREE from 'three';
+import { reliefMap } from '../util.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C3 = (r = 0, g = r, b = r) => new THREE.Color(r, g, b);
 export const DK = 8; // sky directions for soft contact shade
@@ -277,8 +278,7 @@ export function cine(o = {}) {
 const nmCache = new Map();
 export function bumpToNormal(tex, k = 2) {
   const key = tex.source.uuid + k; if (nmCache.has(key)) return nmCache.get(key); const src = tex.image, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0); const d = x.getImageData(0, 0, w, h).data, o = new Uint8ClampedArray(w * h * 4), H = (a, b) => d[((((b % h) + h) % h) * w + (((a % w) + w) % w)) * 4] / 255;
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const dx = (H(i + 1, j) - H(i - 1, j)) * k, dy = (H(i, j - 1) - H(i, j + 1)) * k, l = 1 / Math.hypot(dx, dy, 1), q = (j * w + i) * 4; o[q] = (-dx * l * 0.5 + 0.5) * 255; o[q + 1] = (-dy * l * 0.5 + 0.5) * 255; o[q + 2] = (l * 0.5 + 0.5) * 255; o[q + 3] = 255; }
-  x.putImageData(new ImageData(o, w, h), 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 1; nmCache.set(key, t); return t;
+  x.putImageData(reliefMap(d, w, h, k), 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 1; nmCache.set(key, t); return t;
 }
 
 // turn an ordinary three.js material (as made by the character builders) into the film shader

@@ -1,18 +1,14 @@
 // Painted surfaces for the film sets: colour, relief and shine for wood, brick, marble, plaster, cloth, metal, ice, snow,
 // wrapping paper and more. Everything is drawn here, nothing is downloaded.
 import * as THREE from 'three';
-import { rng, clamp, lerp, smoothstep } from '../util.js';
+import { reliefMap, rng, clamp, lerp, smoothstep } from '../util.js';
 import { cine } from './cine.js';
 import { css } from '../hd/geo.js';
 
 const P = Math.PI, cache = new Map();
 const cv = (w, h, fill) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); if (fill) { x.fillStyle = fill; x.fillRect(0, 0, w, h); } return x; };
 export const T2 = (c, srgb = true, an = 2) => { const t = new THREE.CanvasTexture(c.canvas ?? c); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; return t; };
-export function normalFrom(z, k = 2) {
-  const w = z.canvas.width, h = z.canvas.height, s = z.getImageData(0, 0, w, h).data, o = new Uint8ClampedArray(w * h * 4), H = (x, y) => s[(((y + h) % h) * w + ((x + w) % w)) * 4] / 255;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (H(x + 1, y) - H(x - 1, y)) * k, dy = (H(x, y - 1) - H(x, y + 1)) * k, l = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4; o[i] = (-dx * l * 0.5 + 0.5) * 255; o[i + 1] = (-dy * l * 0.5 + 0.5) * 255; o[i + 2] = (l * 0.5 + 0.5) * 255; o[i + 3] = 255; }
-  const c = cv(w, h); c.putImageData(new ImageData(o, w, h), 0, 0); return T2(c, false);
-}
+export function normalFrom(z, k = 2) { const w = z.canvas.width, h = z.canvas.height, c = cv(w, h); c.putImageData(reliefMap(z.getImageData(0, 0, w, h).data, w, h, k), 0, 0); return T2(c, false); }
 // average colour of a picture in linear light, used for bounced light
 export function avg(c) { const s = cv(16, 16); s.drawImage(c.canvas ?? c, 0, 0, 16, 16); const d = s.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0, n = 0; const L = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; r += L(d[i]) * a; g += L(d[i + 1]) * a; b += L(d[i + 2]) * a; n += 1; } return new THREE.Color(r / n, g / n, b / n); }
 const noiseLayer = (x, w, h, n, a, lo, hi, R, sz = [1, 3]) => { for (let i = 0; i < n; i++) { x.globalAlpha = a * R(); x.fillStyle = R() > 0.5 ? hi : lo; const s = lerp(sz[0], sz[1], R()); x.fillRect(R() * w, R() * h, s, s); } x.globalAlpha = 1; };

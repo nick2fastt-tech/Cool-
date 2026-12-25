@@ -159,7 +159,7 @@ export class Hero {
   }
   frame(t, fresh = true, cut = t) {
     let k = this.takes[0]; for (const q of this.takes) if (q.t0 <= cut + 1e-6) k = q; if (this.active !== k) { this.active = k; Object.assign(this, k); }
-    if (fresh || !this.sw) this.sim(t); this.solve(t); const f = this.faceAt(t); this.h.set(f); this.f = f;
+    if (this.quick) { this.solve(t); return this; } if (fresh || !this.sw) this.sim(t); this.solve(t); const f = this.faceAt(t); this.h.set(f); this.f = f;
     let sh = this.cfg.greg ? this.sw.hat : this.sw.hair, sc = this.sw.scarf; const wd = this.wind?.(t); // wind: how far (in metres) loose tips are blown, in world directions
     if (wd && wd.lengthSq() > 1e-8) { const J = this.b.J, l = wd.length(), iq = J.headC.getWorldQuaternion(Q()).invert(), ic = J.chest.getWorldQuaternion(Q()).invert(), fl = (a, b) => 0.72 + 0.2 * Math.sin(t * a + (this.cfg.seed ?? 1)) + 0.14 * Math.sin(t * b + 1.7), h = wd.clone().multiplyScalar(fl(13, 21)); h.y += l * 0.22 * Math.sin(t * 17 + 2); h.applyQuaternion(iq); sh = sh.clone().add(this.cfg.greg ? h.multiplyScalar(5) : h.multiplyScalar(1 / this.h.R0 * 0.75)); const q = wd.clone().multiplyScalar(1.7 * fl(9, 16)).applyQuaternion(ic); q.x += (q.x < 0 ? -1 : 1) * Math.max(0, -q.z) * 0.6 + l * 0.35 * Math.sin(t * 11); q.z = Math.max(q.z, -0.02); sc = sc.clone().add(q); }
     this.h.sway(sh, t); this.b.scarf?.set(sc.x * 1.1, sc.z * 1.1, t); return this;

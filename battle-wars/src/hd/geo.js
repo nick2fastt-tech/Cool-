@@ -1,7 +1,15 @@
 // HD toolkit: smooth lofts, strand hair / fur, painted suit textures with real relief, skin and hair shading.
 import * as THREE from 'three';
-import { rng, clamp, lerp, smoothstep } from '../util.js';
+import { reliefMap, rng, clamp, lerp, smoothstep } from '../util.js';
 
+// smooth surface directions, several times faster than the general version (faces are re-shaped for every moment)
+const slowNormals = THREE.BufferGeometry.prototype.computeVertexNormals;
+THREE.BufferGeometry.prototype.computeVertexNormals = function quickNormals() {
+  const P_ = this.attributes.position, ix = this.index; if (!ix || !(P_?.array instanceof Float32Array) || P_.isInterleavedBufferAttribute || P_.itemSize !== 3) return slowNormals.call(this);
+  let N_ = this.attributes.normal; if (!N_ || N_.count !== P_.count || !(N_.array instanceof Float32Array) || N_.isInterleavedBufferAttribute) { N_ = new THREE.BufferAttribute(new Float32Array(P_.count * 3), 3); this.setAttribute('normal', N_); }
+  const p = P_.array, n = N_.array, q = ix.array; n.fill(0); for (let i = 0; i < q.length; i += 3) { const a = q[i] * 3, b = q[i + 1] * 3, c = q[i + 2] * 3, bx = p[b], by = p[b + 1], bz = p[b + 2], ux = p[c] - bx, uy = p[c + 1] - by, uz = p[c + 2] - bz, vx = p[a] - bx, vy = p[a + 1] - by, vz = p[a + 2] - bz, x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; n[a] += x; n[a + 1] += y; n[a + 2] += z; n[b] += x; n[b + 1] += y; n[b + 2] += z; n[c] += x; n[c + 1] += y; n[c + 2] += z; }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.sqrt(n[i] * n[i] + n[i + 1] * n[i + 1] + n[i + 2] * n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; } N_.needsUpdate = true;
+};
 export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const P = Math.PI;
 
@@ -174,17 +182,7 @@ export class Painter {
     const d = x.getImageData(0, 0, 256, 256).data;
     return (u, v) => { const px = clamp(u) * 255, py = (1 - clamp(v)) * 255, x0 = Math.floor(px), y0 = Math.floor(py), fx = px - x0, fy = py - y0, x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1); const q = (a, b) => d[(b * 256 + a) * 4] / 255; return lerp(lerp(q(x0, y0), q(x1, y0), fx), lerp(q(x0, y1), q(x1, y1), fx), fy) - 0.3; };
   }
-  normalTex(strength = 2.2) {
-    const { w, h } = this, src = this.z.getImageData(0, 0, w, h).data, out = new Uint8ClampedArray(w * h * 4);
-    const H = (x, y) => src[(clamp(y, 0, h - 1) * w + ((x + w) % w)) * 4] / 255;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const dx = (H(x + 1, y) - H(x - 1, y)) * strength, dy = (H(x, y - 1) - H(x, y + 1)) * strength;
-      const l = 1 / Math.hypot(dx, dy, 1), i = (y * w + x) * 4;
-      out[i] = (-dx * l * 0.5 + 0.5) * 255; out[i + 1] = (-dy * l * 0.5 + 0.5) * 255; out[i + 2] = (l * 0.5 + 0.5) * 255; out[i + 3] = 255;
-    }
-    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(new ImageData(out, w, h), 0, 0);
-    return tex(c, false);
-  }
+  normalTex(strength = 2.2) { const { w, h } = this, c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(reliefMap(this.z.getImageData(0, 0, w, h).data, w, h, strength, false), 0, 0); return tex(c, false); }
   material(o = {}) {
     const mt = new THREE.MeshPhysicalMaterial({ map: tex(this.c.canvas, true), normalMap: this.normalTex(o.relief ?? 2.4), roughnessMap: tex(this.m.canvas, false), roughness: 1, metalness: 1, clearcoat: o.coat ?? 0.7, clearcoatRoughness: 0.18, emissiveMap: tex(this.e.canvas, true), emissive: 0xffffff, emissiveIntensity: o.glow ?? 2.2, sheen: o.sheen ?? 0, sheenRoughness: 0.6, sheenColor: new THREE.Color(o.sheenColor ?? 0x8090c0), side: o.side ?? THREE.FrontSide });
     mt.metalnessMap = mt.roughnessMap; mt.clearcoatMap = mt.roughnessMap;

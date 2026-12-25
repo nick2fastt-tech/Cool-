@@ -93,3 +93,8 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
+
+// height picture (any channel layout, first value of every 4 is used) -> surface directions as a picture
+export function reliefMap(s, w, h, k, wrapY = true) {
+  const o = new Uint8ClampedArray(w * h * 4), f = k / 255; for (let y = 0; y < h; y++) { const a = (y > 0 ? y - 1 : wrapY ? h - 1 : 0) * w * 4, b = (y < h - 1 ? y + 1 : wrapY ? 0 : h - 1) * w * 4, r = y * w * 4; for (let x = 0; x < w; x++) { const i = r + x * 4, l = x > 0 ? i - 4 : r + (w - 1) * 4, q = x < w - 1 ? i + 4 : r, dx = (s[q] - s[l]) * f, dy = (s[a + x * 4] - s[b + x * 4]) * f, n = 127.5 / Math.sqrt(dx * dx + dy * dy + 1); o[i] = 127.5 - dx * n; o[i + 1] = 127.5 - dy * n; o[i + 2] = 127.5 + n; o[i + 3] = 255; } } return new ImageData(o, w, h);
+}
