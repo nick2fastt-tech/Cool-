@@ -269,7 +269,7 @@ export function cine(o = {}) {
   let frag = FRAG.replace('uniform sampler2D uMirror;', o.mirror ? 'uniform sampler2D uMirror; uniform float uMirB;' : 'uniform sampler2D uMirror;'), ex = o.extra; // small per-material additions
   for (const [k, n] of [['pars', 'EXTRA_PARS'], ['alb', 'EXTRA_ALB'], ['surf', 'EXTRA_SURF'], ['col', 'EXTRA_COL']]) frag = frag.replace(new RegExp(`#ifdef ${n}\\n\\s*${n}\\n\\s*#endif`), ex?.[k] ? '\n' + ex[k] + '\n' : ''); if (ex?.uniforms) Object.assign(U, ex.uniforms);
   const m = new THREE.ShaderMaterial({ defines: d, uniforms: U, vertexShader: VERT, fragmentShader: frag, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol, depthWrite: o.depthWrite ?? !d.BLEND, polygonOffset: !!o.poly, polygonOffsetFactor: o.poly ?? 0, polygonOffsetUnits: o.poly ?? 0 });
-  if (d.BLEND) { m.transparent = true; m.blending = THREE.CustomBlending; m.blendSrc = o.add ? THREE.SrcAlphaFactor : THREE.SrcAlphaFactor; m.blendDst = o.add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; }
+  if (d.BLEND) { m.transparent = true; m.blending = THREE.CustomBlending; m.blendSrc = o.add ? THREE.SrcAlphaFactor : THREE.SrcAlphaFactor; m.blendDst = o.add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = G.fast && !o.add ? THREE.OneFactor : THREE.ZeroFactor; m.blendDstAlpha = G.fast && !o.add ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor; }
   m.isCine = true; m.userData.o = o; return m;
 }
 

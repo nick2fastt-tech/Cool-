@@ -18,7 +18,7 @@ const W = +(q.get('w') || 1280), H = +(q.get('h') || 720), t0 = performance.now(
 const mod = await import('./src/film/main.js'); window.log = [];
 try {
   const film = await mod.open(W, H, q.get('scene') || 'test', Object.fromEntries(q)); window.film = film;
-  window.frame = (t, n = 0, ql = 0.93) => { film.draw(t, n); return film.canvas.toDataURL('image/jpeg', ql); };
+  window.frame = async (t, n = 0, ql = 0.93) => { await film.draw(t, n); return film.canvas.toDataURL('image/jpeg', ql); };
   window.info = { dur: film.dur, load: Math.round(performance.now() - t0) }; if (!q.has('render')) document.body.appendChild(film.canvas);
   window.ready = true;
 } catch (e) { window.failed = e.message + '\n' + e.stack; console.error(window.failed); }
