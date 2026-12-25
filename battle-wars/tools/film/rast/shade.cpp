@@ -99,6 +99,33 @@ void shade16(const Mat& m, const Lights& L, const ViewP& vw, const In& in, V3& o
   const F mx = s1(50.f); out = { vmin(col.x, mx), vmin(col.y, mx), vmin(col.z, mx) }; vzo = vz;
 }
 
+// ---------------------------------------------------------------- glows, fire, smoke, glass
+FI F h2(I x, I y) { I h = _mm512_add_epi32(_mm512_mullo_epi32(x, i1(374761393)), _mm512_mullo_epi32(y, i1(668265263))); h = _mm512_mullo_epi32(_mm512_xor_si512(h, _mm512_srli_epi32(h, 13)), i1(1274126177)); h = _mm512_xor_si512(h, _mm512_srli_epi32(h, 16)); return _mm512_cvtepi32_ps(_mm512_and_si512(h, i1(0xffff))) * s1(1.f / 65535.f); }
+FI F ns(F x, F y) { F xf = vfloor(x), yf = vfloor(y), fx = x - xf, fy = y - yf; fx = fx * fx * (s1(3.f) - s1(2.f) * fx); fy = fy * fy * (s1(3.f) - s1(2.f) * fy); I a = _mm512_cvtps_epi32(xf), b = _mm512_cvtps_epi32(yf), o = i1(1), a1 = _mm512_add_epi32(a, o), b1 = _mm512_add_epi32(b, o); return mixf(mixf(h2(a, b), h2(a1, b), fx), mixf(h2(a, b1), h2(a1, b1), fx), fy); }
+FI F fb(F x, F y) { F s = s1(0.f); float a = 0.5f; for (int i = 0; i < 4; i++) { s = s + ns(x, y) * s1(a); x = x * s1(2.07f) + s1(3.7f); y = y * s1(2.07f) + s1(3.7f); a *= 0.5f; } return s; }
+FI F ss(float a, float b, F x) { return smooth(a, b, x); }
+FI F texA(const Tex& t, F u, F v) { UD q = { u, v, s1(0.f), s1(0.f), s1(0.f), s1(0.f) }; F r = s1(0.f), g = r, b = r; tri(t, u, v, s1(0.f), s1(1.f), r, g, b); (void)q; return r; }
+void shadeGlass(const Mat& m, const Lights& L, const ViewP& vw, const In& in, V3& out, F& a) {
+  const F O = s1(1.f), Z = s1(0.f); const float* p = m.p; if (!m.fx) { V3 c; F vz; shade16(m, L, vw, in, c, vz); F op = s1(p[11]); if (m.alp) { F ru = s1(p[17]), rv = s1(p[18]); UD q = { in.u * ru, in.v * rv, in.dux * ru, in.dvx * rv, in.duy * ru, in.dvy * rv }; op = op * tex2(*m.alp, q).x; } if (m.flags & VCOL) op = op * in.rnd; op = sat(op); out = c * op; a = (m.flags & ADDB) ? Z : op; return; }
+  const V3 C = v3(p); const float T = p[3], A = p[4]; F f = Z; V3 col = C; a = Z; F e = Z; V3 N{}, V{}; if (m.fx == 1 || m.fx == 2 || m.fx == 4 || m.fx == 5 || m.fx == 6 || m.fx == 12) { N = norm(in.N); V = norm(v3(vw.cam) - in.P); e = absf(dot(N, V)); }
+  switch (m.fx) {
+    case 1: { F g = O - e, r = ss(0.75f, 1.f, vsin_((O - in.v) * s1(30.f) - s1(T * 9.f)) * s1(0.5f) + s1(0.5f)); f = s1(0.10f) + s1(0.22f) * g * g + s1(0.16f) * r * (s1(0.4f) + g); f = f * mixf(s1(0.55f), O, in.v) * ss(0.f, 0.16f, in.v) * (s1(0.85f) + s1(0.25f) * ns(in.u * s1(24.f), in.v * s1(3.f) + s1(T * 2.f))); break; }
+    case 2: { const float l = p[5]; F k = sat(in.ex.z * s1(1.f / l)), n = ns(vatan2(in.ex.x, in.ex.y) * s1(2.f), in.ex.z * s1(10.f / l) - s1(T * 16.f)); f = vpow(vmax(O - k, s1(1e-5f)), 2.4f) * (s1(0.45f) + s1(0.9f) * n) * vpow(vmax(e, s1(1e-5f)), 1.5f); float mx = std::max(p[0], std::max(p[1], p[2])); col = mix3(C, v3(mx, mx, mx), vpow(vmax(O - k, s1(1e-5f)), 6.f) * s1(0.45f) * e); break; }
+    case 3: { F x = in.u - s1(0.5f), y = in.v - s1(0.5f), d = vsqrt(x * x + y * y) * s1(2.f); f = vpow(vmax(O - d, s1(1e-5f)), 2.6f); f = sel(lt(d, O), f, Z); break; }
+    case 4: { F g = vpow(vmax(O - e, s1(1e-5f)), 2.4f); V3 h = norm(V + v3(0.4f, 0.8f, 0.4f)); F sp = vpow(vmax(dot(N, h), s1(1e-5f)), 60.f) * s1(1.4f); out = C * (g * s1(0.75f) + s1(0.04f)) + V3{ sp, sp, sp }; out = out * s1(A); return; }
+    case 5: { F an = vatan2(in.ex.x, in.ex.z) * s1(1.f / 6.2832f), y = in.ex.y, q = an * s1(3.f) + y * s1(1.6f) - s1(T * 3.4f); F st = ss(0.45f, 0.85f, ns((q - vfloor(q)) * s1(7.f), y * s1(6.f) - s1(T * 2.f)) * s1(0.6f) + s1(0.5f) * absf(vsin_(q * s1(3.1416f)))); f = (s1(0.12f) + s1(0.75f) * st) * (s1(1.35f) - e) * ss(0.f, 0.12f, y) * (O - ss(0.7f, 1.f, y)); break; }
+    case 6: { F n = ns(in.u * s1(9.f) + in.ex.z * s1(5.f), in.ex.z * s1(14.f) - s1(T * 12.f)); f = e * e * (s1(0.45f) + s1(0.9f) * n); break; }
+    case 7: { F r = vsqrt(in.ex.x * in.ex.x + in.ex.z * in.ex.z), k = ss(0.55f, 0.96f, r); f = k * k * k * (O - ss(0.97f, 1.f, r)); break; }
+    case 8: { F px = (in.u - s1(0.5f)) * s1(2.f), py = in.v * s1(1.25f) - s1(0.14f); px = px + s1(p[5]) * py * py; F y = vmax(py, Z), n = fb(px * s1(2.4f), py * s1(2.f) - s1(T * 2.6f)), n2 = fb(px * s1(5.f) + s1(9.f), py * s1(3.6f) - s1(T * 4.2f)), w = s1(0.42f) * vpow(vmax(sat(O - y), s1(1e-5f)), 0.75f) * ss(-0.14f, 0.14f, py), d = absf(px + (n - s1(0.5f)) * s1(0.85f) * y) / vmax(w, s1(0.001f)); f = (O - ss(0.15f, 1.05f, d + (n2 - s1(0.35f)) * s1(0.9f) * (s1(0.25f) + y))) * (O - ss(0.55f, 1.05f, y + (n - s1(0.4f)) * s1(0.6f))); V3 c = mix3(v3(0.9f, 0.08f, 0.01f), v3(1.f, 0.42f, 0.05f), ss(0.1f, 0.55f, f)); c = mix3(c, v3(1.f, 0.86f, 0.42f), ss(0.55f, 0.98f, f)); c = mix3(c, v3(0.25f, 0.4f, 1.f), (O - ss(0.f, 0.22f, py)) * f * s1(0.35f)); out = c * (f * s1(3.4f * A)); return; }
+    case 9: { F d = vsqrt(in.u * in.u + in.v * in.v); f = vpow(vmax(O - d, s1(1e-5f)), 2.2f) + s1(0.9f) * (O - ss(0.f, 0.3f, d)); f = sel(lt(d, O), f, Z); out = in.col * (f * in.rnd); return; }
+    case 10: { F d = vsqrt(in.u * in.u + in.v * in.v), n = fb(in.u * s1(1.6f) + in.ex.x, in.v * s1(1.6f) + in.ex.x); a = (O - ss(0.f, 1.f, d + (n - s1(0.45f)) * s1(0.7f))) * in.rnd; out = in.col * a; return; }
+    case 11: { F q = absf(in.rnd), k = vexp(q * q * s1(-4.f)) * s1(0.55f) + (O - ss(0.12f, 0.32f, q)) * s1(2.4f), mx = vmax(in.col.x, vmax(in.col.y, in.col.z)); out = mix3(in.col, { mx, mx, mx }, (O - ss(0.05f, 0.3f, q)) * s1(0.7f)) * k; return; }
+    case 12: { F g0 = O - e, g3 = g0 * g0 * g0, g = ss(0.93f, 1.f, absf(vsin_(vatan2(in.ex.x, in.ex.z) * s1(6.f) + s1(T * 0.4f)))) + ss(0.95f, 1.f, absf(vsin_(in.ex.y * s1(9.f) - s1(T * 1.5f)))); f = (g3 * s1(1.5f) + g * s1(0.16f) * g3 + s1(0.02f)) * (s1(0.7f) + s1(0.6f) * fb(in.ex.x * s1(3.f) + s1(T), in.ex.y * s1(3.f) + s1(T))); break; }
+    case 13: { F u = in.u + (fb(in.u * s1(5.f) + s1(T), in.v * s1(5.f) + s1(T)) - s1(0.47f)) * s1(0.035f), v = in.v + (fb(in.u * s1(5.f) - s1(T - 7.f), in.v * s1(5.f) - s1(T - 7.f)) - s1(0.47f)) * s1(0.035f); F t = m.alp ? texA(*m.alp, u, v) : Z, n = fb(in.u * s1(6.f), in.v * s1(5.f) - s1(T * 2.f)); f = t * (s1(0.7f) + s1(0.8f) * n) * s1(1.9f); break; }
+    case 14: { F t = m.alp ? texA(*m.alp, in.u, in.v) : Z; a = t * in.rnd * s1(A); out = C * a; return; }
+  } out = col * (f * s1(A));
+}
+
 // smaller copies of a picture for clean far-away detail
 void buildMips(Tex& t) {
   int w = t.w, h = t.h, l = 0; size_t tot = 0; int lw = w, lh = h; while (true) { t.off[l] = (int)tot; tot += (size_t)lw * lh; if ((lw == 1 && lh == 1) || l == 15) break; lw = std::max(1, lw >> 1); lh = std::max(1, lh >> 1); l++; } t.nl = l + 1; t.d.resize(tot);

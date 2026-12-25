@@ -46,9 +46,9 @@ FI V3 mix3(V3 a, V3 b, F t) { return { mixf(a.x, b.x, t), mixf(a.y, b.y, t), mix
 FI V3 sel3(M m, V3 a, V3 b) { return { sel(m, a.x, b.x), sel(m, a.y, b.y), sel(m, a.z, b.z) }; }
 
 // ---------------------------------------------------------------- shared data
-enum { MAP = 1, NMAP = 2, OMAP = 4, EMAP = 8, SHEEN = 16, COAT = 32, SET = 64, SKIN = 128, HAIR = 256, CUT = 512, UNLIT = 1024, NOFOG = 2048, TWOSIDE = 4096, MIRROR = 8192, VCOL = 16384 };
+enum { MAP = 1, NMAP = 2, OMAP = 4, EMAP = 8, SHEEN = 16, COAT = 32, SET = 64, SKIN = 128, HAIR = 256, CUT = 512, UNLIT = 1024, NOFOG = 2048, TWOSIDE = 4096, MIRROR = 8192, VCOL = 16384, BLEND = 32768, ADDB = 65536, AMAP = 131072 };
 struct Tex { int w = 0, h = 0, nl = 0, fmt = 0, aniso = 1; bool srgb = false, clS = false, clT = false; alignas(64) int off[16] = {0}; std::vector<uint32_t> d; };
-struct Mat { uint32_t flags = 0; int side = 0; const Tex *map = nullptr, *nor = nullptr, *orm = nullptr, *emi = nullptr; float poly = 0; float p[64] = {0}; };
+struct Mat { uint32_t flags = 0; int side = 0; const Tex *map = nullptr, *nor = nullptr, *orm = nullptr, *emi = nullptr, *alp = nullptr; int fx = 0; float poly = 0; float p[64] = {0}; };
 struct Glob { // same order as written by native.js
   float keyDir[3], keyCol[3], keyMat[16], keyB[3], keySet; float rimDir[2][3], rimCol[2][3], fillDir[3], fillCol[3]; float sh[9][3]; float envI, ambU[3], ambD[3]; float domeC[4]; float aoSet, aoChar; float npl, pl[5][4], pc[5][3]; float fogC[3], fogP[3]; float bakeI, setTint[3], mirI, time, keyTaps; float nDome, domeDir[16][3], domeMat[16][16];
 };
@@ -56,5 +56,6 @@ struct Lights { const Glob* g; const Tex *env, *mir; const uint16_t* key; int ke
 struct ViewP { float cam[3], vrow[4]; int W, H; };
 struct In { V3 P, N; F u, v; V3 dPx, dPy; F dux, dvx, duy, dvy; V3 col, ex; F rnd, fx, fy; M act, back; };
 void shade16(const Mat&, const Lights&, const ViewP&, const In&, V3& out, F& vz);
+void shadeGlass(const Mat&, const Lights&, const ViewP&, const In&, V3& out, F& a); // see-through things: light added, share of the background hidden
 void buildMips(Tex& t);
 uint32_t packE5(float r, float g, float b);
