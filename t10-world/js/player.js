@@ -5,6 +5,7 @@ import { cabin } from './cloth.js';
 import { Rag } from './ragdoll.js';
 import { eyelids } from './wake.js';
 import { joints } from './guns.js';
+import { putBack } from './relax.js';
 const JT = new Float32Array(66), sp0 = v => Math.hypot(v.x, v.z);
 export class Player {
   constructor(G) { this.G = G; this.p = V3(-36, 0, -38.2); this.v = V3(); this.yaw = -Math.PI / 2; this.face = -Math.PI / 2; this.cy = -Math.PI / 2; this.cp = .06; this.dist = 3.7; this.first = false; this.fly = false; this.speed = 1; this.scale = 1; this.jump = 1; this.on = true; this.health = 1; this.car = null; this.grav = 1; this.move = { x: 0, y: 0, run: false, up: false, down: false }; this.air = 0; this.act = null; this.cam = G.cam; this.look = null; this.shake = 0; this.step = 0; this.seat = null; this.guard = 0; this.slow = 0; this.zf = 1; this.zt = 0; this.zip = 0; this.cash = 0; this.back = 1; }
@@ -23,12 +24,14 @@ export class Player {
   }
   /** back on your feet, from the way you lie */
   rise() {
-    const G = this.G, r = this.rag, b = this.body; if (!r) return; const l = r.lie(), name = l.side > 0 ? 'getupb' : 'getupf', c = b.H.clips[name], w = r.pose(); this.face = l.side ? l.head - c.head : Math.atan2(r.b[1].r[2], r.b[1].r[8]); this.p.set(w.x, G.phys.ground(w.x, w.z, w.y + .3, .2), w.z); const st = b.still(r, this.face, this.p); G.rigid.drop(r); this.rag = b.rag = null; const a = b.anim; a.a = st; a.at = 0; a.w = 1; a.b = null; b.play(l.side ? name : 'stand', l.side ? .4 : .6, 1.7, true); this.gu = 1; this.down = l.side ? c.dur / 1.7 - .3 : .5; this.v.set(0, 0, 0); this.air = 0;
+    const G = this.G, r = this.rag, b = this.body; if (!r) return; this.mend(); const l = r.lie(), name = l.side > 0 ? 'getupb' : 'getupf', c = b.H.clips[name], w = r.pose(); this.face = l.side ? l.head - c.head : Math.atan2(r.b[1].r[2], r.b[1].r[8]); this.p.set(w.x, G.phys.ground(w.x, w.z, w.y + .3, .2), w.z); const st = b.still(r, this.face, this.p); G.rigid.drop(r); this.rag = b.rag = null; const a = b.anim; a.a = st; a.at = 0; a.w = 1; a.b = null; b.play(l.side ? name : 'stand', l.side ? .4 : .6, 1.7, true); this.gu = 1; this.down = l.side ? c.dur / 1.7 - .3 : .5; this.v.set(0, 0, 0); this.air = 0;
   }
+  /** everything that was eaten is back, and the shoes too */
+  mend() { const G = this.G, o = this.sh0; if (this.cuts || this.inn || this.eyes || this.ate) { G.gore.whole(this); this.body.heal?.(); } if (o) { this.sh0 = null; Object.assign(this.t, o); if (o.fr === undefined) delete this.t.fr; putBack(this); this.redress(); } for (const k of ['s', 'ry', 'hp', 'd', 'cuts', 'legs', 'sk', 'keep']) delete this[k]; }
   revive() { this.dead = false; if (this.rag) this.rise(); this.health = 1; this.down = 0; this.gu = 0; this.body.setBlood(0); this.body.heal?.(); this.body.play('stand', .35); }
   update(dt) {
     const G = this.G, m = this.move, P = G.phys, b = this.body, s = this.scale; eyelids(this, b, dt, this.dead ? .96 : 0, !this.first); if (--this.ci_ > 0) ; else { this.ci_ = 20; this.in_ = G.rooms?.map.size && G.rooms.at(this.p.x, this.p.z, this.p.y + .1) ? 1 : 0; } { const c = this.car || this.bus; b.calm = c || this.in_ ? 1 : 0; b.air = c ? cabin(c, this.air_ ||= [0, 0]) : null; } if (this.rail) return this.railRide(dt); if (this.rag) return this.limping(dt); if (this.seat) return this.seated(dt); if (this.car) { this.drive(dt); this.sit(dt); this.camera(dt); return; }
-    if (this.hurtT > 0) this.hurtT -= dt; else if (this.health < 1 && !this.down) { this.health = Math.min(1, this.health + dt * .08); b.setBlood((1 - this.health) * .55); }
+    if (this.hurtT > 0) this.hurtT -= dt; else if (this.health < 1 && !this.down) { this.health = Math.min(1, this.health + dt * .08); b.setBlood((1 - this.health) * .55); if (this.health >= 1 && b.wo?.length) b.heal(); }
     let mx = m.x, my = m.y, ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; ml = 1; } if (this.down > 0) { this.down -= dt; ml = mx = my = 0; if (this.gu) { const v = b.rootStep(this.face, V3.t3); this.p.x += v.x; this.p.z += v.z; } if (this.down <= 0) this.revive(); }
     const sn = Math.sin(this.cy), cs = Math.cos(this.cy), dx = sn * my + cs * mx, dz = -cs * my + sn * mx, run = m.run || ml > .94 && G.touch, A = G.guns?.h, aiming = !!A && A.aim > .25 || this.first, base = (ml < .55 ? 1.35 : run ? (A && A.aim > .4 ? 3.6 : 5.2) : 1.75) * this.speed * Math.pow(s, .75) * (this.zip > 0 ? 1.3 : 1) * (this.slow > 0 ? .22 : 1); if (this.slow > 0) this.slow -= dt;
     const wy = G.waterY ?? .6, g0 = P.ground(this.p.x, this.p.z, this.p.y, .5 * Math.max(1, s)), gy = this.wow && this.p.y > wy - .8 ? Math.max(g0, wy) : g0, water = !this.wow && gy < wy - .5 && this.p.y < wy + .3; this.swim = water && !this.fly;

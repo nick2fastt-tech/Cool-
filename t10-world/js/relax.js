@@ -32,13 +32,23 @@ function rest(n, o, q, p) {
 const flat = (o, w) => { if (o.m.userData.sock) o.m.scale.set(o.m.userData.k * (1 - .8 * w), o.m.userData.k * (1 - .15 * w), o.m.userData.k); };
 /** shoes and socks that were taken off before you came */
 export function beside(G, n) { const t = n.t, s = t.shoes0; if (!s || s === 'socks') return; for (const side of [-1, 1]) for (const w of t.shoes || NOSOCK.test(s) ? [s] : [s, 'socks']) { const o = add(G, n, w, side); if (o) { rest(n, o, o.m.quaternion, o.m.position); flat(o, 1); } } }
+/** what is on one foot. side: 1 left, -1 right */
+export const wornOn = (t, side) => side < 0 && t.fr !== undefined ? t.fr : t.shoes || '';
+/** somebody else pulls off what is on one foot: first the shoe, then the sock. it flies away and stays on the ground */
+export function yank(G, n, side, dir) {
+  const t = n.t, w = wornOn(t, side); if (!w || t.cr || !t.sex) return false; const sock = w === 'socks', next = sock || NOSOCK.test(w) ? '' : 'socks', a = side < 0 ? next : wornOn(t, -1), c = side < 0 ? t.shoes || '' : next; if (!sock) { t.shoes0 = w; if (SOCK[w]) t.sock = SOCK[w]; }
+  const o = add(G, n, w, side); t.shoes = c; if (a === c) delete t.fr; else t.fr = a; n.redress(); G.audio?.cloth?.(n.p); if (!o) return true;
+  const b = n.body, S = poseOf(b), j = side > 0 ? 16 : 20, m = o.m, k = m.userData.k, bb = m.geometry.boundingBox; b.root.updateMatrixWorld(true); m.position.set(S.p[j * 3], S.p[j * 3 + 1], S.p[j * 3 + 2]).applyMatrix4(b.body.matrixWorld); m.quaternion.copy(b.body.getWorldQuaternion(qa)).multiply(qb.fromArray(S.q, j * 4)).normalize();
+  const v = V3(dir.x * rr(.7, 1.5) + rr(-.5, .5), sock ? rr(.7, 1.3) : rr(1.4, 2.3), dir.z * rr(.7, 1.5) + rr(-.5, .5)), ax = V3(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize(), sp = sock ? 5 : rr(6, 11), on = R() < .5, q1 = new THREE.Quaternion().setFromAxisAngle(UPV, R() * 6.28); if (sock || !on) q1.multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), Math.PI / 2 * (R() < .5 ? 1 : -1))); const up = sock ? .012 : (on ? -bb.min.y : (bb.max.x - bb.min.x) * .5) * k; let hit = 0;
+  G.fx.task(2.6, (u, dt) => { if (!m.parent) return; const p = m.position; if (!hit) { v.y -= 9.8 * dt; p.addScaledVector(v, dt); m.quaternion.premultiply(qa.setFromAxisAngle(ax, sp * dt)); const g = G.phys.ground(p.x, p.z, p.y + .45, .5) + up; if (p.y < g && v.y < 0) { p.y = g; hit = 1; G.audio?.thud(sock ? .04 : .2, p); } } else { const f = Math.exp(-dt * 5); v.x *= f; v.z *= f; p.x += v.x * dt; p.z += v.z * dt; p.y = G.phys.ground(p.x, p.z, p.y + .45, .5) + up; m.quaternion.slerp(q1, 1 - Math.exp(-dt * 9)); if (sock) flat(o, 1); } }); return true;
+}
 /** they are put on again, or the person is gone */
 export function putBack(n) { for (const o of [...list]) if (o.n === n) drop(o); }
 export function tidy(G) { for (const o of [...list]) if (o.u ? o.u.I !== G.rooms.I || !o.u.ppl : Math.hypot(o.m.position.x - G.player.p.x, o.m.position.z - G.player.p.z) > 70) drop(o); }
 // ------------------------------------------------------------------ doing it
 /** somebody who sits starts to take off shoes and socks. all: socks too. after: seconds until they begin */
 export function unwind(n, all = true, after = 0) {
-  const t = n.t; if (n.state !== 'sit' || !n.seat || n.seat.lie || t.cr || n.zombie || n.rx) return false; const sh = t.shoes && t.shoes !== 'socks', ns = NOSOCK.test(t.shoes || '') && !t.player, sk = all && !t.player && !ns && (t.shoes !== ''); if (sh) { t.shoes0 = t.shoes; if (SOCK[t.shoes]) t.sock = SOCK[t.shoes]; } const q = [after]; for (const s of ['R', 'L']) { if (sh) q.push('off' + s); if (sk) q.push('sock' + s); } n.rx = { q, i: 0, on: 0, h: null, fall: [], ns }; return true;
+  const t = n.t; if (n.state !== 'sit' || !n.seat || n.seat.lie || t.cr || n.zombie || n.rx) return false; const sh = t.shoes && t.shoes !== 'socks', ns = NOSOCK.test(t.shoes || ''), sk = all && !ns && (t.shoes !== ''); if (sh) { t.shoes0 = t.shoes; if (SOCK[t.shoes]) t.sock = SOCK[t.shoes]; } const q = [after]; for (const s of ['R', 'L']) { if (sh) q.push('off' + s); if (sk) q.push('sock' + s); } n.rx = { q, i: 0, on: 0, h: null, fall: [], ns }; return true;
 }
 const world = (n, S, j, v) => { const r = n.body.root, k = n.body.k * r.scale.x; return v.set(S.p[j * 3] * k, S.p[j * 3 + 1] * k, S.p[j * 3 + 2] * k).applyQuaternion(qa.setFromEuler(r.rotation)).add(r.position); };
 export function relax(n, dt, G) {
@@ -54,6 +64,6 @@ export function relax(n, dt, G) {
 export function stop(n) { const X = n.rx, t = n.t; if (!X) return; n.rx = null; if (X.h) { X.h.m.position.copy(X.h.p1); X.h.m.quaternion.copy(X.h.q1); flat(X.h, 1); } if (t.fr !== undefined) { t.shoes = t.fr; delete t.fr; n.redress(); } }
 /** what somebody in this room wears on their feet. gives what happens next: 'rest', 'soon' or nothing */
 export function atHome(t, st, room, un, pid) {
-  if (t.shoes === '' && t.shoes0) return st === 'sit' ? 'rest' : ''; const r = rng(hash(t.seed | 0, 77) * 1e6 | 0), a = r(), was = un.bare?.get(pid), off = w => { if (!t.shoes || t.shoes === 'socks') return; t.shoes0 = t.shoes; if (SOCK[t.shoes]) t.sock = SOCK[t.shoes]; t.shoes = NOSOCK.test(t.shoes0) && !t.player ? '' : w; t.dirt = r() * .14; }; if (st === 'lie') { off(a < .6 ? '' : 'socks'); return ''; } if (!HOME.test(room.k)) return ''; if (was !== undefined) { off(was); return 'rest'; }
+  if (t.shoes === '' && t.shoes0) return st === 'sit' ? 'rest' : ''; const r = rng(hash(t.seed | 0, 77) * 1e6 | 0), a = r(), was = un.bare?.get(pid), off = w => { if (!t.shoes || t.shoes === 'socks') return; t.shoes0 = t.shoes; if (SOCK[t.shoes]) t.sock = SOCK[t.shoes]; t.shoes = NOSOCK.test(t.shoes0) ? '' : w; t.dirt = r() * .14; }; if (st === 'lie') { off(a < .6 ? '' : 'socks'); return ''; } if (!HOME.test(room.k)) return ''; if (was !== undefined) { off(was); return 'rest'; }
   if (st === 'sit') { if (a < .26) { off(''); return 'rest'; } if (a < .42) { off('socks'); return 'rest'; } return a < .86 ? 'soon' : ''; } if (a < .38) off(''); else if (a < .62) off('socks'); return '';
 }
