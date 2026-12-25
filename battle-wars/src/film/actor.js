@@ -2,7 +2,7 @@
 // speech that drives the whole body, and listeners who look at whoever is talking.
 import * as THREE from 'three';
 import { rng, clamp, lerp, smoothstep, noise1, hash } from '../util.js';
-import { Hero, K, spring, bump, visemes } from '../hd/hero.js';
+import { Hero, K, spring, bump, front, visemes } from '../hd/hero.js';
 import { DIM } from '../hd/body.js';
 import { packActor, ERR } from './pack.js';
 import { L } from './engine.js';
@@ -98,16 +98,19 @@ export class Actor extends Hero {
   tumbleAt(t) { let a = 0, b = 0, p0 = 0, r0 = 0; for (const k of this.tl ?? []) { if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); a += (k.pitch - p0) * s; b += (k.roll - r0) * s; p0 = k.pitch; r0 = k.roll; } for (const k of this.fl ?? []) { const x = clamp((t - k.t) / k.dur); if (x > 0 && x < 1) { const e = x * x * (3 - 2 * x) * 0.6 + x * 0.4, v = Math.PI * 2 * k.n * e; if (k.ax === 'x') a += v; else b += v; } } return a || b ? [a, b] : null; }
   placeAt0(t) {
     let i0 = 0; const pl = this.places; for (let i = pl.length - 1; i > 0; i--) if (t > pl[i].t + 6) { i0 = i; break; } const p = [...pl[i0].p]; for (let i = i0 + 1; i < pl.length; i++) { const k = pl[i]; if (t <= k.t) break; const s = k.hard ? 1 : spring(t - k.t, k.f, k.z); for (let c = 0; c < 4; c++) p[c] += (k.p[c] - pl[i - 1].p[c]) * s; }
-    for (const m of this.moves ?? []) { if (t <= m.t0) break; if (t < m.t1) { const q = m.body(t); return [q.x, q.y, q.z, q.yaw]; } } return p;
+    for (const m of this.moves ?? []) { if (t <= m.t0) break; if (t < (m.cut ?? m.t1)) { const q = m.body(t); return [q.x, q.y, q.z, q.yaw]; } } return p;
   }
   headAt(t, dy = 0) { const p = this.placeAt(t), h = this.hipDrop(t), v = V3(p[0] + h[0], p[1] + this.H + h[1] + dy, p[2] + h[2]), tb = this.tumble?.(t); if (tb) { const c = V3(p[0], p[1] + 0.95 * this.sc, p[2]), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tb[0], p[3], tb[1], 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), -p[3])); v.sub(c).applyQuaternion(q).add(c); } return v; }
   hipDrop(t) { let k = this.keys[0]; for (const q of this.keys) { if (q.t > t) break; k = q; } const p = this.placeAt(t), x = k.v[K.hx] * this.sc, z = (k.v[K.hz] + S(k.v[K.srx] + k.v[K.crx] + k.v[K.hrx]) * 0.4) * this.sc; return [x * C(p[3]) + z * S(p[3]), k.v[K.hy] * this.sc, z * C(p[3]) - x * S(p[3])]; }
   // out of the picture between two times
   gone(a, b) { (this.offs ??= []).push([a, b]); this.hid = (t) => this.offs.some(([x, y]) => t >= x - 1e-6 && t < y); return this; }
+  // a walk that is still going on at time t ends there and then
+  stopAt(t) { for (const m of this.moves ?? []) if (m.t0 < t && (m.cut ?? m.t1) > t + 1e-3) { m.cut = t; const i = this.places.indexOf(m.end); if (i >= 0) this.places.splice(i, 1); if (this.steps) this.steps = this.steps.filter((q) => q.m !== m || q.t <= t); return m; } return null; }
   // jump straight to a place (at a cut)
-  put(t, x, z, yaw = this.at.yaw, y = 0) { this.places.push({ t, p: [x, y, z, yaw], f: 1, z: 1, hard: true }); this.at = { x, y, z, yaw }; return this; }
+  put(t, x, z, yaw = this.at.yaw, y = 0) { this.stopAt(t); this.places.push({ t, p: [x, y, z, yaw], f: 1, z: 1, hard: true }); this.at = { x, y, z, yaw }; return this; }
   // walk or run; returns the arrival time. to: [x, z, yaw]; o: { via, run, speed, t1, y }
   go(t0, to, o = {}) {
+    { const m = this.stopAt(t0); if (m) { const q = m.body(t0); this.at = { x: q.x, y: q.y, z: q.z, yaw: q.yaw }; this.places.push({ t: t0 - 1e-4, p: [q.x, q.y, q.z, q.yaw], f: 1, z: 1, hard: true }); } }
     const a = { ...this.at }, sc = this.sc, y1 = o.y ?? a.y, pts = [V3(a.x, a.y, a.z), ...(o.via ?? []).map((q) => V3(q[0], q[2] ?? lerp(a.y, y1, 0.5), q[1])), V3(to[0], y1, to[1])], S0 = pts[0].distanceTo(pts[pts.length - 1]), cu = S0 > 0.02 || pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, 'centripetal') : null, len = cu ? cu.getLength() : 0, run = !!o.run, back = !!o.back, yaw1 = to[2] ?? (cu && len > 0.3 ? (() => { const q = cu.getTangentAt(1); return Math.atan2(q.x, q.z) + (back ? P : 0); })() : a.yaw);
     const v = (o.speed ?? (run ? 3.3 : 1.25)) * Math.pow(sc / 0.86, 0.6), sl = (o.step ?? (run ? 0.82 : 0.5)) * sc / 0.86, dy = Math.abs(angle(yaw1 - a.yaw)), n = Math.max(2, Math.round(len / sl), Math.min(4, Math.ceil(dy / 0.9))), T = o.t1 ? o.t1 - t0 : Math.max(len / v + (run ? 0.22 : 0.32), n * (run ? 0.2 : 0.27)), ta = Math.min(0.32, T * 0.3), td = Math.min(run ? 0.3 : 0.42, T * 0.38), vm = 1 / (T - ta / 2 - td / 2);
     const prog = (t) => { const x = clamp(t - t0, 0, T); return clamp(x < ta ? 0.5 * vm * x * x / ta : x < T - td ? vm * (x - ta / 2) : 1 - 0.5 * vm * (T - x) * (T - x) / td); }, d = len / n, long = len > 0.55;
@@ -116,8 +119,8 @@ export class Actor extends Hero {
     const side0 = angle(yaw1 - a.yaw) < 0 || (long && angle(head(0.3) - a.yaw) < 0) ? 1 : 0, plants = { L: [], R: [] }, end = { L: foot('L', to[0], to[1], y1, yaw1), R: foot('R', to[0], to[1], y1, yaw1) }, last = { L: foot('L', a.x, a.z, a.y, a.yaw), R: foot('R', a.x, a.z, a.y, a.yaw) }, g0 = run ? -0.28 : 0.04, g1 = run ? 0.98 : 0.94;
     for (let i = 0; i < n; i++) { const F = (side0 + i) % 2 ? 'R' : 'L', s = F === 'L' ? 1 : -1; let to_; if (i >= n - 2) to_ = end[F]; else { const k = Math.min(1, (i + (run ? 1.32 : 1.5)) / n), q = pos(k), y = head(k), w = (run ? 0.055 : 0.075) * sc; to_ = { x: q.x + s * w * C(y), z: q.z - s * w * S(y), y: q.y, yaw: y + s * 0.1 }; } plants[F].push({ a: i + g0, b: i + g1, from: last[F], to: to_ }); last[F] = to_; }
     const m = { t0, t1: t0 + T, n, len, run, prog, body: (t) => { const k = prog(t), q = pos(k); q.yaw = head(k); return q; }, foot: (F, u) => { const l = plants[F]; let cur = l.length ? l[0].from : last[F], sw = null; for (const q of l) { if (u >= q.b) cur = q.to; else if (u > q.a) { sw = q; break; } else { cur = q.from; break; } } if (!sw) return { ...cur, lift: 0, pitch: 0 }; const k = clamp((u - Math.max(sw.a, 0)) / (sw.b - Math.max(sw.a, 0))), e = smoothstep(0.02, 0.98, k), dst = Math.hypot(sw.to.x - sw.from.x, sw.to.z - sw.from.z), h = (run ? 0.17 : 0.035 + 0.06 * clamp(dst / 0.6)) * sc / 0.86; return { x: mix(sw.from.x, sw.to.x, e), z: mix(sw.from.z, sw.to.z, e), y: mix(sw.from.y, sw.to.y, e), yaw: sw.from.yaw + angle(sw.to.yaw - sw.from.yaw) * e, lift: h * Math.pow(S(P * Math.pow(k, 0.85)), 1.2), pitch: (run ? 0.9 : 0.55) * bump(k, -0.1, 0.62, 0.32) * clamp(dst / 0.35) - (run ? 0.15 : 0.28) * bump(k, 0.6, 1.04, 0.2) * clamp(dst / 0.35) }; } };
-    this.moves.push(m); this.places.push({ t: m.t1 - 1e-4, p: [to[0], y1, to[1], yaw1], f: 1, z: 1, hard: true }); this.at = { x: to[0], y: y1, z: to[1], yaw: yaw1 }; this.layers.push((t, v, K_, h) => { if (t > t0 && t < m.t1 + 0.4) h.gait(t, v, m); });
-    if (this.steps) for (let i = 0; i < n; i++) { let lo = t0, hi = m.t1; for (let q = 0; q < 18; q++) { const c = (lo + hi) / 2; if (prog(c) * n < i + g1) lo = c; else hi = c; } this.steps.push({ t: hi, run, who: this.id }); }
+    this.moves.push(m); this.places.push(m.end = { t: m.t1 - 1e-4, p: [to[0], y1, to[1], yaw1], f: 1, z: 1, hard: true }); this.at = { x: to[0], y: y1, z: to[1], yaw: yaw1 }; this.layers.push((t, v, K_, h) => { if (t > t0 && t < (m.cut ?? m.t1 + 0.4)) h.gait(t, v, m); });
+    if (this.steps) for (let i = 0; i < n; i++) { let lo = t0, hi = m.t1; for (let q = 0; q < 18; q++) { const c = (lo + hi) / 2; if (prog(c) * n < i + g1) lo = c; else hi = c; } this.steps.push({ t: hi, run, who: this.id, m }); }
     return m.t1;
   }
   gait(t, v, m) {
@@ -176,7 +179,7 @@ export class Actor extends Hero {
   beat(t, a = 1) { this.layers.push((x, v) => { const q = x - t + 0.12; if (q < 0 || q > 0.75) return; const e = S(clamp(q / 0.2) * P / 2) * Math.exp(-Math.max(0, q - 0.12) * 6) * a; for (const F of ['L', 'R']) if (v[K[F + 'py']] > -0.12) { v[K[F + 'py']] -= 0.05 * e; v[K[F + 'pz']] += 0.025 * e; } v[K.nrx] += 0.03 * e; }); return this; }
   // look at another actor's face (or a point, or 'cam')
   eye(t, who, w = 1, o = {}) { return this.look(t, who?.headAt ? (x) => who.headAt(x) : who, w, o); }
-  lookYaw(t) { let y = 0, prev = 0, i0 = 0; const p = this.placeAt(t), lk = this.looks; for (let i = lk.length - 1; i > 0; i--) if (t > lk[i].t + 3) { i0 = i; break; } for (let i = i0; i < lk.length; i++) { const k = lk[i]; if (t <= k.t && i > i0) break; const q = k.fn(t), a = clamp(angle(Math.atan2(q.x - p[0], q.z - p[2]) - p[3]), -1.6, 1.6) * k.w, s = i === i0 ? 1 : spring(t - k.t - 0.16, 1.1, 0.95); y += (a - prev) * s; prev = a; } return y; }
+  lookYaw(t) { let y = 0, prev = 0, i0 = 0; const p = this.placeAt(t), lk = this.looks; for (let i = lk.length - 1; i > 0; i--) if (t > lk[i].t + 3) { i0 = i; break; } for (let i = i0; i < lk.length; i++) { const k = lk[i]; if (t <= k.t && i > i0) break; const q = k.fn(t), a = front(angle(Math.atan2(q.x - p[0], q.z - p[2]) - p[3])) * k.w, s = i === i0 ? 1 : spring(t - k.t - 0.16, 1.1, 0.95); y += (a - prev) * s; prev = a; } return y; }
   chan(t) { const v = super.chan(t); if (this.belly) for (const a of ['L', 'R']) { const x = v[K[a + 'px']], y = v[K[a + 'py']] + 0.17, k = 1 - (x / 0.36) ** 2 - (y / 0.38) ** 2; if (k > 0) { const z = this.belly * Math.sqrt(k) + 0.045; if (v[K[a + 'pz']] < z && v[K[a + 'pz']] > -0.03) v[K[a + 'pz']] = z; } v[K[a + 'px']] += 0.05 * clamp((-0.05 - v[K[a + 'py']]) / 0.15) * (x > 0.2 ? 1 : 0); } if (!this.stiff) { const y = clamp(this.lookYaw(t), -1.3, 1.3); v[K.sry] += 0.13 * y; v[K.cry] += 0.2 * y; v[K.hry] += this.seat ? 0 : 0.05 * y; } return v; }
   // pick the detail level from how many pixels one millimetre covers
   detail(S_, W = 2560, max = 0) { const d = Math.max(0.2, S_.pos.distanceTo(this._c ??= V3()) - 0.25), px = 1440 / (2 * Math.tan(S_.fov * P / 360) * d), e = 0.95 / px; let k = ERR.length - 1; while (k > max && ERR[k] > e * 1.15) k--; this.P.setLod(k); return k; }

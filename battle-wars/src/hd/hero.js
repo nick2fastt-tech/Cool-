@@ -12,6 +12,8 @@ export const spring = (x, f = 2.2, z = 0.62) => { // 0 -> 1 with overshoot
   if (x <= 0) return 0; const w = 2 * P * f; if (z >= 0.999) return 1 - Math.exp(-w * x) * (1 + w * x);
   const d = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * x) * (C(d * x) + (z * w / d) * S(d * x));
 };
+// how far a head turns towards something at angle a: nobody can look straight behind
+export const front = (a) => { const b = Math.abs(a); return Math.sign(a) * Math.min(b, 1.6) * (1 - smoothstep(2.35, 3.05, b)); };
 export const bump = (x, a, b, f = 0.12) => smoothstep(a, a + f, x) * (1 - smoothstep(b - f, b, x));
 
 // ------------------------------------------------------------ channels
@@ -133,7 +135,7 @@ export class Hero {
     // head and eyes: eyes arrive first, the head follows
     this.root.updateMatrixWorld(true); const hp = J.headC.getWorldPosition(V3()), inv = this.root.quaternion.clone().invert(), dir = (fn) => { const q = fn(t); return V3(q.x, q.y, q.z).sub(hp).applyQuaternion(inv); };
     let yaw = 0, pit = 0, wt = 0, ey = 0, ep = 0, prev = null, dist = 3, l0 = 0; for (let i = this.looks.length - 1; i > 0; i--) if (t > this.looks[i].t + 2.5) { l0 = i; break; }
-    for (let li = l0; li < this.looks.length; li++) { const k = this.looks[li]; if (t <= k.t && prev) break; const q = dir(k.fn), a = { y: Math.atan2(q.x, q.z), p: -Math.atan2(q.y, Math.hypot(q.x, q.z)), w: k.w }; const sh = prev ? spring(t - k.t - 0.07, k.f, 0.82) : 1, se = prev ? spring(t - k.t, 7, 0.95) : 1, o = prev ?? { y: 0, p: 0, w: 0 }; yaw += (a.y * a.w - o.y * o.w) * sh; pit += (a.p * a.w - o.p * o.w) * sh; ey += (a.y - (prev ? o.y : 0)) * se; ep += (a.p - (prev ? o.p : 0)) * se; dist = q.length(); prev = a; }
+    for (let li = l0; li < this.looks.length; li++) { const k = this.looks[li]; if (t <= k.t && prev) break; const q = dir(k.fn), a = { y: front(Math.atan2(q.x, q.z)), p: -Math.atan2(q.y, Math.hypot(q.x, q.z)), w: k.w }; const sh = prev ? spring(t - k.t - 0.07, k.f, 0.82) : 1, se = prev ? spring(t - k.t, 7, 0.95) : 1, o = prev ?? { y: 0, p: 0, w: 0 }; yaw += (a.y * a.w - o.y * o.w) * sh; pit += (a.p * a.w - o.p * o.w) * sh; ey += (a.y - (prev ? o.y : 0)) * se; ep += (a.p - (prev ? o.p : 0)) * se; dist = q.length(); prev = a; }
     const e = new THREE.Euler(pit * 0.9 + v[K.nrx], clamp(yaw * 0.9, -1.25, 1.25) + v[K.nry], v[K.nrz], 'YXZ'), Hq = Q().setFromEuler(e), rel = Qc.clone().invert().multiply(Hq); J.neck.quaternion.identity().slerp(rel, 0.4); J.head.quaternion.copy(J.neck.quaternion).invert().multiply(rel);
     const gz = V3(S(ey) * C(ep), -S(ep), C(ey) * C(ep)).applyQuaternion(Hq.clone().invert()); this.gaze = { y: clamp(Math.atan2(gz.x, gz.z), -0.55, 0.55), p: clamp(-Math.asin(clamp(gz.y, -1, 1)), -0.38, 0.38), verge: Math.atan((this.h.F?.EX ?? 0.3) * this.h.R0 * this.sc / Math.max(0.3, dist)) };
     this.v = v; return this;

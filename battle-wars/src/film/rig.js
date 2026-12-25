@@ -8,6 +8,8 @@ export const MOOD = {
   night: { key: 0xffd2a0, k: 1.55, fill: 0x7f9cff, f: 0.36, rimL: 0x78a4ff, l: 2.0, rimR: 0xffb46a, r: 1.7, env: 1.0 },
   cold: { key: 0xcfe2ff, k: 1.45, fill: 0x6a84ff, f: 0.38, rimL: 0x7ac0ff, l: 2.2, rimR: 0xc79aff, r: 1.6, env: 1.0 },
   moon: { key: 0xb8ccff, k: 1.25, fill: 0x5a70d8, f: 0.34, rimL: 0x9cc4ff, l: 2.3, rimR: 0xffb070, r: 1.1, env: 1.0 },
+  street: { key: 0xffcf98, k: 1.5, fill: 0x6f8cff, f: 0.42, rimL: 0x86aaff, l: 2.1, rimR: 0xffb060, r: 2.0, env: 1.0 },
+  dusk: { key: 0xffc79c, k: 1.5, fill: 0x8a7ae0, f: 0.48, rimL: 0xffa060, l: 2.3, rimR: 0xff8a5a, r: 2.1, env: 1.0 },
   sunrise: { key: 0xffcf9c, k: 1.5, fill: 0x7a92ff, f: 0.5, rimL: 0x9cc0ff, l: 2.1, rimR: 0xffa468, r: 2.1, env: 1.0 },
   alien: { key: 0xe4ffd8, k: 1.4, fill: 0x8a6cff, f: 0.4, rimL: 0x5affa0, l: 2.0, rimR: 0xb480ff, r: 1.9, env: 1.0 },
   beam: { key: 0xc8ffd0, k: 1.35, fill: 0x6a78ff, f: 0.45, rimL: 0x60ffa0, l: 2.6, rimR: 0x9affc0, r: 2.4, env: 0.85 },

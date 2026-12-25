@@ -122,6 +122,7 @@ void shadeGlass(const Mat& m, const Lights& L, const ViewP& vw, const In& in, V3
     case 11: { F q = absf(in.rnd), k = vexp(q * q * s1(-4.f)) * s1(0.55f) + (O - ss(0.12f, 0.32f, q)) * s1(2.4f), mx = vmax(in.col.x, vmax(in.col.y, in.col.z)); out = mix3(in.col, { mx, mx, mx }, (O - ss(0.05f, 0.3f, q)) * s1(0.7f)) * k; return; }
     case 12: { F g0 = O - e, g3 = g0 * g0 * g0, g = ss(0.93f, 1.f, absf(vsin_(vatan2(in.ex.x, in.ex.z) * s1(6.f) + s1(T * 0.4f)))) + ss(0.95f, 1.f, absf(vsin_(in.ex.y * s1(9.f) - s1(T * 1.5f)))); f = (g3 * s1(1.5f) + g * s1(0.16f) * g3 + s1(0.02f)) * (s1(0.7f) + s1(0.6f) * fb(in.ex.x * s1(3.f) + s1(T), in.ex.y * s1(3.f) + s1(T))); break; }
     case 13: { F u = in.u + (fb(in.u * s1(5.f) + s1(T), in.v * s1(5.f) + s1(T)) - s1(0.47f)) * s1(0.035f), v = in.v + (fb(in.u * s1(5.f) - s1(T - 7.f), in.v * s1(5.f) - s1(T - 7.f)) - s1(0.47f)) * s1(0.035f); F t = m.alp ? texA(*m.alp, u, v) : Z, n = fb(in.u * s1(6.f), in.v * s1(5.f) - s1(T * 2.f)); f = t * (s1(0.7f) + s1(0.8f) * n) * s1(1.9f); break; }
+    case 15: { F d = vsqrt(in.u * in.u + in.v * in.v); a = (O - ss(0.5f, 1.f, d)) * in.rnd; out = in.col * a; return; }
     case 14: { F t = m.alp ? texA(*m.alp, in.u, in.v) : Z; a = t * in.rnd * s1(A); out = C * a; return; }
   } out = col * (f * s1(A));
 }

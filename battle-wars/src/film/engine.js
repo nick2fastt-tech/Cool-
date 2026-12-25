@@ -150,6 +150,11 @@ export class Film {
   }
   // light of a place as seen from one spot: soft all-round light (9 numbers per colour) and a blurry-to-sharp panorama
   capture(at, layers = [L.SET, L.OCC, L.BGFX], res = 64, amb = 0) {
+    if (Native.freed) console.error('light captured after pictures were handed over'); const q = this.capture_(at, layers, res, amb); if (this.nat) this.slim(); return q;
+  }
+  // the browser's own copies of pictures and shapes are not needed once the light has been captured
+  slim() { const seen = new Set(); this.scene.traverse((o) => { if (!o.isMesh) return; if (!seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); } for (const m of [].concat(o.material)) { if (seen.has(m)) continue; seen.add(m); for (const k in m.uniforms ?? {}) { const t = m.uniforms[k].value; if (t?.isTexture && t !== G.uEnv.value) t.dispose(); } for (const k in m) if (m[k]?.isTexture) m[k].dispose(); m.dispose(); } }); }
+  capture_(at, layers, res, amb) {
     const r = this.r, t = this.rt(res, res, { type: THREE.FloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), c = new THREE.PerspectiveCamera(90, 1, 0.05, this.far ?? 400), dirs = [[1, 0, 0, 0, -1, 0], [-1, 0, 0, 0, -1, 0], [0, 1, 0, 0, 0, 1], [0, -1, 0, 0, 0, -1], [0, 0, 1, 0, -1, 0], [0, 0, -1, 0, -1, 0]], S = [], D = []; const buf = new Float32Array(res * res * 4); G.uPass.value = 1; const mi = G.uMirI.value; G.uMirI.value = 0;
     if (!G.uEnv.value) { G.uEnv.value = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); G.uEnv.value.needsUpdate = true; } this.scene.updateMatrixWorld();
     for (const d of dirs) { c.position.copy(at); c.up.set(d[3], d[4], d[5]); c.lookAt(at.x + d[0], at.y + d[1], at.z + d[2]); c.updateMatrixWorld(true); this.draw(c, layers, t); r.readRenderTargetPixels(t, 0, 0, res, res, buf); const f = V3(d[0], d[1], d[2]), up = V3(d[3], d[4], d[5]), rt = V3().crossVectors(f, up); for (let y = 0; y < res; y++) for (let x = 0; x < res; x++) { const a = (x + 0.5) / res * 2 - 1, b = (y + 0.5) / res * 2 - 1, l2 = 1 + a * a + b * b, w = 4 / (res * res * l2 * Math.sqrt(l2)), v = f.clone().addScaledVector(rt, a).addScaledVector(up, b).normalize(), i = (y * res + x) * 4; D.push(v.x, v.y, v.z, w); S.push(Math.min(buf[i], 30) + amb, Math.min(buf[i + 1], 30) + amb, Math.min(buf[i + 2], 30) + amb); } }
