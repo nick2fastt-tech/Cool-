@@ -30,6 +30,9 @@ T10-World is built with the work below. Everything was converted, resized, recol
 - ambientCG, CC0 – https://ambientcg.com
 - Cars, buildings, trees and all other things: made for this game
 
+## Music
+- Jingle Bells (James Lord Pierpont, 1857), Deck the Halls and We Wish You a Merry Christmas (traditional): old melodies in the public domain, arranged and played by the game itself, no recordings
+
 ## Code and font
 - three.js, MIT – https://threejs.org (`vendor/LICENSE.txt`)
 - Dela Gothic One, SIL Open Font License 1.1 (`assets/fonts/OFL.txt`)
