@@ -88,7 +88,7 @@ export function patch(m, o = {}) {
       .replace('#include <color_fragment>', o.nocolor ? '' : '#include <color_fragment>\nif(uEc.a>0.||uEm.x>.5||uEm.w>0.) editLook(diffuseColor); diffuseColor.a*=uEo;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (o.frough || '') + `
         if(uEm.z>=0.) roughnessFactor=uEm.z;
-        { float up_=clamp(vWN.y,0.,1.); ${snow ? `gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(fb(vW.xz*.9)-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-fb(vW.xz*.23+5.)*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow);` : ''}
+        { float up_=clamp(vWN.y,0.,1.); ${snow ? `gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(fb(vW.xz*.9)-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-fb(vW.xz*.23+5.)*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96)*(1.-.42*uNight),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow);` : ''}
         ${wet ? `gWet=uWet*(1.-vIn_)*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,fb(vW.xz*.55))*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_));` : ''} }`)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (o.fmetal || '') + '\nif(uEm.y>=0.) metalnessFactor=uEm.y;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (o.fnormal || ''))

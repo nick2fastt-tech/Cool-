@@ -205,7 +205,7 @@ ${o.noedit ? '' : 'if(uEc.a>0.||uEm.x>.5||uEm.w>0.) editLook(diffuseColor); diff
 ${o.frough || ''}
 ${o.noedit ? '' : 'if(uEm.z>=0.) roughnessFactor=uEm.z;'}
  float up_=clamp(vWN.y,0.,1.);
-${snow ? `if(uSnow>.002){ vec4 n_=texture2D(uNz,vW.xz*.0141); gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(n_.r-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-texture2D(uNz,vW.xz*.0036).r*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow); }` : ''}
+${snow ? `if(uSnow>.002){ vec4 n_=texture2D(uNz,vW.xz*.0141); gSnow=uSnow*(1.-vIn_)*${snow.toFixed(2)}*smoothstep(.45,.8,up_+(n_.r-.45)*.5)*smoothstep(0.,.25,uSnow*1.3-texture2D(uNz,vW.xz*.0036).r*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96)*(1.-.42*uNight),gSnow); roughnessFactor=mix(roughnessFactor,.85,gSnow); }` : ''}
 ${wet ? `if(uWet>.002){ gWet=uWet*(1.-vIn_)*${wet.toFixed(2)}*(1.-gSnow); float pud=smoothstep(.5,.62,texture2D(uNz,vW.xz*.0086).r)*step(.97,up_); diffuseColor.rgb*=1.-.42*gWet; roughnessFactor=mix(roughnessFactor,mix(.38,.05,pud),gWet*(.35+.65*up_)); }` : ''}
 ${o.fmetal || ''}
 ${o.noedit ? '' : 'if(uEm.y>=0.) metalnessFactor=uEm.y;'}
