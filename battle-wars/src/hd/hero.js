@@ -50,6 +50,8 @@ const FACE = {
   worried:   [38, -24, 0.055, 0.055, -0.34, -0.34, 0.05, -0.05, 0.22, 0, 0.012, -4],
   cold:      [27, -15, 0.01, 0.01, -0.2, -0.2, 0.55, -0.02, 0.26, 0, 0.045, -2],
   innocent:  [38, -24, 0.095, 0.095, -0.16, -0.16, 0.15, 0.035, 0.15, 0, 0, 0],
+  asleep:    [-15, -21, -0.01, -0.01, -0.06, -0.06, 0.1, 0.02, 0.19, 0, 0.012, 0],
+  sleepy:    [9, -19, 0.02, -0.02, 0.05, 0.05, 0.1, -0.03, 0.21, 0.01, 0, 3],
   warm:      [31, -17, 0.03, 0.03, -0.1, -0.1, 0.65, 0.095, 0.27, 0, 0, 0],
 };
 const VIS = { // width, up, low, pucker, tongue
@@ -71,8 +73,8 @@ const tmp = { a: V3(), b: V3(), c: V3(), d: V3(), e: V3(), m: new THREE.Matrix4(
 const basis = (X, Y, Z, q) => q.setFromRotationMatrix(tmp.m.makeBasis(X, Y, Z));
 
 export class Hero {
-  constructor(id) {
-    this.id = id; this.cfg = { ...HDCAST[id] }; this.b = buildBody(this.cfg); this.h = buildHead(this.b.J.headC, this.cfg); this.root = this.b.root; this.root.name = id; this.sc = this.cfg.scale;
+  constructor(id, cfg = HDCAST[id], mkBody = buildBody, mkHead = buildHead) {
+    this.id = id; this.cfg = { ...cfg }; this.b = mkBody(this.cfg); this.h = mkHead(this.b.J.headC, this.cfg); this.root = this.b.root; this.root.name = id; this.sc = this.cfg.scale;
     this.blinks = []; this.takes = []; this.take(-99); this.vol = new Float64Array(NAMES.length); this.cam = V3(0, 1.5, 3); this.seed = this.cfg.seed; this.out = {};
     const R = rng(this.seed * 3); for (let t = 0.7 + R() * 2; t < 90; t += 1.7 + R() * 2.6) { this.blinks.push(t); if (R() < 0.16) this.blinks.push(t + 0.26); }
   }
@@ -85,19 +87,21 @@ export class Hero {
   place(t, x, y, z, yaw = 0, o = {}) { this.places.push({ t, p: [x, y, z, yaw], f: o.f ?? 1.5, z: o.z ?? 1 }); return this; }
   hop(t, h, dur, tuck = 0.5) { this.hops.push({ t, h, dur, tuck }); return this; }
   layer(fn) { this.layers.push(fn); return this; }
-  say(t0, t1, text) { this.lines.push({ t0, t1, text }); this.vis.push(...visemes(text, t0, t1)); return this; }
+  say(t0, t1, text) { const vis = visemes(text, t0, t1); this.lines.push({ t0, t1, text, vis }); this.vis.push(...vis); return this; }
+  // the mouth shapes of the line being said around now
+  near(t) { if (this.vis.length < 60) return this.vis; const o = []; for (const l of this.lines) if (t > l.t0 - 0.6 && t < l.t1 + 1.1) o.push(...l.vis); return o; }
   noBlink(a, b) { this.blinks = this.blinks.filter((t) => t < a || t > b); return this; }
   // ---- evaluation
   chan(t) {
-    const v = this.vol; v.set(this.keys[0].v);
-    for (let i = 1; i < this.keys.length; i++) { const k = this.keys[i]; if (t <= k.t) break; const p = this.keys[i - 1].v; for (let c = 0; c < v.length; c++) { const d = k.v[c] - p[c]; if (d) v[c] += d * spring(t - k.t - LAG[c], k.f * FREQ[c], Math.min(1, k.z * DAMP[c])); } }
+    const v = this.vol; let i0 = 0; for (let i = this.keys.length - 1; i > 0; i--) if (t > this.keys[i].t + 5) { i0 = i; break; } v.set(this.keys[i0].v);
+    for (let i = i0 + 1; i < this.keys.length; i++) { const k = this.keys[i]; if (t <= k.t) break; const p = this.keys[i - 1].v; for (let c = 0; c < v.length; c++) { const d = k.v[c] - p[c]; if (d) v[c] += d * spring(t - k.t - LAG[c], k.f * FREQ[c], Math.min(1, k.z * DAMP[c])); } }
     // life: breathing, slow weight shifts, small hand drift
     const s = this.seed, br = S(t * 1.9 + s); v[K.crx] += -0.012 * br; v[K.srx] += 0.006 * br; v[K.Lsh] += 0.004 * br; v[K.Rsh] += 0.004 * br;
     const sh = noise1(t * 0.35 + s * 7.3); v[K.hx] += 0.012 * sh; v[K.hrz] += 0.018 * sh; v[K.srz] -= 0.02 * sh; v[K.hry] += 0.03 * noise1(t * 0.3 + s); v[K.nrz] += 0.03 * noise1(t * 0.42 + s * 2.1); v[K.nrx] += 0.02 * noise1(t * 0.6 + s * 3.7); v[K.nry] += 0.03 * noise1(t * 0.5 + s * 1.7);
     for (const a of ['L', 'R']) { v[K[a + 'py']] += 0.006 * noise1(t * 0.8 + s + (a === 'L' ? 9 : 0)); v[K[a + 'pz']] += 0.006 * noise1(t * 0.7 + s * 2 + (a === 'L' ? 5 : 0)); for (let i = 0; i < 4; i++) v[K[a + 'g' + i]] += 0.05 * noise1(t * 0.9 + s + i * 1.3 + (a === 'L' ? 40 : 0)); }
     // speech rhythm in the head and chest
     for (const l of this.lines) if (t > l.t0 - 0.1 && t < l.t1 + 0.6) { const e = bump(t, l.t0, l.t1 + 0.1, 0.2); v[K.nry] += e * 0.06 * noise1(t * 1.6 + s * 5); v[K.nrz] += e * 0.045 * noise1(t * 1.3 + s * 4); v[K.nrx] += e * 0.02 * noise1(t * 1.9 + s * 6); }
-    for (const q of this.vis) if (q.st) { const x = t - q.t + 0.05; if (x > -0.02 && x < 0.8) { const k = q.st * Math.exp(-x * 7.5) * S(Math.max(0, x) * 13); v[K.nrx] += 0.075 * k * (this.cfg.greg ? 1.4 : 1); v[K.crx] += 0.014 * k; v[K.hy] -= 0.004 * k; } }
+    for (const q of this.near(t)) if (q.st) { const x = t - q.t + 0.05; if (x > -0.02 && x < 0.8) { const k = q.st * Math.exp(-x * 7.5) * S(Math.max(0, x) * 13); v[K.nrx] += 0.075 * k * (this.cfg.greg ? 1.4 : 1); v[K.crx] += 0.014 * k; v[K.hy] -= 0.004 * k; } }
     for (const f of this.layers) f(t, v, K, this);
     return v;
   }
@@ -128,17 +132,17 @@ export class Hero {
     }
     // head and eyes: eyes arrive first, the head follows
     this.root.updateMatrixWorld(true); const hp = J.headC.getWorldPosition(V3()), inv = this.root.quaternion.clone().invert(), dir = (fn) => { const q = fn(t); return V3(q.x, q.y, q.z).sub(hp).applyQuaternion(inv); };
-    let yaw = 0, pit = 0, wt = 0, ey = 0, ep = 0, prev = null, dist = 3;
-    for (const k of this.looks) { if (t <= k.t && prev) break; const q = dir(k.fn), a = { y: Math.atan2(q.x, q.z), p: -Math.atan2(q.y, Math.hypot(q.x, q.z)), w: k.w }; const sh = prev ? spring(t - k.t - 0.07, k.f, 0.82) : 1, se = prev ? spring(t - k.t, 7, 0.95) : 1, o = prev ?? { y: 0, p: 0, w: 0 }; yaw += (a.y * a.w - o.y * o.w) * sh; pit += (a.p * a.w - o.p * o.w) * sh; ey += (a.y - (prev ? o.y : 0)) * se; ep += (a.p - (prev ? o.p : 0)) * se; dist = q.length(); prev = a; }
+    let yaw = 0, pit = 0, wt = 0, ey = 0, ep = 0, prev = null, dist = 3, l0 = 0; for (let i = this.looks.length - 1; i > 0; i--) if (t > this.looks[i].t + 2.5) { l0 = i; break; }
+    for (let li = l0; li < this.looks.length; li++) { const k = this.looks[li]; if (t <= k.t && prev) break; const q = dir(k.fn), a = { y: Math.atan2(q.x, q.z), p: -Math.atan2(q.y, Math.hypot(q.x, q.z)), w: k.w }; const sh = prev ? spring(t - k.t - 0.07, k.f, 0.82) : 1, se = prev ? spring(t - k.t, 7, 0.95) : 1, o = prev ?? { y: 0, p: 0, w: 0 }; yaw += (a.y * a.w - o.y * o.w) * sh; pit += (a.p * a.w - o.p * o.w) * sh; ey += (a.y - (prev ? o.y : 0)) * se; ep += (a.p - (prev ? o.p : 0)) * se; dist = q.length(); prev = a; }
     const e = new THREE.Euler(pit * 0.9 + v[K.nrx], clamp(yaw * 0.9, -1.25, 1.25) + v[K.nry], v[K.nrz], 'YXZ'), Hq = Q().setFromEuler(e), rel = Qc.clone().invert().multiply(Hq); J.neck.quaternion.identity().slerp(rel, 0.4); J.head.quaternion.copy(J.neck.quaternion).invert().multiply(rel);
     const gz = V3(S(ey) * C(ep), -S(ep), C(ey) * C(ep)).applyQuaternion(Hq.clone().invert()); this.gaze = { y: clamp(Math.atan2(gz.x, gz.z), -0.55, 0.55), p: clamp(-Math.asin(clamp(gz.y, -1, 1)), -0.38, 0.38), verge: Math.atan((this.h.F?.EX ?? 0.3) * this.h.R0 * this.sc / Math.max(0.3, dist)) };
     this.v = v; return this;
   }
   faceAt(t) {
-    const f = [...this.faces[0].v]; for (let i = 1; i < this.faces.length; i++) { const k = this.faces[i]; if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); for (let c = 0; c < f.length; c++) f[c] += (k.v[c] - this.faces[i - 1].v[c]) * s; }
+    let i0 = 0; for (let i = this.faces.length - 1; i > 0; i--) if (t > this.faces[i].t + 3) { i0 = i; break; } const f = [...this.faces[i0].v]; for (let i = i0 + 1; i < this.faces.length; i++) { const k = this.faces[i]; if (t <= k.t) break; const s = spring(t - k.t, k.f, 0.8); for (let c = 0; c < f.length; c++) f[c] += (k.v[c] - this.faces[i - 1].v[c]) * s; }
     let bl = 0; for (const b of this.blinks) { const x = t - b; if (x > 0 && x < 0.24) bl = Math.max(bl, x < 0.07 ? smoothstep(0, 0.07, x) : 1 - smoothstep(0.1, 0.24, x)); }
     // mouth shapes
-    let w = 0, u = 0, l = 0, pk = 0, tg = 0, sum = 0, stress = 0; for (const q of this.vis) { const x = (t + 0.03 - q.t) / Math.max(0.045, q.d * 0.78); if (Math.abs(x) < 1.6) { const g = Math.exp(-x * x * 2.2); sum += g; w += g * q.v[0]; u += g * q.v[1] * q.amp; l += g * q.v[2] * q.amp; pk += g * q.v[3]; tg += g * q.v[4]; } if (q.st) { const y = t - q.t; if (y > -0.1 && y < 0.5) stress = Math.max(stress, q.st * smoothstep(-0.1, 0, y) * (1 - smoothstep(0.05, 0.5, y))); } }
+    let w = 0, u = 0, l = 0, pk = 0, tg = 0, sum = 0, stress = 0; for (const q of this.near(t)) { const x = (t + 0.03 - q.t) / Math.max(0.045, q.d * 0.78); if (Math.abs(x) < 1.6) { const g = Math.exp(-x * x * 2.2); sum += g; w += g * q.v[0]; u += g * q.v[1] * q.amp; l += g * q.v[2] * q.amp; pk += g * q.v[3]; tg += g * q.v[4]; } if (q.st) { const y = t - q.t; if (y > -0.1 && y < 0.5) stress = Math.max(stress, q.st * smoothstep(-0.1, 0, y) * (1 - smoothstep(0.05, 0.5, y))); } }
     const talk = clamp(sum * 1.4), on = Math.max(0, ...this.lines.map((q) => bump(t, q.t0 - 0.05, q.t1 + 0.12, 0.12))), k = talk * on; if (sum > 1e-4) { w /= sum; u /= sum; l /= sum; pk /= sum; tg /= sum; }
     const smile = f[7], op = f[10] * (1 - k), by = 0.035 * stress * on; const sacY = 0.018 * (hash(Math.floor(t * 1.4 + this.seed)) - 0.5) , sacP = 0.014 * (hash(Math.floor(t * 1.4 + this.seed) + 50) - 0.5), G = this.gaze ?? { y: 0, p: 0, verge: 0 };
     const up = f[0] + 2.5 * stress * on - clamp(G.p, -0.3, 0.38) * 26, lo = f[1] - clamp(G.p, 0, 0.35) * 14;

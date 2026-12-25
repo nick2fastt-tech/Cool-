@@ -1,0 +1,7 @@
+// Runs a bit of JavaScript inside a loaded film scene. node tools/film/eval.mjs <scene> "<query>" <file.js> [--w --h]
+import fs from 'fs';
+import { createRequire } from 'module';
+import { serve, LAUNCH } from './server.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, [scene, q, file] = process.argv.slice(2);
+const srv = await serve(), b = await chromium.launch(LAUNCH);
+try { const p = await b.newPage(); p.on('pageerror', (e) => console.log('PAGE ERROR', e.message)); p.on('console', (m) => { if (m.type() === 'error' || m.text().startsWith('#')) console.log(m.text().slice(0, 1500)); }); await p.goto(`http://127.0.0.1:${srv.address().port}/film.html?render&w=${arg('w', 1280)}&h=${arg('h', 720)}&scene=${scene}&${q}`); await p.waitForFunction('window.ready || window.failed', null, { timeout: 280000 }); const f = await p.evaluate('window.failed'); if (f) throw new Error(f); const r = await p.evaluate(`(async () => { ${fs.readFileSync(file, 'utf8')} })()`); if (r?.pics) { const d = arg('out', 'tmp/ev'); fs.mkdirSync(d, { recursive: true }); for (const [n, u] of r.pics) fs.writeFileSync(`${d}/${n}.jpg`, Buffer.from(u.split(',')[1], 'base64')); console.log(r.text ?? r.pics.length + ' pictures'); } else console.log(typeof r === 'string' ? r : JSON.stringify(r, null, 1)); } catch (e) { console.log('FAILED', e.message.slice(0, 2500)); process.exitCode = 1; } finally { await b.close(); srv.close(); }

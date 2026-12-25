@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Battle Wars film renderer</title>
+<style>
+  @font-face { font-family: Bangers; src: url(node_modules/@fontsource/bangers/files/bangers-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: Caveat; font-weight: 700; src: url(node_modules/@fontsource/caveat/files/caveat-latin-700-normal.woff2) format('woff2'); }
+  html, body { margin: 0; background: #05070f; color: #dfe9ff; font-family: system-ui, sans-serif; } canvas { max-width: 100%; display: block; }
+</style>
+</head>
+<body>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/","meshopt":"./node_modules/meshoptimizer/meshopt_simplifier.js","three-mesh-bvh":"./node_modules/three-mesh-bvh/build/index.module.js"}}</script>
+<script type="module">
+const q = new URLSearchParams(location.search);
+await Promise.all(['40px Bangers', '700 40px Caveat'].map((f) => document.fonts.load(f)));
+const W = +(q.get('w') || 1280), H = +(q.get('h') || 720), t0 = performance.now();
+const mod = await import('./src/film/main.js'); window.log = [];
+try {
+  const film = await mod.open(W, H, q.get('scene') || 'test', Object.fromEntries(q)); window.film = film;
+  window.frame = (t, n = 0, ql = 0.93) => { film.draw(t, n); return film.canvas.toDataURL('image/jpeg', ql); };
+  window.info = { dur: film.dur, load: Math.round(performance.now() - t0) }; if (!q.has('render')) document.body.appendChild(film.canvas);
+  window.ready = true;
+} catch (e) { window.failed = e.message + '\n' + e.stack; console.error(window.failed); }
+</script>
+</body>
+</html>

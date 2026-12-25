@@ -283,6 +283,8 @@ export function strands(clumps, o = {}) {
   const g = new THREE.BufferGeometry();
   for (const [n, a] of [['position', pos], ['normal', nor], ['aTan', tan], ['color', col], ['aAux', aux]]) g.setAttribute(n, new THREE.BufferAttribute(a, 3));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
+  // lighter version for characters further from the camera: fewer, wider strands
+  g.userData.lod = (frac, sg, wk) => { let acc = 0; return strands(clumps.map((c) => { acc += c.count * frac; const n = Math.floor(acc); acc -= n; return { ...c, count: n }; }).filter((c) => c.count > 0), { ...o, segs: Math.min(segs, sg), width: width * wk }); };
   return g;
 }
 // hair shading: two shifted highlights that run along the strands, plus sway in the vertex shader
@@ -314,7 +316,8 @@ export function fur(samples, o = {}) {
     const a = p.clone(), b = a.clone().addScaledVector(d, l * 0.5), c = b.clone().addScaledVector(d.clone().add(V3((R() - 0.5) * 0.8, -droop, (R() - 0.5) * 0.8)).normalize(), l * 0.5);
     return { n, pts: [a, b, c], w, count, flat: 1, fixN: true, flex: 0.2, ph: R() * 6, prof: (u) => 0.5 + u };
   });
-  return strands(cl, { segs: 3, width, seed, base: new THREE.Color(color), rootDark: o.rootDark ?? 0.3, tint: 0.08, spread: 0.2, fly: 0 });
+  const g = strands(cl, { segs: 3, width, seed, base: new THREE.Color(color), rootDark: o.rootDark ?? 0.3, tint: 0.08, spread: 0.2, fly: 0 });
+  g.userData.lod = (frac, sg, wk) => fur(samples.filter((_, i) => Math.floor(i * frac) !== Math.floor((i - 1) * frac)), { ...o, width: width * wk }); return g;
 }
 export function sampleSurface(geo, n, seed = 1, mtx = null) {
   const R = rng(seed), p = geo.attributes.position, nn = geo.attributes.normal, ix = geo.index, tri = ix.count / 3, cum = new Float32Array(tri); let sum = 0;

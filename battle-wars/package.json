@@ -12,6 +12,8 @@
   "dependencies": {
     "@fontsource/bangers": "^5.1.0",
     "@fontsource/caveat": "^5.0.13",
-    "three": "0.170.0"
+    "meshoptimizer": "^1.3.0",
+    "three": "0.170.0",
+    "three-mesh-bvh": "^0.7.8"
   }
 }

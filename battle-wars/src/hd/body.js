@@ -141,7 +141,7 @@ function buildScarf(chest, cfg) {
     const nu = 8, nv = 22, ge = new THREE.BufferGeometry(), pos = new Float32Array((nu * 2 + 2) * (nv + 1) * 3), uv = [], idx = [], W = nu * 2 + 2;
     for (let i = 0; i <= nv; i++) for (let j = 0; j < W; j++) uv.push(j / (W - 1) * 2, i / nv * T.L * 7.5);
     for (let i = 0; i < nv; i++) for (let j = 0; j < W; j++) { const a = i * W + j, b = i * W + ((j + 1) % W); idx.push(a, a + W, b, b, a + W, b + W); }
-    ge.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); const m = mk(ge, M1, g); m.frustumCulled = false;
+    ge.setAttribute('position', new THREE.BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); const m = mk(ge, M1, g); m.frustumCulled = false; m.userData.dyn = true;
     const nf = 11, fr = grp(g), fm = new THREE.MeshStandardMaterial({ color: cfg.scarf[cfg.scarf.length - 1], roughness: 1 }), fringe = Array.from({ length: nf }, (_, i) => mk(tube([V3(0, 0, 0), V3(0.002 * S(i), -0.02, 0), V3(0.004 * S(i * 2.3), -0.045, 0.002 * C(i))], (u) => 0.0034 * (1 + 0.3 * u), { segs: 5, radial: 6 }), fm, fr));
     return { T, set(sx, sz, t, surf) { // centre line hangs down the chest and swings
       const cen = (v) => { const y = -0.085 - v * T.L, k = v * v; return [T.x + T.yaw * v * T.L * 0.55 + sx * k + 0.006 * S(t * 1.6 + T.ph + v * 3) * v, y + (Math.abs(sx) + Math.abs(sz)) * k * 0.3, Math.max(surf(T.x + T.yaw * v * T.L * 0.55 + sx * k, y) + 0.012, T.z - 0.02 * v + sz * k) + 0.004 * S(t * 2.1 + T.ph + v * 4) * v]; };

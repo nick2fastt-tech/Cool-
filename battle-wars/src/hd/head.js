@@ -15,10 +15,10 @@ export function makeFace(f = {}) {
   const cz = curve([[-1.1, 0.4], [-0.9, 0.33], [-0.7, 0.2], [-0.45, 0.09], [-0.1, 0.01], [1.1, 0]]);
   const EX = 0.365, EY = 0.06, BY = 1.1 * (f.chinLen ?? 0.935);
   const D = (x, y) => {
-    const a = Math.abs(x);
+    const a = Math.abs(x), as = Math.sqrt(x * x + 0.006); // the soft version keeps the middle of the forehead smooth
     let d = 0;
-    d -= 0.075 * G(a, y, EX - 0.02, EY + 0.02, 0.23, 0.18);
-    d += 0.045 * G(a, y, 0.3, 0.36, 0.27, 0.1);
+    d -= 0.075 * G(as, y, EX - 0.02, EY + 0.02, 0.23, 0.18);
+    d += 0.045 * G(as, y, 0.3, 0.36, 0.27, 0.1);
     d += 0.085 * nose * G(x, y, 0, 0.0, 0.085, 0.24);
     const ty = -0.235, sy = y < ty ? 0.062 : 0.13;
     d += 0.25 * nose * G(x, y, 0, ty, 0.09, sy);
@@ -212,7 +212,7 @@ function buildMouth(head, F, cfg) {
       for (const o of [bag, tU, tL, gU, tongue]) o.visible = open > 0.012;
       tU.position.set(0, YC + m.up * 0.55 + 0.055 + Math.max(0, m.sm) * 0.12, zM - 0.38); gU.position.set(0, tU.position.y + 0.03, zM - 0.385);
       tL.position.set(0, YC - m.lo * 0.98 - 0.075, zM - 0.4 - m.lo * 0.1);
-      tongue.position.set(0, YC - m.lo * (0.72 - 0.35 * (m.tg ?? 0)) - 0.03, zM - 0.3 + 0.05 * (m.tg ?? 0)); tongue.rotation.x = -0.25 - 0.5 * (m.tg ?? 0);
+      tongue.position.set(0, YC - m.lo * (0.72 - 0.35 * (m.tg ?? 0)) - 0.03, zM - 0.375 + 0.07 * (m.tg ?? 0)); tongue.rotation.x = -0.25 - 0.5 * (m.tg ?? 0);
       bag.position.y = YC - 0.02 - m.lo * 0.4; bag.scale.y = 0.3 + m.lo * 0.6;
       return jaw;
     },
@@ -305,7 +305,7 @@ export function santaHat(o = {}) {
   const g = new THREE.Group(), r = o.r ?? 1.04, c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = css(o.color ?? 0xc4121c); x.fillRect(0, 0, 512, 512);
   const R = rng(8); for (let i = 0; i < 26000; i++) { x.globalAlpha = 0.16 * R(); x.strokeStyle = R() > 0.5 ? '#ff7a70' : '#4a0008'; const a = R() * 512, b = R() * 512; x.beginPath(); x.moveTo(a, b); x.lineTo(a + (R() - 0.5) * 9, b + (R() - 0.5) * 9); x.stroke(); }
   const M = new THREE.MeshPhysicalMaterial({ map: tex(c, true, [3, 2]), roughness: 0.9, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xff6a60), side: THREE.DoubleSide, bumpMap: tex(c, false, [3, 2]), bumpScale: 1.2 });
-  const nu = 48, nv = 34, body = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, nu, nv), M); body.castShadow = body.receiveShadow = true; body.frustumCulled = false; g.add(body);
+  const nu = 48, nv = 34, body = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, nu, nv), M), G0 = body.geometry; body.castShadow = body.receiveShadow = true; body.frustumCulled = false; g.add(body); body.userData.dyn = true;
   const ringG = new THREE.TorusGeometry(r * 1.0, 0.15, 16, 60); ringG.rotateX(P / 2); ringG.computeVertexNormals();
   mk(ringG, new THREE.MeshStandardMaterial({ color: 0xf2f2f4, roughness: 1 }), g, [0, 0.02, 0], [0, 0, 0], [1, 1.05, 1.03]);
   const furM = hairMaterial({ spec: 0, spec2: 0.02, wind: 0.003, specColor: 0xffffff, env: 0.8 });
@@ -315,9 +315,9 @@ export function santaHat(o = {}) {
   g.userData.set = (sx, sz) => { // sway of the soft tip
     pts.length = 0; const q = V3(0, 0, 0), side = o.side ?? 1, d = V3(0, 1, 0), N = 12; pts.push(q.clone());
     for (let i = 1; i <= N; i++) { const k = i / N; q.addScaledVector(d, H / N); d.x += side * 0.62 * k * k + sx * 0.3 * k; d.z += -0.1 * k + sz * 0.3 * k; d.y -= 0.6 * k * k; d.normalize(); if (i > 5) { const e = Math.hypot(q.x, q.z); if (e > 0.9 && q.y < 0.35) q.y = 0.35; } pts.push(q.clone()); }
-    const cv = new THREE.CatmullRomCurve3(pts), p = body.geometry.attributes.position, T = V3(), S0 = V3(), B = V3(), C0 = V3(); let o2 = 0;
+    const cv = new THREE.CatmullRomCurve3(pts), p = G0.attributes.position, T = V3(), S0 = V3(), B = V3(), C0 = V3(); let o2 = 0;
     for (let i = 0; i <= nv; i++) { const v = i / nv; cv.getPoint(v, C0); cv.getTangent(v, T); B.set(0, 0, 1); S0.crossVectors(T, B).normalize(); B.crossVectors(S0, T).normalize(); const rr = r * (Math.pow(1 - v, 0.72) * 0.97 + 0.07) * (1 + 0.03 * S(v * 26 + 1) * smoothstep(0.1, 0.5, v)); for (let j = 0; j <= nu; j++) { const a = (j / nu) * P * 2, w = 1 + 0.035 * S(a * 5 + v * 9) * smoothstep(0.05, 0.4, v) * (1 - v); p.setXYZ(o2++, C0.x + (S0.x * C(a) + B.x * S(a)) * rr * w, C0.y + (S0.y * C(a) + B.y * S(a)) * rr * w, C0.z + (S0.z * C(a) + B.z * S(a) * 1.03) * rr * w); } }
-    p.needsUpdate = true; body.geometry.computeVertexNormals(); pom.position.copy(pts[N]).addScaledVector(d, 0.1);
+    p.needsUpdate = true; G0.computeVertexNormals(); pom.position.copy(pts[N]).addScaledVector(d, 0.1);
   };
   g.userData.set(0, 0);
   return g;
