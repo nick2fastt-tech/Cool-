@@ -20,8 +20,9 @@ const outDir = path.join(root, 'output', EP);
 fs.mkdirSync(outDir, { recursive: true });
 
 const [RW, RH] = has('--2k') ? ['2560', '1440'] : ['1920', '1080'];
-run('node', ['tools/audio.mjs', '--ep', EP]);
-if (!has('--skip-render')) run('node', ['tools/render.mjs', '--ep', EP, '--workers', arg('workers', '4'), '--w', RW, '--h', RH, '--out', `build/${EP}/video.mp4`]);
+const HD = META.engine === 'hd'; // the HD episodes have their own sound engine, already mastered to -14 LUFS
+if (HD) run('python3', ['tools/hdaudio.py', '--ep', EP]); else run('node', ['tools/audio.mjs', '--ep', EP]);
+if (!has('--skip-render')) run('node', ['tools/render.mjs', '--ep', EP, '--workers', arg('workers', '4'), '--w', RW, '--h', RH, '--out', `build/${EP}/video.mp4`, ...(HD ? ['--chunk', '24', '--crf', '12'] : [])]);
 
 const SIZES = has('--2k') ? (has('--all-sizes') ? [['2K', 2560, 1440], ['1080p', 1920, 1080], ['720p', 1280, 720]] : [['2K', 2560, 1440]]) : [['1080p', 1920, 1080]];
 for (const [label, w, h] of SIZES) {
@@ -31,8 +32,8 @@ for (const [label, w, h] of SIZES) {
     '-map', '0:v', '-map', '1:a', '-map', '2:s',
     '-vf', `scale=${w}:${h}:flags=lanczos`,
     '-c:v', 'libx264', '-preset', 'slow', '-crf', arg('crf', '20'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-    '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-    '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    ...(HD ? [] : ['-af', 'loudnorm=I=-16:TP=-1.5:LRA=11']),
+    '-c:a', 'aac', '-b:a', HD ? '256k' : '192k', '-ar', '48000',
     '-c:s', 'mov_text', '-metadata:s:s:0', 'language=eng',
     '-metadata', `title=${META.title}`,
     '-t', String(duration), out]);

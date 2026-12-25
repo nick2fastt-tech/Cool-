@@ -34,7 +34,8 @@ console.log(`${chunks.length} chunks, ${chunks.length - todo.length} already don
 
 const port = 8300 + Math.floor(Math.random() * 1500);
 const srv = await serve(root, port);
-let done = 0, nextLog = 240;
+const STEP = Math.min(240, CHUNK * 2); // progress lines
+let done = 0, nextLog = STEP;
 const t0 = Date.now();
 const queue = [...todo];
 
@@ -50,14 +51,14 @@ async function worker(id) {
     const [a, b] = c;
     const tmp = chunkFile(c).replace(/\.mp4$/, '.part.mp4');
     const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-      '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', arg('crf', '18'), '-pix_fmt', 'yuv420p', '-r', String(FPS), tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
     for (let f = a; f < b; f++) {
       const d = await page.evaluate((t) => window.renderFrame(t, 0.93), f / FPS);
       const buf = Buffer.from(d.slice(d.indexOf(',') + 1), 'base64');
       if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
       done++;
       if (done >= nextLog) {
-        nextLog += 240;
+        nextLog += STEP;
         const el = (Date.now() - t0) / 1000;
         console.log(`${done}/${total} frames  ${(done / el).toFixed(2)} fps  eta ${((total - done) / (done / el) / 60).toFixed(1)} min`);
       }

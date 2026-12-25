@@ -23,8 +23,9 @@
 </div>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script type="module">
-import { createEpisode } from './src/main.js';
 const params = new URLSearchParams(location.search);
+const { META } = await import(`./episodes/${params.get('ep') || 's1e1-be-ready'}.js`);
+const { createEpisode } = await import(META.engine === 'hd' ? './src/hd/xmas.js' : './src/main.js');
 const W = +(params.get('w') || 1280), H = +(params.get('h') || 720);
 const ep = await createEpisode(W, H, params.get('ep') || 's1e1-be-ready');
 window.episode = ep;
