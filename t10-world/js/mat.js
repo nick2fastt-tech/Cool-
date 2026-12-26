@@ -20,7 +20,7 @@ vec3 rm_(float u,float y,vec3 q,float kd,float far,float sd){ bool hm=kd<.5; flo
   if(ce) a=vec3(.66); else if(fl) a=vec3(.25,.16,.09); else { if(t!=t3.z) s.x-=7.; a=mix(vec3(.55,.50,.42),vec3(.40,.46,.50),fract(id*5.)); a=mix(a,vec3(.14,.11,.09)+.3*h21(floor(s*9.)+c),step(abs(s.x-1.-id),.34)*step(abs(s.y-1.6),.26)); a=mix(a,vec3(.30,.19,.12),step(s.y,.85)*step(abs(s.x-1.9),.75)); } a*=wm; }
  return a*L; }`;
 export const TXU = { uWallA: { value: null }, uWallN: { value: null }, uGA: { value: null } };
-export const U = {
+export const U = { uSee: { value: new THREE.Vector4(0, 0, 0, 0) },
   uDL: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, .01)) }, uDC: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, -2)) }, uDD: { value: Array.from({ length: 8 }, () => new THREE.Vector3(0, -1, 0)) },
   uTime: { value: 0 }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uLampMap: { value: null }, uLampBox: { value: new THREE.Vector4(-1290, -1290, 2400, 2400) }, uLampCol: { value: new THREE.Color(1, .62, .30) }, uLampH: { value: new THREE.Vector2(0, 100) },
   uFogCol: { value: new THREE.Color(.6, .7, .8) }, uFogSun: { value: new THREE.Color(1, .8, .6) }, uFogDen: { value: .00016 }, uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uWind: { value: 1 }, uSeason: { value: 0 }, uShake: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) },

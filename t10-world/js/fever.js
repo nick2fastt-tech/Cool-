@@ -2,7 +2,8 @@
 import { V3, clamp } from './util.js';
 import { poseOf } from './ragdoll.js';
 import { mouthAt } from './bite.js';
-const R = Math.random, S = Math.sin, rr = (a, z) => a + (z - a) * R(), pick = a => a[R() * a.length | 0], st = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hump = (t, a, b, c, d) => st(t, a, b) * (1 - st(t, c, d)), M = V3(), F = V3();
+import { joints } from './guns.js';
+const R = Math.random, S = Math.sin, rr = (a, z) => a + (z - a) * R(), pick = a => a[R() * a.length | 0], st = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hump = (t, a, b, c, d) => st(t, a, b) * (1 - st(t, c, d)), M = V3(), F = V3(), JL = new Float32Array(66);
 const BUSY = new Set(['fall', 'dead', 'getup', 'zombie', 'dying', 'held', 'sick', 'frozen', 'wake']);
 /** what it does on its knees before it dies, one after the other */
 const CHANGE = ['knees', 'fours', 'arch', 'fours', 'arch'], ONCE = new Set(['cough', 'sneeze', 'vomit', 'knees', 'arch']), LOOP = new Set(['sickbelly', 'sickhead', 'fever', 'chill', 'holdL', 'holdR', 'cramp', 'fours']);
@@ -15,7 +16,7 @@ export function skin(G, n) {
 /** healthy again, or something else now: no more shaking */
 export function over(n) { const b = n.body; n.fc = null; n.sa = null; if (b.stir && !n.wk) b.stir = null; b.from = null; b.grip?.(0, 0); if (!b.bite) b.jaw?.(0); }
 /** where the mouth is, and which way it looks */
-function lips(n, p, d) { const b = n.body, q = poseOf(b).q; b.body.updateWorldMatrix(true, false); mouthAt(b, poseOf(b), p); d.set(2 * (q[20] * q[22] + q[23] * q[21]), 2 * (q[21] * q[22] - q[23] * q[20]), 1 - 2 * (q[20] * q[20] + q[21] * q[21])).transformDirection(b.body.matrixWorld); return p; }
+function lips(n, p, d) { const b = n.body; if (!b.mo) { joints(b, JL); d.set(S(n.ry), -.1, Math.cos(n.ry)); return p.set(JL[15], JL[16], JL[17]).addScaledVector(d, .13 * n.s); } const q = poseOf(b).q; b.body.updateWorldMatrix(true, false); mouthAt(b, poseOf(b), p); d.set(2 * (q[20] * q[22] + q[23] * q[21]), 2 * (q[21] * q[22] - q[23] * q[20]), 1 - 2 * (q[20] * q[20] + q[21] * q[21])).transformDirection(b.body.matrixWorld); return p; }
 
 /** it does something for a while */
 export function act(U, n, k) {
