@@ -33,6 +33,8 @@ export class Stage {
     if (o.shot !== false && !o.off) { if (o.shot) this.shot(t0 - (o.pre ?? 0.16), typeof o.shot === 'string' ? { type: o.shot, who } : { who, ...o.shot }); else if (this.auto) this.cover(l, to); }
     return l;
   }
+  // several people shout the same thing, each with their own voice
+  chorus(id, t, list, o = {}) { let e = t; for (const who of list) { const k = `${id}-${who}`, m = this.tm[k] ?? this.tm[id], l = { id: k, who, text: o.text ?? '', mood: 'x', t0: t, t1: t + m.d, words: m.w, loud: m.l }; e = Math.max(e, l.t1); this.voice.push({ id: k, t, who, ...(o.gain ? { gain: o.gain } : {}) }); this.A[who]?.speak(l, { still: true }); } this.L[id] = { id, t0: t, t1: e }; return this.L[id]; }
   // a short shout: only the voice and the mouth, no camera and no gestures
   yell(who, i, t, o = {}) { const id = `ex_${who}_${i}`, text = SHOUTS[who]?.[i] ?? 'Aaah!', m = this.tm[id], dur = m?.d ?? 0.6, l = { id, who, text, mood: 's', t0: t, t1: t + dur, words: m?.w, loud: m?.l }; this.voice.push({ id, t, who, ...(o.fx ? { fx: o.fx } : {}), ...(o.gain ? { gain: o.gain } : {}), ...(o.off ? { off: o.off } : {}) }); const a = this.A[who]; if (a && !o.off) { a.speak(l, { still: true }); if (o.face !== null) a.face(t - 0.08, o.face ?? 'surprised', 5); } return l; }
   // choose a camera for a line the way an editor would: close on the speaker, wider now and then, listeners on long lines
@@ -106,7 +108,7 @@ export class Stage {
     const focusOn = b.ids[0] && this.A[b.ids[0]], hf = s.focus ? (typeof s.focus === 'number' ? null : V3(...s.focus)) : focusOn?.headAt(tj), fd = typeof s.focus === 'number' ? s.focus : hf ? Math.max(0.2, hf.clone().sub(S.pos).dot(F)) : dl; S.focus = fd; const tv = Math.tan(S.fov * D / 2), fgs = [], tr = []; let near = false;
     for (const k in this.A) {
       const a = this.A[k]; if (a.hid?.(tj)) { a.vis = false; a.P.show(false); continue; } const c = a.headAt(tj, -0.55 * a.sc), v = c.clone().sub(S.pos), z = v.dot(F), rr = (a.size ?? 1.05) * a.sc, lx = Math.abs(v.dot(right)), hy = Math.abs(v.clone().addScaledVector(F, -z).addScaledVector(right, -v.dot(right)).length()); const vis = s.show?.includes(k) || (z > -rr && lx < (Math.max(z, 0) * tv * 1.78 + rr) * 1.02 && hy < Math.max(z, 0) * tv + rr) && !s.hide?.includes(k); a.vis = vis; a.P.show(vis); if (!vis) continue; a._c = a.headAt(tj);
-      a.cam = S.pos; a.quick = quick; a.frame(tj, fresh, t); if (a.detail) a.detail(S); const lead = b.ids.includes(k), nr = b.near === k || (z < fd * 0.62 && !lead && (s.nearOK ?? true)), far = !lead && (a.lite && s.type !== 'cam' || z > fd * 1.45 + 0.4); a.P.setLayer(nr ? L.NEAR : far ? L.MID : L.FG); if (nr) near = true; if (!nr && !far) { fgs.push(a); }
+      a.cam = S.pos; a.quick = quick; a.frame(a.wt ? a.wt(tj) : tj, fresh, t); if (a.detail) a.detail(S); const lead = b.ids.includes(k), nr = b.near === k || (z < fd * 0.62 && !lead && (s.nearOK ?? true)), far = !lead && (a.lite && s.type !== 'cam' || z > fd * 1.45 + 0.4); a.P.setLayer(nr ? L.NEAR : far ? L.MID : L.FG); if (nr) near = true; if (!nr && !far) { fgs.push(a); }
     }
     this.S = S; if (near) S.near4 = { blur: s.nearBlur ?? 26 }; const c = V3(); let r = 0; if (fgs.length) { for (const a of fgs) c.addScaledVector(a._c, 1 / fgs.length); for (const a of fgs) r = Math.max(r, a._c.distanceTo(c)); const cl = s.type === 'xcu' || s.type === 'cu' ? 0.62 : s.type === 'mcu' ? 0.8 : s.type === 'med' ? 1.0 : 1.25; S.at = V3(c.x, cl < 1.2 ? c.y - cl * 0.35 : Math.max(0.75, c.y - 0.55), c.z); S.shadow = Math.min(4, r + cl); } else { S.at = S.look.clone(); S.shadow = 2; }
     for (const f of this.upd) f(tj, S, fresh, s); if (s.on) s.on(tj, S, x);
@@ -116,6 +118,17 @@ export class Stage {
   // words drawn over the picture (only the time of day)
   box(t) { if (!this.cards.some((c) => t > c.t && t < c.t + c.d)) return null; const u = this.film.H / 1440, h = Math.ceil(190 * u); return [Math.floor(90 * u), Math.floor(this.film.H - 230 * u), Math.ceil(900 * u), h]; }
   overlay(t) { const x = this.film.x2, W = this.film.W, H = this.film.H, u = H / 1440; for (const c of this.cards) { const k = bump(t, c.t, c.t + c.d, 0.45); if (k <= 0) continue; x.save(); x.globalAlpha = k * 0.95; x.font = `${74 * u}px Bangers`; x.textBaseline = 'alphabetic'; x.letterSpacing = `${5 * u}px`; x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = 22 * u; x.fillStyle = '#fff4dc'; x.fillText(c.text, 128 * u, H - 128 * u); x.restore(); } }
-  end(dur) { this.dur = dur ?? this.T; for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
+  // the last moment before the first picture of the shot that starts at (or right next to) t
+  gap(t, r = 0.1) { let b = null; for (const s of this.shots) if (s.t > 0 && Math.abs(s.t - t) < r && (b === null || Math.abs(s.t - t) < Math.abs(b - t))) b = s.t; return Math.ceil((b ?? t) * 24 - 1e-6) / 24 - 0.0105; }
+  snapJumps() {
+    const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.12 || Math.abs(angle(p[3] - q[3])) > 0.3, cuts = this.shots.map((s) => s.t).filter((t) => t > 0.05);
+    for (const a of Object.values(this.A)) {
+      if (!a.wt) continue; a.warp = null; const w = [], J = [...(a.jumps ?? [])];
+      if (a.flyF || a.airs) for (const c of cuts) { let p = a.placeAt(c - 0.32); for (let t = c - 0.312; t < c + 0.3; t += 0.008) { const q = a.placeAt(t); if (far(p, q)) { let x = t - 0.008, y = t; for (let i = 0; i < 9; i++) { const m = (x + y) / 2; if (far(a.placeAt(x), a.placeAt(m))) y = m; else x = m; } if (!J.some((j) => Math.abs(j - y) < 0.004)) J.push(y); } p = q; } }
+      for (const tj of J) { if (!far(a.placeAt(tj - 3e-4), a.placeAt(tj + 3e-4))) continue; const g = this.gap(tj, 0.32), z = tj + 0.06; if (g > tj) w.push([tj, g, tj - 3e-4]); if (g < z) w.push([g, z, z]); } a.warp = w.length ? w : null;
+      for (const o of a.offs ?? []) { if (o[0] > 0.02) o[0] = this.gap(o[0], 0.16); if (o[1] < 1e4 && o[1] > 0.02) o[1] = this.gap(o[1], 0.16); }
+    }
+  }
+  end(dur) { this.dur = dur ?? this.T; this.snapJumps(); for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
 }
 export { Actor, L, setL, V3, angle, bump, spring, clamp, lerp, smoothstep, rng };

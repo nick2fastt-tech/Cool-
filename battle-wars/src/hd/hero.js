@@ -75,10 +75,10 @@ const tmp = { a: V3(), b: V3(), c: V3(), d: V3(), e: V3(), m: new THREE.Matrix4(
 const basis = (X, Y, Z, q) => q.setFromRotationMatrix(tmp.m.makeBasis(X, Y, Z));
 
 export class Hero {
-  constructor(id, cfg = HDCAST[id], mkBody = buildBody, mkHead = buildHead) {
+  constructor(id, cfg = HDCAST[id], mkBody = buildBody, mkHead = buildHead) { this.eyeWide = cfg.eyeWide;
     this.id = id; this.cfg = { ...cfg }; this.b = mkBody(this.cfg); this.h = mkHead(this.b.J.headC, this.cfg); this.root = this.b.root; this.root.name = id; this.sc = this.cfg.scale;
     this.blinks = []; this.takes = []; this.take(-99); this.vol = new Float64Array(NAMES.length); this.cam = V3(0, 1.5, 3); this.seed = this.cfg.seed; this.out = {};
-    const R = rng(this.seed * 3); for (let t = 0.7 + R() * 2; t < 90; t += 1.7 + R() * 2.6) { this.blinks.push(t); if (R() < 0.16) this.blinks.push(t + 0.26); }
+    const R = rng(this.seed * 3); for (let t = 0.7 + R() * 2; t < 280; t += 1.7 + R() * 2.6) { this.blinks.push(t); if (R() < 0.16) this.blinks.push(t + 0.26); }
   }
   // ---- authoring
   // a take is one continuous performance; every camera cut can start a fresh one
@@ -148,7 +148,7 @@ export class Hero {
     const talk = clamp(sum * 1.4), on = Math.max(0, ...this.lines.map((q) => bump(t, q.t0 - 0.05, q.t1 + 0.12, 0.12))), k = talk * on; if (sum > 1e-4) { w /= sum; u /= sum; l /= sum; pk /= sum; tg /= sum; }
     const smile = f[7], op = f[10] * (1 - k), by = 0.035 * stress * on; const sacY = 0.018 * (hash(Math.floor(t * 1.4 + this.seed)) - 0.5) , sacP = 0.014 * (hash(Math.floor(t * 1.4 + this.seed) + 50) - 0.5), G = this.gaze ?? { y: 0, p: 0, verge: 0 };
     const up = f[0] + 2.5 * stress * on - clamp(G.p, -0.3, 0.38) * 26, lo = f[1] - clamp(G.p, 0, 0.35) * 14;
-    return { up: [0, 1].map(() => lerp(up, f[1] * 0.72, bl)), lo: [0, 1].map(() => lerp(lo, f[1] * 0.72 - 0.5, bl)), gy: G.y + sacY, gp: G.p + sacP, verge: G.verge, browY: [f[2] + by - bl * 0.02, f[3] + by - bl * 0.02], browT: [f[4], f[5]], cheek: f[6] * (1 - 0.25 * k), lidTilt: f[11],
+    const wd = this.eyeWide ?? 1; return { up: [0, 1].map(() => lerp(up > 0 ? up * wd : up, f[1] * 0.72, bl)), lo: [0, 1].map(() => lerp(up > 0 ? lo * (0.4 + 0.6 * wd) : lo, f[1] * 0.72 - 0.5, bl)), gy: G.y + sacY, gp: G.p + sacP, verge: G.verge, browY: [f[2] + by - bl * 0.02, f[3] + by - bl * 0.02], browT: [f[4], f[5]], cheek: f[6] * (1 - 0.25 * k), lidTilt: f[11],
       mouth: { w: lerp(f[8], w + (f[8] - 0.24) * 0.75, k), up: u * k + op * 0.55, lo: l * k + op, sm: smile * (1 - 0.35 * k * clamp(l * 6)), sk: f[9], pk: pk * k, tg: tg * k, press: 0 } };
   }
   // hair, scarf and hat trail behind the body: a damped spring driven by the last 0.8 s of motion

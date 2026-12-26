@@ -5,6 +5,7 @@ import { prop, layer, rbox, ball } from './setb.js';
 import { plain, surface } from './mats.js';
 import * as Pr from './props.js';
 import { rng, clamp, lerp, smoothstep, hash } from '../util.js';
+import { merge } from '../hd/geo.js';
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), P = Math.PI, S = Math.sin, C = Math.cos;
 const E = new THREE.Euler(), M = new THREE.Matrix4(), SC = V3(), Q0 = new THREE.Quaternion(), DOWN = V3(0, -90, 0);
 export class Swarm {
@@ -25,6 +26,13 @@ export const SOCKS = [0xd0202c, 0xf4f0e8, 0x2a62d8, 0x3aa050, 0xe8a020, 0x7a3aa8
 export const socks = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.sock(), surface('weave', { color: 0xffffff, size: 0.18, s: 8 })]]), n, { cols: SOCKS, ...o });
 export const cans = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.can(), plain(0xffffff, { rough: 0.25, metal: 0.55, coat: 0.6 })]]), n, { cols: [0xe02030, 0x3a72e8, 0x3aaa5a, 0xf8b030], ...o });
 export const wads = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.wad(), plain(0xf4f0e4, { rough: 0.95 })]]), n, { cast: false, ...o });
+// lumps of space slime: a ball in the air and a splat where it lands
+export const GOO = [0x8aff2a, 0xb45aff, 0xff5ac0, 0x3af0c0];
+export const goos = (film, n, o = {}) => new Swarm(film, mats(() => [[ball(0.085, 20, 14), plain(0xffffff, { rough: 0.08, coat: 1, glow: 0.35, glowC: 0x60ff40 })]]), n, { cols: GOO, seed: 5, ...o });
+export const splats = (film, n, o = {}) => new Swarm(film, mats(() => { const l = [], R = rng(9), add = (x, y, r, z = 0.35) => { const g = new THREE.SphereGeometry(r, 18, 12); g.scale(1, 1, z); g.translate(x, y, 0); l.push(g); }; add(0, 0, 0.13, 0.32); for (let i = 0; i < 9; i++) { const a = i * 0.7 + R() * 0.4, d = 0.11 + R() * 0.07; add(C(a) * d, S(a) * d, 0.022 + R() * 0.035, 0.5); } for (const [x, h] of [[-0.05, 0.12], [0.04, 0.17], [0.09, 0.09]]) { const g = new THREE.SphereGeometry(0.024, 14, 10); g.scale(1, h / 0.03, 0.8); g.translate(x, -0.1 - h * 0.5, 0.01); l.push(g); } return [[merge(l), plain(0xffffff, { rough: 0.08, coat: 1, glow: 0.3, glowC: 0x60ff40 })]]; }), n, { cols: GOO, seed: 5, ...o });
+// small flat ice crystals that creep over a floor, and gifts that can burst apart
+export const frosts = (film, n, o = {}) => new Swarm(film, mats(() => { const g = new THREE.OctahedronGeometry(0.1, 0); g.scale(1, 0.1, 0.24); return [[g.toNonIndexed(), plain(0xcfeaff, { rough: 0.12, coat: 1, glow: 0.12, glowC: 0x6ab0ff })]]; }), n, { cols: [0xd8f0ff, 0xb4dcff, 0xf4fbff], ...o });
+export const gifts = (film, n, o = {}) => new Swarm(film, mats(() => { const b = rbox(0.34, 0.26, 0.34, 0.008, 0.2), r1 = rbox(0.05, 0.266, 0.346, 0.004, 0.2), r2 = rbox(0.346, 0.266, 0.05, 0.004, 0.2); const bows = [-1, 1].map((q) => { const t = new THREE.TorusGeometry(0.05, 0.016, 8, 20); t.scale(1, 0.62, 1); t.rotateZ(q * 0.45); t.translate(q * 0.05, 0.16, 0); return t; }); return [[b, plain(0xffffff, { rough: 0.32, coat: 0.7 })], [merge([r1, r2, ...bows]), plain(0xffd060, { rough: 0.25, metal: 0.35, coat: 0.8 })]]; }), n, { cols: [0xc01822, 0x1c7a3c, 0x2456c0, 0x6a2a9a, 0xe88a1a], ...o });
 export const balls = (film, n, o = {}) => new Swarm(film, mats(() => [[ball(0.078, 16, 12), plain(0xffffff, { rough: 0.3, coat: 0.6 })]]), n, { cols: [0xe02838, 0x2a7af0, 0x30c050, 0xffc020, 0xff70c0], ...o });
 export const boxes = (film, n, o = {}) => new Swarm(film, mats(() => { const g = rbox(0.38, 0.045, 0.38, 0.003, 0.2), t = new THREE.PlaneGeometry(0.374, 0.374); g.translate(0, 0.0225, 0); t.rotateX(-P / 2); t.translate(0, 0.0464, 0); return [[g, surface('card', { color: 0xc89a66, size: 0.5 })], [t, Pr.pizzaTop()]]; }), n, o);
 export const rags = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.rag(), surface('weave', { color: 0xffffff, size: 0.2, s: 8, sheen: 0x282828 })]]), n, { cols: [0x2a62d8, 0xc8402c, 0xe8e0d0, 0x3a9a5a, 0xe0a030, 0x7a3aa8, 0x6a6a78], ...o });
