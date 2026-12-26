@@ -55,6 +55,7 @@ const FACE = {
   asleep:    [-15, -21, -0.01, -0.01, -0.06, -0.06, 0.1, 0.02, 0.19, 0, 0.012, 0],
   sleepy:    [9, -19, 0.02, -0.02, 0.05, 0.05, 0.1, -0.03, 0.21, 0.01, 0, 3],
   warm:      [31, -17, 0.03, 0.03, -0.1, -0.1, 0.65, 0.095, 0.27, 0, 0, 0],
+  bliss:     [-15, -21, 0.03, 0.03, -0.12, -0.12, 0.85, 0.105, 0.275, 0, 0, 0],
 };
 const VIS = { // width, up, low, pucker, tongue
   a: [0.25, 0.042, 0.165, 0, 0], e: [0.275, 0.04, 0.1, 0, 0.1], i: [0.29, 0.036, 0.07, 0, 0.2], o: [0.165, 0.055, 0.135, 0.6, 0], u: [0.12, 0.03, 0.055, 1, 0], m: [0.235, 0, 0, 0, 0], f: [0.24, 0.032, 0.006, 0, 0], l: [0.245, 0.034, 0.075, 0, 1], t: [0.25, 0.032, 0.042, 0, 0.5], s: [0.262, 0.034, 0.03, 0, 0], h: [0.18, 0.045, 0.045, 0.5, 0], k: [0.24, 0.032, 0.07, 0, 0], _: [0.24, 0, 0, 0, 0],
@@ -85,7 +86,7 @@ export class Hero {
   take(t0, at = [0, 0, 0, 0]) { const k = { t0, keys: [{ t: -99, v: writePose(new Float64Array(NAMES.length), POSE.idle), f: 2, z: 0.6 }], faces: [{ t: -99, v: FACE.neutral, f: 4 }], looks: [{ t: -99, fn: () => this.cam, w: 1 }], places: [{ t: -99, p: at, f: 1.5, z: 1 }], layers: [], lines: [], vis: [], hops: [] }; this.takes.push(k); Object.assign(this, k); return this; }
   pose(t, p, o = {}) { const last = this.keys[this.keys.length - 1]; this.keys.push({ t, v: writePose(Float64Array.from(last.v), typeof p === 'string' ? POSE[p] : p), f: o.f ?? 2.1, z: o.z ?? 0.62 }); return this; }
   face(t, name, f = 5) { this.faces.push({ t, v: FACE[name], f }); return this; }
-  look(t, target, w = 1, o = {}) { const fn = target === 'cam' ? () => this.cam : typeof target === 'function' ? target : () => target; this.looks.push({ t, fn, w, f: o.f ?? 1.9 }); if (!o.noBlink) this.blinks.push(t - 0.02); return this; }
+  look(t, target, w = 1, o = {}) { if (target == null) { w = 0; target = this.looks[this.looks.length - 1]?.fn ?? V3(0, 1.4, 60); o = { noBlink: true, ...o }; } const fn = target === 'cam' ? () => this.cam : typeof target === 'function' ? target : () => target; this.looks.push({ t, fn, w, f: o.f ?? 1.9 }); if (!o.noBlink) { const q = Math.sin(this.seed * 12.9 + t * 78.2) * 43758.5, b = t - 0.02 + 0.13 * (q - Math.floor(q)); this.blinks.push(b); (this.lookBlink ??= new Map()).set(b, t); } return this; }
   place(t, x, y, z, yaw = 0, o = {}) { this.places.push({ t, p: [x, y, z, yaw], f: o.f ?? 1.5, z: o.z ?? 1 }); return this; }
   hop(t, h, dur, tuck = 0.5) { this.hops.push({ t, h, dur, tuck }); return this; }
   layer(fn) { this.layers.push(fn); return this; }

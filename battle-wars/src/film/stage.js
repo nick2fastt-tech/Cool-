@@ -131,6 +131,6 @@ export class Stage {
       for (const o of a.offs ?? []) { if (o[0] > 0.02) o[0] = this.gap(o[0], 0.16); if (o[1] < 1e4 && o[1] > 0.02) o[1] = this.gap(o[1], 0.16); }
     }
   }
-  end(dur) { this.dur = dur ?? this.T; for (const s of this.shots) { const k = Math.round(s.t * 24); if (k > 0 && Math.abs(s.t * 24 - k) < 2e-3) s.t = (k - 1e-3) / 24; } this.snapJumps(); for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
+  end(dur) { this.dur = dur ?? this.T; for (const s of this.shots) { const k = Math.round(s.t * 24); if (k > 0 && Math.abs(s.t * 24 - k) < 2e-3) s.t = (k - 1e-3) / 24; } for (const a of Object.values(this.A)) if (a.lookBlink) a.blinks = a.blinks.filter((b) => { const q = a.lookBlink.get(b); return q == null || (q > 0 && !this.shots.some((s) => Math.abs(s.t - q) < 0.08)); }); this.snapJumps(); for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
 }
 export { Actor, L, setL, V3, angle, bump, spring, clamp, lerp, smoothstep, rng };
