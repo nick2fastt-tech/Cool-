@@ -17,7 +17,7 @@ export class Hands {
   constructor(G) { this.G = G; this.t = 0; this.it = null; this.ci = 0; this.ct = 0; this.busy = 0; this.queue = 0; this.spots = []; this.ctx = null; this.n = 0; this.mel = 0; }
   // ------------------------------------------------------------ the button
   press(on) {
-    const G = this.G, P = G.player, A = G.guns; G.audio?.start?.(); this.down = on; if (P.rail) return; if (P.car) { if (on) this.honk(); return; } if (!on) { A.trigger(false); return; } if (P.rag || P.down > 0) return; if (P.climb) return;
+    const G = this.G, P = G.player, A = G.guns; G.audio?.start?.(); this.down = on; if (P.rail) return; if (P.car) { if (on) this.honk(); return; } if (!on) { A.trigger(false); return; } if (P.grab) { if (A.cur) A.trigger(true); G.undead.tap(); return; } if (P.rag || P.down > 0) return; if (P.climb) return;
     if (A.cur) { A.trigger(true); return; } if (this.it) { this.useHeld(); return; } if (P.seat?.press) { P.seat.press(); return; } const c = P.seat ? null : this.ctx = this.find(); if (c) { this.hit = 0; c.go(); this.fresh = 0; return; } if (P.seat) { P.stand(); return; } this.fight();
   }
   /** the other hand button: things in reach while the hands are full */

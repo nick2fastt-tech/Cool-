@@ -123,5 +123,17 @@ export function nibble(b, Q, px, py, pz) {
   }
   for (const i of [1, 2, 3, 4, 5, 7, 8, 11, 12]) { q3[0] = N[i * 4]; q3[1] = N[i * 4 + 1]; q3[2] = N[i * 4 + 2]; q3[3] = N[i * 4 + 3]; slerpTo(Q, i * 4, Q, i * 4, q3, w); }
 }
+/** somebody pulls at the arms: the wrist goes to a point and the shoulder comes along. b.haul = { l, r: [x, y, z (inside the body's own space), how much] or null, go(b) } */
+export function haul(b, Q, px, py, pz) {
+  const t = b.haul, of = b.of, par = b.H.par; if (!(t.l?.[3] > .01) && !(t.r?.[3] > .01)) return; N.set(Q); P[0] = px; P[1] = py; P[2] = pz; for (let i = 0; i < 4; i++) G[i] = Q[i];
+  const fk = i => { const p = par[i], g = p * 4, u = p * 3, k = i * 3; mul(G, i * 4, G, g, N, i * 4); rot(t0, G, g, of[k], of[k + 1], of[k + 2]); P[k] = P[u] + t0[0]; P[k + 1] = P[u + 1] + t0[1]; P[k + 2] = P[u + 2] + t0[2]; }; for (let i = 1; i < 4; i++) fk(i);
+  for (const [T, c, u, l, h, sd] of [[t.l, 6, 7, 8, 9, 1], [t.r, 10, 11, 12, 13, -1]]) {
+    if (!T || !(T[3] > .01)) continue; const w = Math.min(1, T[3]); fk(c); const a0 = [of[l * 3], of[l * 3 + 1], of[l * 3 + 2]], b0 = [of[h * 3], of[h * 3 + 1], of[h * 3 + 2]];
+    { const s = [T[0] - P[c * 3], T[1] - P[c * 3 + 1], T[2] - P[c * 3 + 2]], a = unit(rot(t1, G, c * 4, of[u * 3], of[u * 3 + 1], of[u * 3 + 2])), x = cross(a, unit(s)), L = Math.hypot(x[0], x[1], x[2]); if (L > 1e-4) { axis(q0, x[0] / L, x[1] / L, x[2] / L, Math.min(.36, Math.atan2(L, dot(a, unit(s)))) * w); mul(q2, 0, q0, 0, G, c * 4); inv(q1, G, par[c] * 4); mul(N, c * 4, q1, 0, q2, 0); fk(c); } } fk(u);
+    const s = [P[u * 3], P[u * 3 + 1], P[u * 3 + 2]], L1 = Math.hypot(...a0), L2 = Math.hypot(...b0), D = sub(T, s), d = clamp(Math.hypot(D[0], D[1], D[2]), Math.abs(L1 - L2) + .06, L1 + L2 - .003), n = unit(D); rot(AX, G, 12, sd * .15, -1, -.6); const pd = dot(AX, n), pp = unit([AX[0] - n[0] * pd, AX[1] - n[1] * pd, AX[2] - n[2] * pd]), a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), H = Math.sqrt(Math.max(1e-5, L1 * L1 - a * a)), K = [n[0] * a + pp[0] * H, n[1] * a + pp[1] * H, n[2] * a + pp[2] * H], E = [n[0] * d - K[0], n[1] * d - K[1], n[2] * d - K[2]];
+    rot(t1, G, c * 4, a0[0], a0[1], a0[2]); mul(q2, 0, turn(q0, unit(t1), unit(K)), 0, G, c * 4); inv(q1, G, c * 4); mul(q3, 0, q1, 0, q2, 0); slerpTo(N, u * 4, Q, u * 4, q3, w); fk(u); fk(l); rot(t1, G, u * 4, b0[0], b0[1], b0[2]); mul(q2, 0, turn(q0, unit(t1), unit(E)), 0, G, u * 4); inv(q1, G, u * 4); mul(q3, 0, q1, 0, q2, 0); slerpTo(N, l * 4, Q, l * 4, q3, w);
+    for (const i of [c, u, l]) for (let k = i * 4; k < i * 4 + 4; k++) Q[k] = N[k];
+  }
+}
 /** o = a on the way to b */
 function slerpTo(o, oi, a, ai, b, k) { const d = a[ai] * b[0] + a[ai + 1] * b[1] + a[ai + 2] * b[2] + a[ai + 3] * b[3] < 0 ? -k : k, j = 1 - k, x = a[ai] * j + b[0] * d, y = a[ai + 1] * j + b[1] * d, z = a[ai + 2] * j + b[2] * d, w = a[ai + 3] * j + b[3] * d, l = 1 / (Math.sqrt(x * x + y * y + z * z + w * w) || 1); o[oi] = x * l; o[oi + 1] = y * l; o[oi + 2] = z * l; o[oi + 3] = w * l; }

@@ -6,7 +6,7 @@ const R = Math.random, S = Math.sin, abs = Math.abs, st = (x, a, b) => { const k
 
 /** eyes: closed for whoever is dead or sleeps, everybody else blinks now and then. shut: 0 .. 1, near: close enough to see a blink */
 export function eyelids(n, b, dt, shut, near) {
-  if (b.t.cr) return; let w = shut; if (!shut && near) { n.bl = (n.bl ?? R() * 4) - dt; if (n.bl < .13) { w = 1; if (n.bl < 0) n.bl = R() < .15 ? .4 : 2 + R() * 4.5; } } const v = b.lda || 0, s = dt * (shut ? 1.6 : 11), x = v < w ? Math.min(w, v + s) : Math.max(w, v - s); if (x !== v) b.lid(x);
+  if (b.t.cr || b.pain) return; let w = shut; if (!shut && near) { n.bl = (n.bl ?? R() * 4) - dt; if (n.bl < .13) { w = 1; if (n.bl < 0) n.bl = R() < .15 ? .4 : 2 + R() * 4.5; } } const v = b.lda || 0, s = dt * (shut ? 1.6 : 11), x = v < w ? Math.min(w, v + s) : Math.max(w, v - s); if (x !== v) b.lid(x);
 }
 
 /** every way: up (second it starts to get up), run(t, s, w): fills in the shaking body s, gives back [eyelids, mouth], speed(k, t): how fast it gets up, k 0 .. 1, cry: [second, sound] */
