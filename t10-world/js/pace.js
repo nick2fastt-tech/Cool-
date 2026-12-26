@@ -1,8 +1,8 @@
 // Keeps every frame on time. Watches how long frames really take and trades sharpness, distance and crowd size before anything can stutter.
 import { clamp } from './util.js';
 export const LEVELS = [ // sharpness, detail distance, people, cars, how far the town reaches
-  { res: .66, lod: .50, people: 5, cars: 3, far: .5 }, { res: .8, lod: .62, people: 7, cars: 4, far: .62 }, { res: .95, lod: .74, people: 9, cars: 5, far: .75 }, { res: 1.1, lod: .86, people: 11, cars: 6, far: .88 },
-  { res: 1.28, lod: 1, people: 13, cars: 7, far: 1 }, { res: 1.5, lod: 1, people: 14, cars: 8, far: 1 }, { res: 1.75, lod: 1.1, people: 15, cars: 9, far: 1 }, { res: 2, lod: 1.2, people: 16, cars: 10, far: 1 }];
+  { res: .66, lod: .50, people: 5, cars: 7, far: .5 }, { res: .8, lod: .62, people: 7, cars: 8, far: .62 }, { res: .95, lod: .74, people: 9, cars: 9, far: .75 }, { res: 1.1, lod: .86, people: 11, cars: 9, far: .88 },
+  { res: 1.28, lod: 1, people: 13, cars: 10, far: 1 }, { res: 1.5, lod: 1, people: 14, cars: 10, far: 1 }, { res: 1.75, lod: 1.1, people: 15, cars: 11, far: 1 }, { res: 2, lod: 1.2, people: 16, cars: 12, far: 1 }];
 const mem = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
 /** a first guess from the name of the graphics chip */
 export function guess(gl) {
