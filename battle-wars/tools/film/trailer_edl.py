@@ -17,7 +17,7 @@ SHOTS = [
     (PULSE[9], 'robot', 13.50, dict(f=.6)), (PULSE[10], 'robot', 18.35, dict(f=.8, sh=6)), (PULSE[11], 'robot', 32.45, dict(f=.7, fl=.3, sh=10)), (PULSE[12], 'robot', 26.45, dict(f=.5, fl=.3)),
     (77.62, 'chase', 40.02, dict(v=1, f=.5)), (79.08, 'chase', 41.60, dict(v=1, f=.6)),
     # everything at once
-    (HIT[4], 'chase', 45.30, dict(f=.8, fl=.8, sh=22, z=(1.06, 1.02))), (81.20, 'chase', 46.95, dict(f=.7)), (81.85, 'throne', 72.85, dict(f=.7)), (82.35, 'fight1', 32.40, dict(f=.7)), (82.85, 'throne', 18.50, dict(f=.7, fl=.1)), (83.35, 'fight1', 16.80, dict(f=.7)), (83.85, 'robot', 36.45, dict(f=.7)), (84.35, 'fight1', 13.60, dict(f=.7)), (84.85, 'throne', 84.72, dict(v=1, f=.7)),
+    (HIT[4], 'chase', 45.30, dict(f=.8, fl=.8, sh=22, z=(1.06, 1.02))), (81.20, 'chase', 46.95, dict(f=.7)), (81.85, 'throne', 72.85, dict(f=.7)), (82.35, 'fight1', 32.40, dict(f=.7)), (82.85, 'throne', 18.50, dict(f=.7, fl=.1)), (83.35, 'fight1', 16.80, dict(f=.7)), (83.85, 'robot', 36.45, dict(f=.7)), (84.35, 'robot', 20.85, dict(f=.7, fl=.12)), (84.85, 'throne', 84.72, dict(v=1, f=.7)),
     (HIT[5], 'sky', 99.90, dict(f=.8, fl=1.0)), (94.20, None, 0, {}), (94.50, 'mall2', 4.35, dict(v=1, f=.9)), (102.45, 'card', 0, {})]
 # voices that speak over other pictures: start, scene, from, to
 OVER = [(38.75, 'clean', 104.40, 109.60), (52.72, 'fight1', 86.03, 88.13), (59.22, 'fight1', 90.90, 93.85), (74.42, 'robot', 13.22, 14.90)]
