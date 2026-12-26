@@ -86,7 +86,7 @@ function eyeTex(cfg) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const x = c.getContext('2d');
   const row = (deg) => Math.sqrt(deg / 180) * 1024, R = rng(cfg.seed * 13 + 1);
   x.fillStyle = cfg.eyeWhite ?? '#f6f2ee'; x.fillRect(0, 0, 1024, 1024);
-  let g = x.createLinearGradient(0, row(34), 0, row(95)); g.addColorStop(0, 'rgba(255,255,255,0.7)'); g.addColorStop(0.55, 'rgba(240,226,220,0.1)'); g.addColorStop(1, 'rgba(214,150,140,0.55)'); x.fillStyle = g; x.fillRect(0, 0, 1024, 1024);
+  let g = x.createLinearGradient(0, row(34), 0, row(95)); g.addColorStop(0, 'rgba(255,255,255,0.7)'); g.addColorStop(0.55, 'rgba(240,226,220,0.1)'); g.addColorStop(1, 'rgba(214,150,140,0.55)'); x.fillStyle = g; if (!cfg.eyeFlat) x.fillRect(0, 0, 1024, 1024);
   const pin = cfg.pupil ?? 13.5, ir = cfg.iris ?? 33;
   g = x.createLinearGradient(0, row(pin), 0, row(ir)); g.addColorStop(0, css(cfg.eyeColor, 0.75)); g.addColorStop(0.25, css(cfg.eyeColor, 1.5)); g.addColorStop(0.62, css(cfg.eyeColor, 1.1)); g.addColorStop(1, css(cfg.eyeColor, 0.4)); x.fillStyle = g; x.fillRect(0, 0, 1024, row(ir));
   for (let i = 0; i < 520; i++) { const u = R() * 1024, a = pin + R() * 7, b = a + 6 + R() * (ir - a - 6); x.globalAlpha = 0.16 + 0.32 * R(); x.strokeStyle = R() > 0.45 ? css(cfg.eyeColor, 2.4) : css(cfg.eyeColor, 0.35); x.lineWidth = 1 + R() * 3; x.beginPath(); x.moveTo(u, row(a)); x.quadraticCurveTo(u + (R() - 0.5) * 16, row((a + b) / 2), u + (R() - 0.5) * 12, row(b)); x.stroke(); }
@@ -119,7 +119,7 @@ function buildEye(head, F, cfg, s, skin, hairM) {
   const sock = grp(head, s * F.EX, F.EY, ez); sock.rotation.y = s * 0.15;
   const geo = new THREE.SphereGeometry(re, 48, 40); geo.rotateX(P / 2);
   const uvs = geo.attributes.uv; for (let i = 0; i < uvs.count; i++) uvs.setY(i, 1 - Math.sqrt(1 - uvs.getY(i)));
-  const ballM = new THREE.MeshPhysicalMaterial({ map: eyeTex(cfg), roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.7 }); ballM.emissive = new THREE.Color(0xffffff); ballM.emissiveMap = ballM.map; ballM.emissiveIntensity = 0.16;
+  const ballM = new THREE.MeshPhysicalMaterial({ map: eyeTex(cfg), roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.7 }); ballM.emissive = new THREE.Color(0xffffff); ballM.emissiveMap = ballM.map; ballM.emissiveIntensity = cfg.eyeGlow ?? 0.16;
   const ball = grp(sock); mk(geo, ballM, ball);
   const cat = (dx, dy, r, a) => { const d = V3(dx, dy, Math.sqrt(1 - dx * dx - dy * dy)); const m = mk(new THREE.CircleGeometry(re * r, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(a, a, a * 1.02), transparent: true, opacity: 0.96, depthWrite: false }), sock, d.clone().multiplyScalar(re * 1.022).toArray(), [0, 0, 0], [1, 1.25, 1], false); m.lookAt(d.multiplyScalar(10)); return m; };
   const spark = grp(sock); for (const m of [cat(-0.2, 0.25, 0.135, 1.7), cat(0.2, -0.2, 0.06, 0.9)]) spark.add(m);
@@ -181,11 +181,11 @@ function buildMouth(head, F, cfg) {
   const upL = dynGrid(34, 10, lipM), loL = dynGrid(34, 10, lipM); head.add(upL, loL); upL.receiveShadow = loL.receiveShadow = false;
   const zM = F.faceZ(0, YC);
   const bag = mk(new THREE.SphereGeometry(1, 28, 20), new THREE.MeshBasicMaterial({ color: 0x24060a, side: THREE.BackSide }), head, [0, YC - 0.06, zM - 0.36], [0, 0, 0], [0.36, 0.42, 0.35], false);
-  const toothM = new THREE.MeshPhysicalMaterial({ color: 0xfaf6ee, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.1 });
+  const toothM = new THREE.MeshPhysicalMaterial({ color: cfg.tooth ?? 0xfaf6ee, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.1 }); if (cfg.toothGlow) { toothM.emissive = new THREE.Color(cfg.tooth ?? 0xffffff); toothM.emissiveIntensity = cfg.toothGlow; }
   const arch = (hgt, n, up) => { // a row of rounded teeth on an arch
     const list = [];
     for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * P * 0.94, w = 0.3 * P * 0.94 / n * (Math.abs(i - (n - 1) / 2) < 1 ? 1.06 : 0.97); const h = hgt * (Math.abs(i - (n - 1) / 2) < 1 ? 1.08 : 1 - 0.12 * Math.abs(S(a)));
-      const g = loft([{ y: 0, rx: w * 0.49, rz: 0.035, n: 4 }, { y: -h * 0.4, rx: w * 0.5, rz: 0.036, n: 4.5 }, { y: -h * 0.85, rx: w * 0.48, rz: 0.03, n: 4 }, { y: -h, rx: w * 0.38, rz: 0.016, n: 3 }], { seg: 16, rows: 8 }); if (!up) g.scale(1, -1, 1);
+      const g = loft(cfg.fangs ? [{ y: 0, rx: w * 0.5, rz: 0.035, n: 3 }, { y: -h * 0.45, rx: w * 0.4, rz: 0.03, n: 2.4 }, { y: -h * (i % 3 === 1 ? 1.7 : 1.15), rx: 0.004, rz: 0.004 }] : [{ y: 0, rx: w * 0.49, rz: 0.035, n: 4 }, { y: -h * 0.4, rx: w * 0.5, rz: 0.036, n: 4.5 }, { y: -h * 0.85, rx: w * 0.48, rz: 0.03, n: 4 }, { y: -h, rx: w * 0.38, rz: 0.016, n: 3 }], { seg: 16, rows: 8 }); if (!up) g.scale(1, -1, 1);
       if (!up) { const ix = g.index.array; for (let k = 0; k < ix.length; k += 3) { const t = ix[k]; ix[k] = ix[k + 1]; ix[k + 1] = t; } g.computeVertexNormals(); }
       g.rotateY(a); g.translate(0.3 * S(a), 0, 0.27 * C(a)); list.push(g); }
     return merge(list);

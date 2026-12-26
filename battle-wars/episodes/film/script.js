@@ -403,6 +403,29 @@ export const SCRIPT = {
     ['po4', 'greg', 'Now you have a sponge.', 'n'],
     ['po5', 'greg', 'Who threw that?', 'n'],
   ],
+  // ---- After the credits: home, and an uninvited guest
+  home: [
+    ['ho1', 'santa', 'Ho ho ho! Home at last! Every present delivered, and everybody safe.', 'l'],
+    ['ho2', 'pip', 'Welcome home, Santa! We missed you!', 'x'],
+    ['ho3', 'juniper', 'One night, one whole world. And not a single goose.', 'n'],
+    ['ho4', 'santa', 'Thank you, my friends. Everyone is home, and everyone is fine. Now that is what I call Christmas.', 'g'],
+    ['ho5', 'juniper', 'So what happens now, boss? Do we sleep until next December?', 'n'],
+    ['ho6', 'santa', "Sleep? Oh, no, no, no! Next comes New Year's Eve! Fireworks! Music! The biggest countdown in the whole world!", 'l'],
+    ['ho7', 'pip', 'Can we stay up until midnight?', 'x'],
+    ['ho8', 'santa', 'You may stay up until one! And when the clock strikes twelve, I have a very special surprise. We are all going to...', 'g'],
+    ['ho9', 'juniper', 'Everybody, get behind me!', 's'],
+    ['ho10', 'soul', "There isn't gonna be no New Year's Eve. Or New Year's.", 'm'],
+    ['ho11', 'santa', 'Soul Stealer? What happened to you?', 'u'],
+    ['ho12', 'soul', "It's gonna be MY fun now.", 'm'],
+    ['ho13', 'soul', 'Take them. Take them ALL!', 'r'],
+    ['ho14', 'pip', 'Santa! Help!', 's'],
+    ['ho15', 'santa', 'Juniper! Tell the heroes!', 'u'],
+    ['ho16', 'juniper', 'Santa! No!', 's'],
+    ['ho17', 'soul', 'Ha ha ha ha ha ha!', 'r'],
+  ],
+  signal: [
+    ['si1', 'juniper', "Battle Wars headquarters, come in! It's Juniper! He took Santa! AGAIN!", 's'],
+  ],
 };
 export const words = () => Object.values(SCRIPT).flat().reduce((s, l) => s + l[2].split(/\s+/).length, 0);
 // short shouts for fights and surprises: st.yell(who, number, time)

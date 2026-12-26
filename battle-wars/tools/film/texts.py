@@ -1,8 +1,8 @@
 """Subtitles (.srt) and the YouTube text, with the right times: python3 tools/film/texts.py"""
 import json, os, textwrap
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{R}/build/film/cues/'; NAME = 'Battle_Wars_The_Longest_Christmas_Eve'
-ORDER = 'op1 op2 op3 op4 sky hq1 mall1 dusk clean blip mall2 fight1 low flight lair chase robot throne free deliver morning credits post'.split()
-WHO = dict(aaron='Aaron', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Kid', everyone='Everyone')
+ORDER = 'op1 op2 op3 op4 sky hq1 mall1 dusk clean blip mall2 fight1 low flight lair chase robot throne free deliver morning credits post base city home signal'.split()
+WHO = dict(aaron='Aaron', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Kid', soul='Soul Stealer', pip='Pip the elf', everyone='Everyone')
 j = {s: json.load(open(C + s + '.json')) for s in ORDER if s != 'credits'}; at = {}; t = 0
 for s in ORDER: at[s] = t / 24; t += j[s]['frames'] if s != 'credits' else round(json.load(open(f'{R}/build/film/credits.json')).get('dur', 390.0) * 24)
 tc = lambda x: '%02d:%02d:%02d,%03d' % (x // 3600, x // 60 % 60, x % 60, round(x * 1000) % 1000); mm = lambda x: '%d:%02d' % (x // 60, x % 60); L = []
@@ -16,7 +16,7 @@ with open(f'{R}/output/{NAME}.srt', 'w') as f:
         parts = textwrap.wrap(f"{WHO.get(who, who.title())}: {x}", 84); e = min(b + 0.35, L[i + 1][0] - 0.02 if i + 1 < len(L) and L[i + 1][0] > b - 0.3 else b + 0.35); tot = sum(map(len, parts)); p = a
         for q in parts:
             d = (max(e, a + 0.5) - a) * len(q) / tot; n += 1; f.write(f'{n}\n{tc(p)} --> {tc(p + d)}\n' + '\n'.join(textwrap.wrap(q, 42)) + '\n\n'); p += d
-CH = [('op1', 'Opening song'), ('sky', 'Something is on the radar'), ('hq1', 'Santa Day!'), ('mall1', 'The empty chair'), ('dusk', 'The longest walk home'), ('clean', 'Clean everything!'), ('blip', 'The knock'), ('mall2', 'The mall at night'), ('fight1', 'Fight 1: Commander Quozz'), ('low', 'No more later'), ('flight', 'Sleigh One is go'), ('lair', 'Inside the fortress'), ('chase', 'Saucers!'), ('robot', 'Fight 2: Mega Quozz'), ('throne', 'Fight 3: Baron Bleak'), ('free', 'Santa!'), ('deliver', 'One hour, one city'), ('morning', 'Christmas morning'), ('credits', 'Credits'), ('post', 'One more thing...')]
+CH = [('op1', 'Opening song'), ('sky', 'Something is on the radar'), ('hq1', 'Santa Day!'), ('mall1', 'The empty chair'), ('dusk', 'The longest walk home'), ('clean', 'Clean everything!'), ('blip', 'The knock'), ('mall2', 'The mall at night'), ('fight1', 'Fight 1: Commander Quozz'), ('low', 'No more later'), ('flight', 'Sleigh One is go'), ('lair', 'Inside the fortress'), ('chase', 'Saucers!'), ('robot', 'Fight 2: Mega Quozz'), ('throne', 'Fight 3: Baron Bleak'), ('free', 'Santa!'), ('deliver', 'One hour, one city'), ('morning', 'Christmas morning'), ('credits', 'Credits'), ('post', 'One more thing...'), ('base', 'Special ending: the uninvited guest')]
 D = f"""TITLE:
 BATTLE WARS: The Longest Christmas Eve | Christmas Short Film 🎄⚡
 
