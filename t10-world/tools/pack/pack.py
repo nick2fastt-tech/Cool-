@@ -187,12 +187,12 @@ def bundle(R):
     for d, w in (('js', []), ('vendor', ['--legal-comments=none'])): subprocess.run([ES, *(f'{O}/{d}/{f}' for f in sorted(os.listdir(f'{O}/{d}')) if f.endswith('.js') and not f.endswith('.min.js')), '--minify', '--format=esm', '--target=chrome80', '--charset=utf8', '--log-level=warning', f'--outdir={M}/{d}', *w], check=True)
     for d in ('js', 'vendor'):
         for f in sorted(os.listdir(f'{O}/{d}')): code[f'{d}/{f}'] = [['t', open(f'{M}/{d}/{f}' if os.path.exists(f'{M}/{d}/{f}') else f'{O}/{d}/{f}').read()]]
-    code['CREDITS.md'] = [['t', open(f'{O}/CREDITS.md').read()]]; F = {**code, **F}; pics = b''; place = {}
+    code['CREDITS.md'] = [['t', open(f'{O}/CREDITS.md').read()]]; code['assets/humans/veins.bin'] = [['t', open(f'{O}/assets/humans/veins.bin', 'rb').read()]]; F = {**code, **F}; pics = b''; place = {}
     for root, _, fs in os.walk(O):
         for f in sorted(fs):
             q = os.path.relpath(f'{root}/{f}', O)
             if q.endswith(('.webp', '.avif')) and (not q.startswith('pics/') or q.endswith('.avif')): d = open(f'{root}/{f}', 'rb').read(); d += b'\0' * (-len(d) % 4); place[q] = (len(pics), len(d)); pics += d; (None if q.startswith('pics/') else F.__setitem__(q, [['p', q]]))
-            elif not q.startswith('pics/') and q not in F and q not in ('index.html', 'pics.json') and not q.startswith('assets/fonts/'): print('not in the package:', q)
+            elif not q.startswith('pics/') and q not in F and q not in ('index.html', 'pics.json') and not q.startswith('assets/fonts/'): sys.exit('not in the package: ' + q)
     body = b''; lines = []; cur = {}
     for q, segs in F.items():
         w = []

@@ -70,6 +70,15 @@ export class Place extends THREE.Group {
 }
 /** a shirt and trousers share the waist: one of them steps back, so neither shows through the other. A, B: points and triangles of the shirt and of the trousers */
 const LOWER = /^(jeans|baggy|joggers|slacks|shorts|kneeshorts|leggings|straight|bootcut|patch|harem|maxi|midi|pencil)/, TUCKED = /^(tuck|jersey|lace)/, WN = 24;
+/** overalls lie over the shirt: what belongs to them steps out a little, so that the shirt never shows through. c: keeps what is the same for everybody */
+export function bib(c, P, N, tri) {
+  const n = P.length / 3; let f = c.bib; if (!f) {
+    const r = new Int32Array(n).map((_, i) => i), top = i => { while (r[i] !== i) i = r[i] = r[r[i]]; return i; }, K = new Map(); let lo = 0, sh = -1, m = 0; for (let i = 0; i < tri.length; i += 3) { const a = top(tri[i]); r[top(tri[i + 1])] = a; r[top(tri[i + 2])] = a; }
+    for (let i = 0; i < n; i++) { const a = top(i); K.set(a, (K.get(a) || 0) + 1); if (P[i * 3 + 1] < P[lo * 3 + 1]) lo = i; } lo = top(lo); for (const [a, k] of K) if (a !== lo && k > m) { m = k; sh = a; } f = c.bib = new Uint8Array(n); for (let i = 0; i < n; i++) f[i] = top(i) === sh ? 0 : 1;
+  }
+  for (let i = 0; i < n; i++) if (f[i]) { const k = i * 3, d = BIB * Math.max(0, Math.min(1, (P[k + 1] - .04) / .08)); P[k] += N[k] * d; P[k + 1] += N[k + 1] * d; P[k + 2] += N[k + 2] * d; }
+}
+const BIB = .007;
 export function waist(names, get) {
   const b = names.findIndex(n => LOWER.test(n)), a = names.findIndex(n => n !== '~' && !LOWER.test(n)); if (a < 0 || b < 0) return; const A = get(a), B = get(b); if (!A || !B) return; const tuck = TUCKED.test(names[a]), [S, I] = tuck ? B : A, M = tuck ? A[0] : B[0], Pa = A[0], Pb = B[0];
   let y0 = 9, y1 = -9, x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < Pa.length; i += 3) if (Math.abs(Pa[i]) < .2 && Pa[i + 1] < y0) y0 = Pa[i + 1]; for (let i = 1; i < Pb.length; i += 3) if (Pb[i] > y1) y1 = Pb[i]; if (y1 <= y0) return;
@@ -135,7 +144,7 @@ export class Humans {
     const wd = new Uint16Array(b, e.weld, nv), I0 = new Uint16Array(b, e.lod[0][0], e.lod[0][1]), N = new Float32Array(np * 3);
     for (let i = 0; i < I0.length; i += 3) { const a = wd[I0[i]] * 3, c = wd[I0[i + 1]] * 3, d = wd[I0[i + 2]] * 3, ux = P[c] - P[a], uy = P[c + 1] - P[a + 1], uz = P[c + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; N[a] += x; N[a + 1] += y; N[a + 2] += z; N[c] += x; N[c + 1] += y; N[c + 2] += z; N[d] += x; N[d + 1] += y; N[d + 2] += z; }
     for (let i = 0; i < N.length; i += 3) { const l = 1 / (Math.hypot(N[i], N[i + 1], N[i + 2]) || 1); N[i] *= l; N[i + 1] *= l; N[i + 2] *= l; }
-    if (under) for (let i = 0; i < np; i++) if (under[i]) for (let k = 0; k < 3; k++) P[i * 3 + k] -= N[i * 3 + k] * (under[i] > 1 ? .011 : .006);       // skin steps back under clothes and hair
+    if (name === 'overalls') bib(e, P, N, I0.map(i => wd[i])); if (under) for (let i = 0; i < np; i++) if (under[i]) for (let k = 0; k < 3; k++) P[i * 3 + k] -= N[i * 3 + k] * (under[i] > 1 ? .011 : .006);       // skin steps back under clothes and hair
     const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { const j = wd[i] * 3, k = i * 3; p[k] = P[j]; p[k + 1] = P[j + 1]; p[k + 2] = P[j + 2]; n[k] = N[j]; n[k + 1] = N[j + 1]; n[k + 2] = N[j + 2]; }
     if (e.rn !== undefined) { const a = new Int8Array(b, e.rn, np * 3); for (let i = 0; i < nv; i++) for (let k = 0; k < 3; k++) n[i * 3 + k] = a[wd[i] * 3 + k] / 127; }
     const g = { p, n, e, wd, uv: new Uint16Array(b, e.uv, nv * 2), si0: new Uint8Array(b, e.si, np * 4), sw0: new Uint8Array(b, e.sw, np * 4), idx: [] };

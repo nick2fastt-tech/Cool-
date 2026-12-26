@@ -2,7 +2,7 @@
 import { ahead, THREE, V3, clamp, damp } from './util.js';
 import { LITE, jobs, wrap, plain } from './lite.js';
 import { patch, dup, setLook, U } from './mat.js';
-import { Person, wearOf, waist, cuffs, PALM, Place, CRF } from './humans.js';
+import { Person, wearOf, waist, bib, cuffs, PALM, Place, CRF } from './humans.js';
 import { SV } from './shade.js';
 import { haul, arms, stir, gaze, feet, nibble } from './arms.js';
 import { knock, sway } from './weight.js';
@@ -90,7 +90,7 @@ export class Folk {
     const D = []; let nv = 0, hi = -9, lift = 0, ei = -1; const ni = [0, 0, 0];
     for (const q of L) {
       const e = M.parts[q.n], c = yield* F.prep(e), P = new Float32Array(c.P), np = c.np; for (const k in t.m) { const w = t.m[k], d = e.m[k]; if (!w || !d) continue; const f = F.trait(e, c, k), a = f.a, s = w * f.s, I = f.i; if (I) for (let i = 0, j = 0; i < I.length; i++, j += 3) { const p = I[i]; P[p] += a[j] * s; P[p + 1] += a[j + 1] * s; P[p + 2] += a[j + 2] * s; } else for (let i = 0; i < a.length; i++) P[i] += a[i] * s; } yield;
-      const N = norms(P, c.tri); yield;
+      const N = norms(P, c.tri); if (/^overalls/.test(q.n)) bib(c, P, N, c.tri); yield;
       let idx = c.idx, use = null, n = c.n; if (q.k === 0) { let hd; if (q.foot) { const sr = c.sr ||= Uint16Array.from(c.ps, p => new Uint16Array(H.b, e.src, e.np)[p]); under(np, sr, bits(hw, sk.np), bits(uw, sk.np), null, P, N); hd = new Uint8Array(np); if (q.side) for (let i = 0; i < np; i++) if (P[i * 3] * q.side < 0) hd[i] = 1; } else { for (let i = 1; i < P.length; i += 3) if (P[i] > hi) hi = P[i]; hd = under(np, c.ps, bits(hb, sk.np), bits(ub, sk.np), cap, P, N); } yield; const mp = new Int32Array(n).fill(-1); use = []; idx = []; for (const I of c.idx) { idx.push(left(I, c.vp, hd, mp, use)); yield; } n = use.length; } else if (q.side) idx = idx.map(I => oneSide(I, i => P[c.vp[i] * 3], q.side));
       if (q.k === 2) { this.eyesAt(P); ei = D.length; } if (q.k === 0 && !q.foot) lipsAt(this, P, i => c.pm[i]); D.push({ q, c, P, N, idx, use, n }); nv += n; idx.forEach((I, l) => { ni[l] += I.length; }); yield;
     }
