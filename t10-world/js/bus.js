@@ -1,4 +1,5 @@
 // City buses. They drive fixed routes on the real streets, stop at every stop and open their doors. You simply walk in, sit down and ride.
+import { small } from './pack.js';
 import { THREE, V3, clamp, lerp, damp, angDiff, smooth, TAU, tex } from './util.js';
 import { patch, U } from './mat.js';
 import { LITE } from './lite.js';
@@ -19,7 +20,7 @@ const LEAF = 'attribute float aD; uniform vec2 uDoor;', TURN = `float hx_=0.,an_
 const SIGN = { tS: { value: null }, uNR: { value: 1 } };
 /** body, seats, lamps and lit signs in one material */
 export function busMat(type) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .4, metalness: 0, envMapIntensity: 1.15 }); m.userData.uniforms = { uPaint: { value: new THREE.Color(1, 1, 1) }, uOn: { value: 0 }, uBrake: { value: 0 }, uFxC: { value: new THREE.Vector4(0, 0, 0, 0) }, uDoor: { value: new THREE.Vector2() }, uSt: { value: new THREE.Vector4(0, 0, 0, 0) }, tC: { value: tex(`cars/${type}.webp`, { max: 1024 }) } };
+  const m = new THREE.MeshStandardMaterial({ roughness: .4, metalness: 0, envMapIntensity: 1.15 }); m.userData.uniforms = { uPaint: { value: new THREE.Color(1, 1, 1) }, uOn: { value: 0 }, uBrake: { value: 0 }, uFxC: { value: new THREE.Vector4(0, 0, 0, 0) }, uDoor: { value: new THREE.Vector2() }, uSt: { value: new THREE.Vector4(0, 0, 0, 0) }, tC: { value: tex(`cars/${type}.webp`, { max: 1024, small }) } };
   return patch(m, { key: 'bus', nocolor: true, snow: 1, wet: .5, uniforms: SIGN, lite: { aok: '.75,.34', flight: 'if(sp_>.5&&uFxC.x<=0.||mt_>.5&&mt_<1.5){ float f_=1.-max(dot(normal,V_0),0.); f_*=f_; reflectedLight.directDiffuse+=sky_(reflect(-V_0,normal),.085)*(.04+.5*f_*f_)*(1.-gSnow); }' },
     vhead: 'attribute vec2 aM; varying vec2 vM; varying vec2 vUvW; varying vec3 vL; varying float vSg; uniform vec4 uSt; uniform float uNR;' + LEAF, vnormal: NTURN, vpos: SPIN + ' vM=aM; vUvW=uv; vL=position; vSg=0.; if(aD>19.5){ vSg=aD-19.; if(aD<21.5) vUvW=vec2(uv.x,(uv.y*.94+.03+(aD<20.5?uSt.x:uSt.y))*uNR); }',
     fhead: 'uniform vec3 uPaint; uniform float uOn,uBrake; uniform vec4 uFxC,uSt; uniform sampler2D tC,tS; varying vec2 vM; varying vec2 vUvW; varying vec3 vL; varying float vSg; float mt_,sp_; vec3 e_=vec3(0.);',

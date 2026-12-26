@@ -29,11 +29,11 @@ const BC = new Map();
 export const ahead = path => { if (!BC.has(path)) BC.set(path, pull(path, 'blob', { priority: 'low' }).catch(() => { BC.delete(path); })); return BC.get(path); };
 const TC = new Map(); let ANISO = 4, MAXT = 4096;
 export const texSettings = (aniso, max) => { ANISO = aniso; MAXT = max; };
-export function tex(path, { srgb = true, repeat = false, max = MAXT } = {}) {
+export function tex(path, { srgb = true, repeat = false, max = MAXT, small = null } = {}) {
   const k = path + srgb + repeat; if (TC.has(k)) return TC.get(k);
   const t = new THREE.Texture(); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = ANISO; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; TC.set(k, t);
   t.ready = (async () => {
-    const b = await BC.get(path) || await pull(path, 'blob'); let im = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    const b = await BC.get(path) || await pull(path, 'blob'); if (small) { const q = await small(b, max); if (q) { Object.assign(t, { isCompressedTexture: true, format: THREE.RGBA_ETC2_EAC_Format, generateMipmaps: false, mipmaps: q, image: { width: q[0].width, height: q[0].height } }); t.needsUpdate = true; return t; } } let im = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const s = Math.max(im.width, im.height); if (s > max) im = await createImageBitmap(b, { resizeWidth: im.width * max / s, resizeHeight: im.height * max / s, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     t.image = im; t.needsUpdate = true; return t;
   })(); t.ready.catch(e => console.warn('texture', path, e)); return t;

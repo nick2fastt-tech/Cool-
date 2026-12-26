@@ -1,6 +1,7 @@
 // The phone renderer: the same world with a fraction of the work. Small shaders, light worked out once and reused, few draw calls.
 import { THREE, V3, pull } from './util.js';
 import { U } from './mat.js';
+import { PACK, FORM, squeeze } from './pack.js';
 export const LITE = { on: false, r: null };
 // ------------------------------------------------------------------ work that is spread over many frames
 export const jobs = {
@@ -27,8 +28,8 @@ export function blit(mat, rt) { const r = LITE.r; if (!quad) { quad = new THREE.
 export function wrap(gt, layered) { const t = layered ? new THREE.DataArrayTexture() : new THREE.Texture(); LITE.r.properties.get(t).__webglTexture = gt; return t; }
 /** several pictures of one size in one texture. paths may hold null for later */
 export async function layers(paths, size, srgb, aniso = 2) {
-  const r = LITE.r, gl = r.getContext(), t = gl.createTexture(), T = gl.TEXTURE_2D_ARRAY; r.state.bindTexture(T, t); gl.texStorage3D(T, Math.log2(size) + 1, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, size, size, paths.length); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const ex = r.extensions.get('EXT_texture_filter_anisotropic'); if (ex && aniso > 1) gl.texParameterf(T, ex.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, r.capabilities.getMaxAnisotropy()));
-  await Promise.all(paths.map(async (p, i) => { if (!p) return; const b = await pull(p, 'blob'), im = await createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); r.state.bindTexture(T, t); plain(gl); gl.texSubImage3D(T, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close?.(); })); r.state.bindTexture(T, t); gl.generateMipmap(T); return wrap(t, true);
+  const r = LITE.r, gl = r.getContext(), t = gl.createTexture(), T = gl.TEXTURE_2D_ARRAY; r.state.bindTexture(T, t); const pk = PACK.on && srgb, lv = Math.log2(size) + 1; gl.texStorage3D(T, lv, pk ? FORM(false) : srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, size, size, paths.length); gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); const ex = r.extensions.get('EXT_texture_filter_anisotropic'); if (ex && aniso > 1) gl.texParameterf(T, ex.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, r.capabilities.getMaxAnisotropy()));
+  await Promise.all(paths.map(async (p, i) => { if (!p) return; const b = await pull(p, 'blob'), make = () => createImageBitmap(b, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (pk) { const L = await squeeze(r, make, size, size, lv, false); r.state.bindTexture(T, t); L.forEach((d, l) => gl.compressedTexSubImage3D(T, l, 0, 0, i, size >> l, size >> l, 1, FORM(false), d)); return; } const im = await make(); r.state.bindTexture(T, t); plain(gl); gl.texSubImage3D(T, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close?.(); })); r.state.bindTexture(T, t); if (!pk) gl.generateMipmap(T); return wrap(t, true);
 }
 export const plain = gl => { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); };
 /** a depth-only map with hardware shadow filtering */
