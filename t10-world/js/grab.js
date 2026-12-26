@@ -45,12 +45,26 @@ function begin(U, t, n) {
   const f = face(U, t), a = Math.atan2(n.p.x - t.p.x, n.p.z - t.p.z), b = t.body; let q = Math.sin(a - f) > 0 ? 1 : -1; if (b.hold) q = 1; if (off(b, ARMS[q][1])) q = -q; const g = { mode: 'arm', q, t: 0, str: 0, ry: a - q * 112 * D2, yank: .6, vx: 0, vz: 0, v: 0 }; if (many(U, t) >= 5) mob(U, t, g); return g;
 }
 /** too many: now they come from all sides */
-function mob(U, t, g) { g.mode = 'mob'; g.ry = face(U, t); g.yank = 0; const G = U.G, m = U.meals.get(t); if (m) for (const [z, s] of [...m.l]) if (!s.role) { U.drop(z); m.l.delete(z); z.sq = 0; } if (t === G.player) { if (G.guns.cur) G.guns.bare(); if (G.hands.it) G.hands.put(); } }
+function mob(U, t, g) {
+  g.mode = 'mob'; g.ry = face(U, t); g.yank = 0; const G = U.G, m = U.meals.get(t); const Z = G.crowd.list.filter(n => n.meal === t && n.state === 'zombie' && !n.crawl && !m?.l.get(n)?.role && Math.hypot(n.p.x - t.p.x, n.p.z - t.p.z) < 3.6), best = a => { let bs = 99, k = -1; Z.forEach((n, i) => { const e = Math.abs(angDiff(a, Math.atan2(n.p.x - t.p.x, n.p.z - t.p.z))) + Math.hypot(n.p.x - t.p.x, n.p.z - t.p.z) * .25; if (e < bs) { bs = e; k = i; } }); return k < 0 ? null : Z.splice(k, 1)[0]; }, H = new Set(m ? [...m.l.values()].map(s => s.role) : []), be = H.has('B') ? null : best(g.ry + Math.PI); g.re = {};
+  /* the one who is closest to your back gets it. are both arms still free, you are torn around until your back is there */
+  if (be) { g.re.B = be; if (!H.has('L') && !H.has('R')) g.ry = Math.atan2(t.p.x - be.p.x, t.p.z - be.p.z); } for (const r of ['L', 'R']) if (!H.has(r) && !off(t.body, ARMS[SIDE[r]][1])) g.re[r] = best(g.ry + 95 * D2 * SIDE[r]);
+   if (m) for (const [z, s] of [...m.l]) if (!s.role) { U.drop(z); m.l.delete(z); z.sq = 0; } if (t === G.player) { if (G.guns.cur) G.guns.bare(); if (G.hands.it) G.hands.put(); }
+}
+/** the way to a place at somebody who stands: around the others, not through them */
+export function around(n, s, t) {
+  const an = Math.atan2(n.p.x - t.p.x, n.p.z - t.p.z), d = angDiff(an, Math.atan2(s.x - t.p.x, s.z - t.p.z)), e = Math.abs(d), R = 1.42 * (n.s + (t.s || 1)) / 2; if (e < .6) return null; if (e < 2.4 || !s.way) s.way = d > 0 ? 1 : -1; const a = an + s.way * Math.min(.75, d * s.way < 0 ? 6.283 - e : e); return [t.p.x + Math.sin(a) * R, t.p.z + Math.cos(a) * R];
+}
 /** a place for one more. null: it finds one like always, false: there is none */
 export function role(U, n, t, m) {
   const S = size(U, t), b = t.body; if (S > 1.35 || S < .75 || t.t?.cr || !b.of || !b.mo) return null; if (n.crawl || n.s > 1.35 || n.s < .75 || n.t.cr) return m.g?.mode === 'mob' ? false : null; if (!m.g && off(b, 8) && off(b, 12)) return null; const g = m.g ||= begin(U, t, n); if (g.mode === 'arm' && many(U, t) >= 5) mob(U, t, g);
-  const has = r => { for (const [, s] of m.l) if (s.role === r) return true; return false; }; let be = null, bs = 1e9;
-  for (const r of g.mode === 'mob' ? ['B', 'L', 'R', 'l', 'r'] : [g.q > 0 ? 'L' : 'R']) { if (has(r) || r === 'L' && off(b, 8) || r === 'R' && off(b, 12) || r === 'l' && off(b, 14) || r === 'r' && off(b, 18)) continue; const o = place(U, t, g, r, n), c = Math.hypot(n.p.x - o.x, n.p.z - o.z) + (r === 'B' ? -.7 : r === 'l' || r === 'r' ? 1.7 : 0); if (c < bs) { bs = c; be = r; } }
+  /* how far it is: around the others when the place is on another side */
+  const far = (z, o) => { const x = z.p.x - t.p.x, y = z.p.z - t.p.z, e = Math.abs(angDiff(Math.atan2(x, y), Math.atan2(o.x - t.p.x, o.z - t.p.z))); return e < .6 ? Math.hypot(z.p.x - o.x, z.p.z - o.z) : (e - .6) * 1.42 + Math.abs(Math.hypot(x, y) - 1.42) + .9; }; let be = null, bs = 1e9;
+  for (const r of g.mode === 'mob' ? ['B', 'L', 'R', 'l', 'r'] : [g.q > 0 ? 'L' : 'R']) {
+    let h = null; for (const [z, s] of m.l) if (s.role === r) h = z; if (h && (h.eat || g.mode !== 'mob') || r === 'L' && off(b, 8) || r === 'R' && off(b, 12) || r === 'l' && off(b, 14) || r === 'r' && off(b, 18)) continue; const z = g.t < 1.2 ? g.re?.[r] : null; if (!h && z && z !== n && z.meal === t && z.state === 'zombie' && !z.gone) continue;
+    const k = far(n, place(U, t, g, r, n)); if (h && k + .7 > far(h, place(U, t, g, r, h))) continue; /* somebody who stands much closer takes the place over */ const c = k + (z === n ? -5 : r === 'B' ? -.7 : r === 'l' || r === 'r' ? 1.7 : 0); if (c < bs) { bs = c; be = r; }
+  }
+  if (be) for (const [z, s] of [...m.l]) if (s.role === be && z !== n) { U.drop(z); m.l.delete(z); z.sq = .4; }
   if (!be) return g.mode === 'mob' ? false : null; const a = spotFor(U, t, n, be); if (!a) return null; const o = place(U, t, g, be, n); return { a, x: o.x, z: o.z, ry: o.ry, up: true, near7: R() < .5, role: be };
 }
 /** it has somebody */
