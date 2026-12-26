@@ -48,7 +48,7 @@ export class UI {
   react(ok) { const c = this.icon.classList; c.remove('yes', 'no', 'think'); void this.icon.offsetWidth; c.add(ok ? 'yes' : 'no'); this.G.audio?.[ok ? 'ok' : 'no'](); } thinking(on) { this.icon.classList.toggle('think', on); }
   car(on) { document.body.classList.toggle('car', on); }
   /** the car button: get in and out, and doors or seats while the hands are full */
-  use() { const G = this.G, P = G.player, H = G.hands; if (P.car || P.rail) { P.leave(); return; } if (P.seat) { P.stand(); return; } const v = G.rideNear(); if ((!v || H.ctx?.first) && H.use()) return; if (v) G.enter(v); }
+  use() { const G = this.G, P = G.player, H = G.hands; if (P.car || P.rail) { if (P.car?.inn && !P.car.wreck && !P.car.flipped) G.buses.down(P.car); else P.leave(); return; } if (P.bus && G.buses.on && !G.buses.on.wreck) { G.enter(G.buses.on, true); return; } if (P.seat) { P.stand(); return; } const v = G.rideNear(); if ((!v || H.ctx?.first) && H.use()) return; if (v) G.enter(v); }
   /** the picture on the hand button, and which buttons are there */
   fist() {
     const G = this.G, H = G.hands; if (!H) return; const k = H.icon(); if (k !== this.fk) { this.fk = k; const p = $('#fist path'); if (p) p.setAttribute('d', ICON[k] || ICON.use); } const full = !!(G.guns.cur || H.it), v = !G.player.car && this.ride, c = !v && full && H.ctx ? H.ctx.icon || 'use' : 'car'; if (c !== this.uk) { this.uk = c; const p = $('#use path'); if (p) p.setAttribute('d', ICON[c] || ICON.use); }
@@ -57,6 +57,6 @@ export class UI {
   update() {
     const G = this.G, P = G.player, k = this.keys, m = P.move; if (!G.touch || Object.keys(k).length) { const x = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0), y = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0); if (!this.joy) { m.x = x; m.y = y; } m.run = !!(k.ShiftLeft || k.ShiftRight); m.down = !!(k.KeyQ || k.ControlLeft || P.fly && m.run && k.KeyX); } if (P.fly || P.car?.fly) m.upHeld = false;
     const pad = navigator.getGamepads?.()[0]; if (pad) { const dz = v => Math.abs(v) < .16 ? 0 : v, x = dz(pad.axes[0] || 0), y = dz(pad.axes[1] || 0); if (x || y) { m.x = x; m.y = -y; } this.turn(dz(pad.axes[2] || 0) * 14, dz(pad.axes[3] || 0) * 10, .0032); const B = pad.buttons, hit = i => B[i]?.pressed && !this.pb?.[i]; if (hit(0)) m.up = true; if (this.pb?.[0] && !B[0].pressed) m.up = false; if (hit(3)) this.use(); if (hit(2)) G.hands.press(true); if (this.pb?.[2] && !B[2].pressed) G.hands.press(false); if (hit(5)) G.guns.next(); if (hit(4)) G.guns.reload(); if (B[7]?.pressed !== this.pb?.[7]) G.hands.press(!!B[7]?.pressed); if (B[6]?.pressed !== this.pb?.[6]) G.guns.zoom(!!B[6]?.pressed); if (hit(1)) { if (!G.voice.start()) this.type(true); } m.run = m.run || B[10]?.pressed; this.pb = B.map(b => b.pressed); }
-    if ((this.ut = (this.ut || 0) + 1) % 12 === 0) { const c = document.body.classList; this.ride = !P.car && !!G.rideNear(); c.toggle('near', this.ride); c.toggle('held', !!P.grab); c.toggle('fly', !!(P.fly || P.car?.fly)); this.fist(); }
+    if ((this.ut = (this.ut || 0) + 1) % 12 === 0) { const c = document.body.classList; this.ride = !P.car && (!!P.bus && !!G.buses.on || !!G.rideNear()); c.toggle('near', this.ride); c.toggle('held', !!P.grab); c.toggle('fly', !!(P.fly || P.car?.fly)); this.fist(); }
   }
 }
