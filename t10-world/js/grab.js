@@ -59,8 +59,8 @@ export function seize(U, n, t) {
   U.sound(n, 'growl'); G.audio?.voice(t, g.mode === 'mob' ? 'scream' : 'ow'); t.body.flinch?.(V3(n.p.x - t.p.x, 0, n.p.z - t.p.z).normalize(), .8); return true;
 }
 /** eyes wide open with fear, pressed together when it hurts, and a mouth that screams */
-function scared(b, dt, t) { const f = b.pain ||= { v: .6, e: 0, j: 0 }; if (b.t.cr) return; f.v = Math.max(0, f.v - dt * .75); const k = st(f.v, .15, .75), e = -.32 + 1.12 * k * (.86 + .14 * Math.sin(t * 23)), j = .035 + .30 * k * (.8 + .2 * Math.sin(t * 17)) + .035 * Math.max(0, Math.sin(t * 5.2)); f.e += (e - f.e) * Math.min(1, dt * 14); f.j += (j - f.j) * Math.min(1, dt * 12); b.lid(clamp(f.e, -.35, .95)); b.jaw(f.j); }
-const calmFace = (b, j = 0) => { if (!b?.pain) return; b.pain = null; b.jaw(j); };
+function scared(b, dt, t) { const f = b.pain ||= { v: .6, e: 0, j: 0 }; if (b.t.cr) return; f.v = Math.max(0, f.v - dt * .75); const k = st(f.v, .15, .75), e = -.32 + 1.12 * k * (.86 + .14 * Math.sin(t * 23)), j = .035 + .30 * k * (.8 + .2 * Math.sin(t * 17)) + .035 * Math.max(0, Math.sin(t * 5.2)); f.e += (e - f.e) * Math.min(1, dt * 14); f.j += (j - f.j) * Math.min(1, dt * 12); b.lid(clamp(f.e, -.35, .95)); b.jaw(f.j); b.face(-.55 - .45 * k); }
+const calmFace = (b, j = 0) => { if (!b?.pain) return; b.pain = null; b.jaw(j); b.face(0); };
 export const ouch = b => { if (b.pain) b.pain.v = 1; };
 /** how somebody moves who is held */
 export function struggle(U, v, dt) {

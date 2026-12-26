@@ -3,7 +3,7 @@ import { THREE, V3, clamp, lerp, damp, angDiff, smooth, TAU } from './util.js';
 import { PLAYER } from './humans.js';
 import { cabin } from './cloth.js';
 import { Rag } from './ragdoll.js';
-import { eyelids } from './wake.js';
+import { eyelids, faces } from './wake.js';
 import { joints } from './guns.js';
 import { putBack } from './relax.js';
 const JT = new Float32Array(66), sp0 = v => Math.hypot(v.x, v.z);
@@ -30,7 +30,7 @@ export class Player {
   mend() { const G = this.G, o = this.sh0; if (this.cuts || this.inn || this.eyes || this.ate) { G.gore.whole(this); this.body.heal?.(); } if (o) { this.sh0 = null; Object.assign(this.t, o); if (o.fr === undefined) delete this.t.fr; putBack(this); this.redress(); } for (const k of ['s', 'ry', 'hp', 'd', 'cuts', 'legs', 'sk', 'keep']) delete this[k]; }
   revive() { this.dead = false; if (this.rag) this.rise(); this.health = 1; this.down = 0; this.gu = 0; this.body.setBlood(0); this.body.heal?.(); this.body.play('stand', .35); }
   update(dt) {
-    const G = this.G, m = this.move, P = G.phys, b = this.body, s = this.scale; eyelids(this, b, dt, this.dead ? .96 : 0, !this.first); if (--this.ci_ > 0) ; else { this.ci_ = 20; this.in_ = G.rooms?.map.size && G.rooms.at(this.p.x, this.p.z, this.p.y + .1) ? 1 : 0; } { const c = this.car || this.bus; b.calm = c || this.in_ ? 1 : 0; b.air = c ? cabin(c, this.air_ ||= [0, 0]) : null; } if (this.rail) return this.railRide(dt); if (this.rag) return this.limping(dt); if (this.grab && G.undead.caught(dt)) return; if (this.seat) return this.seated(dt); if (this.car) { this.drive(dt); this.sit(dt); this.camera(dt); return; }
+    const G = this.G, m = this.move, P = G.phys, b = this.body, s = this.scale; eyelids(this, b, dt, this.dead ? .96 : 0, !this.first); if (!this.first) faces(this, b, dt); if (--this.ci_ > 0) ; else { this.ci_ = 20; this.in_ = G.rooms?.map.size && G.rooms.at(this.p.x, this.p.z, this.p.y + .1) ? 1 : 0; } { const c = this.car || this.bus; b.calm = c || this.in_ ? 1 : 0; b.air = c ? cabin(c, this.air_ ||= [0, 0]) : null; } if (this.rail) return this.railRide(dt); if (this.rag) return this.limping(dt); if (this.grab && G.undead.caught(dt)) return; if (this.seat) return this.seated(dt); if (this.car) { this.drive(dt); this.sit(dt); this.camera(dt); return; }
     if (this.hurtT > 0) this.hurtT -= dt; else if (this.health < 1 && !this.down) { this.health = Math.min(1, this.health + dt * .08); b.setBlood((1 - this.health) * .55); if (this.health >= 1 && b.wo?.length) b.heal(); }
     let mx = m.x, my = m.y, ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; ml = 1; } if (this.down > 0) { this.down -= dt; ml = mx = my = 0; if (this.gu) { const v = b.rootStep(this.face, V3.t3); this.p.x += v.x; this.p.z += v.z; } if (this.down <= 0) this.revive(); }
     const sn = Math.sin(this.cy), cs = Math.cos(this.cy), dx = sn * my + cs * mx, dz = -cs * my + sn * mx, run = m.run || ml > .94 && G.touch, A = G.guns?.h, aiming = !!A && A.aim > .25 || this.first, base = (ml < .55 ? 1.35 : run ? (A && A.aim > .4 ? 3.6 : 5.2) : 1.75) * this.speed * Math.pow(s, .75) * (this.zip > 0 ? 1.3 : 1) * (this.slow > 0 ? .22 : 1); if (this.slow > 0) this.slow -= dt;

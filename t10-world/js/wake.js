@@ -9,6 +9,16 @@ export function eyelids(n, b, dt, shut, near) {
   if (b.t.cr || b.pain) return; let w = shut; if (!shut && near) { n.bl = (n.bl ?? R() * 4) - dt; if (n.bl < .13) { w = 1; if (n.bl < 0) n.bl = R() < .15 ? .4 : 2 + R() * 4.5; } } const v = b.lda || 0, s = dt * (shut ? 1.6 : 11), x = v < w ? Math.min(w, v + s) : Math.max(w, v - s); if (x !== v) b.lid(x);
 }
 
+/** how long every sound takes and what the face does: -1 fear .. 1 rage */
+const SAY = { talk: [.8, 0], laugh: [.8, .2], scream: [1, -1], ow: [.45, -.85], groan: [1.25, -.35] };
+/** the rest of a face: words and screams move the mouth, fear lifts the brows, the dead snarl, breathe and snap at the air */
+export function faces(n, b, dt) {
+  if (b.t.cr || !b.mo || b.pain) return; const z = n.zombie, v = n.vo, s = n.ft = (n.ft ?? R() * 90) + dt, up = z ? n.hp > 0 : !(n.hp <= 0 || n.dead); let j = up ? 0 : .10, f = 0;
+  if (v) { v.t += dt; const [d, g] = SAY[v.k] || SAY.talk, k = v.t / d; if (k >= 1) n.vo = null; else { f = z ? 1 : g; j = v.k === 'scream' ? .42 * hump(k, 0, .10, .75, 1) * (.92 + .08 * S(v.t * 46)) : v.k === 'talk' || v.k === 'laugh' ? (.03 + .11 * abs(S(v.t * 15 + s))) * (1 - k * k) : (z ? .32 : .17) * hump(k, 0, .2, .55, 1); } }
+  if (n.fc) { j = Math.max(j, n.fc[0]); f = n.fc[1]; } else if (z && up) { f = Math.max(f, n.eat ? .8 : n.lu ? 1 : n.meal ? .5 + .3 * st(S(s * .9), .2, .9) : .28); j = Math.max(j, n.lu ? .36 : n.meal ? .05 + .17 * st(S(s * 1.7), .5, .95) * abs(S(s * 12)) : .05 + .02 * S(s * 1.1)); } else if (up) { if (n.state === 'flee') { f = Math.min(f, -.6); j = Math.max(j, .05 + .03 * S(s * 7)); } else if (n.state === 'fight' || n.act?.k === 'punch') f = Math.max(f, .6); }
+  const o = n.mj || 0; if (b.bite) n.mj = b.jwa || 0; else if (j || o) { n.mj = o + (j - o) * (1 - Math.exp(-dt * (j > o ? 17 : 9))); if (!j && n.mj < .002) n.mj = 0; b.jaw(n.mj); } const m = b.mim || 0, x = m + (f - m) * (1 - Math.exp(-dt * 7)); if (abs(x - m) > 5e-4) b.face(x);
+}
+
 /** every way: up (second it starts to get up), run(t, s, w): fills in the shaking body s, gives back [eyelids, mouth], speed(k, t): how fast it gets up, k 0 .. 1, cry: [second, sound] */
 export const WAYS = [
   /* 1: arms and neck jitter a bit, then the eyes open, it growls and gets up slowly */
@@ -43,7 +53,7 @@ export function waking(U, n, dt) {
 /** and gets on its feet */
 export function rising(U, n, dt) { const w = n.wk, a = n.body.anim, D = a.a.dur; if (w.name !== 'stand') a.sp = WAYS[w.k].speed(clamp(a.at / D), w.t); frame(U, n, dt, w.name === 'stand' ? 1 - st(-n.time, 2, 3.8) : 1 - st(a.at, D - 1.5, D - .45)); }
 function frame(U, n, dt, k) {
-  const w = n.wk, b = n.body, s = b.stir, W = WAYS[w.k]; if (!s) return; w.t += dt; s.t += dt; const [lid, jaw] = W.run(w.t, s, w); if ((w.nx -= dt) < 0) { w.nx = .35; n.sees = nearest(U, n); } watch(n, n.sees, w.gz, dt); if (b.gaze) b.gaze.tw = 2; const g = n.crawl ? 1 - st(w.t, W.up - .7, W.up) : 1; k *= g; s.lift *= (w.name === 'getupf' ? 1.5 : 1) * (1 - .8 * st(w.t, W.up + 1.5, W.up + 5)); for (const q of ['a', 'r', 'n', 'lift', 'turn', 'tilt', 'arch', 'kick', 'claw']) if (s[q]) s[q] *= k; b.lid(clamp(lid, -.35, 1)); b.jaw(Math.max(0, jaw)); if (w.k === 2) { b.grip(w.fist * .9, w.fist * .3); }
+  const w = n.wk, b = n.body, s = b.stir, W = WAYS[w.k]; if (!s) return; w.t += dt; s.t += dt; const [lid, jaw] = W.run(w.t, s, w); if ((w.nx -= dt) < 0) { w.nx = .35; n.sees = nearest(U, n); } watch(n, n.sees, w.gz, dt); if (b.gaze) b.gaze.tw = 2; const g = n.crawl ? 1 - st(w.t, W.up - .7, W.up) : 1; k *= g; s.lift *= (w.name === 'getupf' ? 1.5 : 1) * (1 - .8 * st(w.t, W.up + 1.5, W.up + 5)); for (const q of ['a', 'r', 'n', 'lift', 'turn', 'tilt', 'arch', 'kick', 'claw']) if (s[q]) s[q] *= k; b.lid(clamp(lid, -.35, 1)); b.jaw(n.mj = Math.max(0, jaw)); b.face(clamp(.1 + jaw * 2.6)); if (w.k === 2) { b.grip(w.fist * .9, w.fist * .3); }
   /* the skin turns pale while it shakes */
   if (w.z0 && w.t < 3.2 && (w.sf -= dt) < 0) { const x = st(w.t, .2, 2.9); w.sf = .08; n.sk = w.z1.map((v, i) => lerp(w.z0[i], v, x)); b.setBlood(lerp(w.b0, w.b1, x)); U.G.gore.look(n); }
   while (w.c < W.cry.length && w.t >= W.cry[w.c][0]) { const c = W.cry[w.c++][1]; if (c === 'groan') U.G.audio?.voice(n, 'groan'); else U.sound(n, c); if (c === 'jolt' && n.d < 25) U.G.audio?.thud(.35, n.p); }
