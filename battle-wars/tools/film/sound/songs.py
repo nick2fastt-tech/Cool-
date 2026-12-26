@@ -46,7 +46,7 @@ def own_end1(c):
     def march(h, a, b): c.tr = 5; g = c.H(QUH, a, b); groove2(c, g, a, b, 0.7); c.mel('bn^-1 tb^-1', QU, a, 86, t1=a + 16); c.mel('xy pc', QU, a + 16, 78, t1=b); c.tr = 0
     def solo(h, a, b): groove2(c, h, a, b, 0.6); c.mel('vi', 'G5:.5 A5:.5 C6:1 A5:.5 G5:.5 E5:1 D5:.5 E5:.5 G5:1 E5:2 F5:.5 A5:.5 C6:.5 A5:.5 G5:1 E5:1 D5:.5 E5:.5 D5:.5 B4:.5 G4:2 C5:.5 E5:.5 G5:.5 B5:.5 A5:1 G5:1 E5:.5 G5:.5 A5:.5 C6:.5 G5:2 A5:1 F5:1 G5:.5 F5:.5 D5:1 C5:4', a, 82, t1=b); c.pad('oo oo', h, 46, 57, 72)
     def hero(h, a, b): c.tr = -2; g = c.H(MTH + ' ' + MAH, a, b); groove2(c, g, a, b, 1.1); c.mel('tp hn^-1 v1', MT + ' ' + MA, a, 90, loop=True, t1=b); c.pad('v2 va vc', g, 58, 50, 72); c.crash(a, 98); c.tr = 0
-    t = plan(c, [(16, V1H, intro), (32, V1H, soft(V1, 'cl')), (32, V1H, soft(V1, 'fl^0 vi')), (32, BRH, full(BR)), (32, V1H, full(V1)), (32, QUH, march), (32, V1H, solo), (32, BRH, soft(BR, 'sv')), (32, MTH, hero), (32, V1H, full(V1)), (max(8, n - 304 - 12), V1H, full(V1))]); ending(c, n - 12)
+    t = plan(c, [(16, V1H, intro), (32, V1H, soft(V1, 'cl')), (32, V1H, soft(V1, 'fl^0 vi')), (32, BRH, full(BR)), (32, V1H, full(V1)), (32, QUH, march), (32, MTH, hero), (32, V1H, full(V1)), (max(8, n - 240 - 12), V1H, full(V1))]); ending(c, n - 12)
 def own_end2(c):  # slow, warm, every beat in three; grows all the way
     n = c.n; tri = lambda h, a, b, v: (c.osti('pn', h, '0 1 2 3 2 1', 1 / 3, 52, v, 10, 1.4), c.bass('fb', h, '1:1.6667 5:.3333', 78, 29))
     def beat(a, b, k): c.drum('std', 36, 'X....xX.....', 1 / 3, 66 + 16 * k, a, b); c.drum('std', 38, '...X.....X..', 1 / 3, 58 + 18 * k, a, b); c.drum('std', 42, 'xoxxoxxoxxox', 1 / 3, 42 + 12 * k, a, b); c.bells(a, b, 1.0, 0.4 + 0.3 * k)
@@ -55,7 +55,7 @@ def own_end2(c):  # slow, warm, every beat in three; grows all the way
     t = plan(c, [(8, HH, lambda h, a, b: tri(h, a, b, 54)), (32, HH, verse(HM, 'cl', 0.1)), (32, HH, verse(HM, 'sv', 0.4)), (32, BRH, verse(BR, 'fl v1', 0.7)), (32, HH, big(HM)), (32, HH, big(HM, 2)), (max(4, n - 168 - 12), BRH + ' ' + HH, big(BR + ' ' + HM, 2))]); c.tr = 2; ending(c, n - 12); c.tr = 0
 
 
-SONG = {'own_open': (136 * BEAT, 60 / BEAT, 4, 'room', 0.44), 'own_end1': (195.0, 104, 4, 'room', 0.0), 'own_end2': (192.0, 64, 4, 'big', 0.0)}
+SONG = {'own_open': (136 * BEAT, 60 / BEAT, 4, 'room', 0.44), 'own_end1': (193.63, 88.004, 4, 'room', 0.3639), 'own_end2': (192.0, 63.97, 4, 'big', 0.1544)}
 if __name__ == '__main__':
     nm = sys.argv[1]; D, bpm, m, hl, off = SONG[nm]; c = Cue(D, bpm, m, seed=77); globals()[nm](c); x = play(c, hall(hl), 5.0); x *= 10 ** ((-14.5 - lufs(x)) / 20); x = limit(x, 0.86).astype(np.float32); x = np.concatenate([np.zeros((int(off * SR), 2), np.float32), x]); os.makedirs(OUTS, exist_ok=True); sf.write(f'{OUTS}/{nm}.wav', x, SR, subtype='FLOAT')
     p = blocks(x); e = -0.691 + 10 * np.log10(np.convolve(p, np.ones(40) / 40, 'valid')[::80] + 1e-9); print(f'{nm}: {len(x) / SR:.1f} s, {c.n} beats at {c.bpm:.1f}, {len(c.ev)} notes, {lufs(x):.1f} LUFS; every 8 s:', ' '.join(f'{v:.0f}' for v in e))

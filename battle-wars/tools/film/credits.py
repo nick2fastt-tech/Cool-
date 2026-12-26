@@ -28,8 +28,9 @@ class Loop:  # a dance: 131 or 120 pictures from the renderer
             if 'part' in f or a >= (i + 1) * n or a + 240 <= i * n: continue
             p = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], capture_output=True).stdout; q = np.frombuffer(p, np.uint8).reshape(-1, w * h * 3 // 2); out.append(q[max(0, i * n - a):(i + 1) * n - a])
         s.f = np.concatenate(out); s.w, s.h = w, h; assert len(s.f) == n, (folder, i, len(s.f))
+        f = lambda x: x * x * (3 - 2 * x); e = f(np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / 230, 0, 1)); b = f(np.clip((h - 4 - np.arange(h)) / 120, 0, 1)); s.m = (np.outer(b, e) if folder == 'cred_solo' else np.ones((h, w))).astype(np.float32); s.m2 = s.m[::2, ::2]  # the light on the floor ends softly
     def get(s, k):
-        q = s.f[k % len(s.f)]; w, h = s.w, s.h; y = q[:w * h].reshape(h, w).astype(np.float32) - 16; u = q[w * h:w * h * 5 // 4].reshape(h // 2, w // 2).astype(np.float32) - 128; v = q[w * h * 5 // 4:].reshape(h // 2, w // 2).astype(np.float32) - 128; return y, u, v
+        q = s.f[k % len(s.f)]; w, h = s.w, s.h; y = q[:w * h].reshape(h, w).astype(np.float32) - 16; u = q[w * h:w * h * 5 // 4].reshape(h // 2, w // 2).astype(np.float32) - 128; v = q[w * h * 5 // 4:].reshape(h // 2, w // 2).astype(np.float32) - 128; return y * s.m, u * s.m2, v * s.m2
 class Cache:
     def __init__(s, n): s.n = n; s.d = {}
     def __call__(s, k, make):
@@ -57,7 +58,7 @@ ROLL0 = b2(8); SPEED = 2; EDGE = np.interp(np.arange(H), [0, 60, 700, 830], [0, 
 def photo(i):  # white card with a picture and a line of handwriting, already turned a little
     im = Image.open(f'{C}/still_{i}.png').convert('RGB').resize((1600, 900), Image.LANCZOS); cap = Image.open(f'{C}/photo_{i}.png').convert('RGB'); card = Image.new('RGB', (1700, 1150), (251, 248, 240)); card.paste(im, (50, 50)); card.paste(cap, (0, 950)); return card
 def photo_frame(i, x):  # x 0…1: slow push in; edges stay smooth because the card is turned in one go with fine sampling
-    card = photos(i, lambda: photo(i)); ang = np.deg2rad((-2.6, 2.2, -1.4, 2.8, -2.0, 1.6)[i % 6]); z = 1.02 * (1.0 + 0.045 * x); c, s = np.cos(ang) / z, np.sin(ang) / z; w, h = 2000, 1440; big = Image.new('RGB', (1704, 1154)); big.paste(card, (2, 2)); cx, cy = 852, 577; m = (c, s, cx - c * w / 2 - s * h / 2, -s, c, cy + s * w / 2 - c * h / 2); return to_yuv(big.transform((w, h), Image.BICUBIC, data=m, method=Image.AFFINE, fillcolor=(0, 0, 0)))
+    card = photos(i, lambda: photo(i)); ang = np.deg2rad((-2.6, 2.2, -1.4, 2.8, -2.0, 1.6)[i % 6]); z = 1.02 * (1.0 + 0.045 * x); c, s = np.cos(ang) / z, np.sin(ang) / z; w, h = 2000, 1440; big = Image.new('RGB', (1704, 1154)); big.paste(card, (2, 2)); cx, cy = 852, 577; m = (c, s, cx - c * w / 2 - s * h / 2, -s, c, cy + s * w / 2 - c * h / 2); return to_yuv(big.transform((w, h), Image.AFFINE, m, Image.BICUBIC, fillcolor=(0, 0, 0)))
 
 
 def frame(k, ver):
