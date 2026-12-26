@@ -260,7 +260,7 @@ def mega_hit(R, d, o): c = Clip(1.9); c.add(boomy(R, 1.0, 1.4, 36), 0).add(metal
 @fx('zap', -18)
 def zap(R, d, o): t = tt(d or 0.55); k = (d or 0.55); g = (np.sin(TAU * 60 * t + 3 * np.sin(TAU * 23 * t)) > 0.2) * 1.0; y = bp(R.nz(len(t)), 2000, 11000) * g * 0.8 + 0.4 * np.sign(np.sin(sweep(90 + 60 * lp(R.nz(len(t)), 30) * 8))) * g; y += 1.6 * R.nz(len(t)) * np.exp(-t * 90); return fade(wide(hp(y, 260) * np.exp(-t / k * 3), 7, 0.6), 0.0005, 0.05)
 @fx('electric', -23)
-def electric(R, d, o): d = d or 1.4; t = tt(d); g = np.clip(lp(R.nz(len(t)), 14) * 26 + 0.35, 0, 1); b = (np.sin(TAU * 60 * t + 2 * np.sin(TAU * 7 * t)) > 0.1); y = bp(R.nz(len(t)), 1800, 10000) * b * g + 0.25 * np.sign(np.sin(TAU * 120 * t)) * (0.4 + g) * 0.4 + 0.8 * crackle(R, d, 26, 2500, 12000); return fade(wide(hp(y, 180), 8, 0.6), 0.03, min(0.25, d * 0.3))
+def electric(R, d, o): d = round((d or 1.4) * 100) / 100; t = tt(d); g = np.clip(lp(R.nz(len(t)), 14) * 26 + 0.35, 0, 1); b = (np.sin(TAU * 60 * t + 2 * np.sin(TAU * 7 * t)) > 0.1); y = bp(R.nz(len(t)), 1800, 10000) * b * g + 0.25 * np.sign(np.sin(TAU * 120 * t)) * (0.4 + g) * 0.4 + 0.8 * crackle(R, d, 26, 2500, 12000); return fade(wide(hp(y, 180), 8, 0.6), 0.03, min(0.25, d * 0.3))
 @fx('thunder', -14, 0.7)
 def thunder(R, d, o): c = Clip(3.4); t = tt(0.5); c.add(wide(np.tanh(4 * bp(R.nz(len(t)), 700, 9000) * np.exp(-t * 14) * (0.4 + 0.6 * (R.nz(len(t)) > 0))), 9, 0.7), 0, 0.8); x = tt(3.2); roll = np.interp(x, np.linspace(0, 3.2, 22), R(0.2, 1.0, 22)); c.add(wide(lp(R.nz(len(x)), 150) * 7 * roll * np.exp(-x * 1.1) + lp(R.nz(len(x)), 600) * roll * np.exp(-x * 3) * 1.2, 17, 0.5), 0.02).add(boomy(R, 0.8, 1.8, 32), 0.01); return fade(c.b, 0.0008, 0.5)
 @fx('thunder_far', -24, 0.8)
