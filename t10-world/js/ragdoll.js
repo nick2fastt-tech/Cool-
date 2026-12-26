@@ -1,6 +1,6 @@
 // People go limp: thirteen solid pieces joined like a real skeleton. rigid.js moves them, the same body shows them.
 import { THREE, V3, clamp, lerp } from './util.js';
-import { Body, Joint, Pull } from './rigid.js';
+import { Body, Joint, Pull, Rigid, corners } from './rigid.js';
 export const PART = ['pelvis', 'chest', 'head', 'arm_l', 'hand_l', 'arm_r', 'hand_r', 'thigh_l', 'calf_l', 'foot_l', 'thigh_r', 'calf_r', 'foot_r'];
 const BONE = [0, 3, 5, 7, 8, 11, 12, 14, 15, 16, 18, 19, 20], FROM = [0, -1, -2, 1, -3, 2, 1, 3, 4, 4, 1, 5, 6, 6, 7, 8, 9, 9, 10, 11, 12, 12]; // which piece moves each bone (-: between two)
 const MASS = [13, 24, 5.2, 2.2, 1.9, 2.2, 1.9, 9.5, 4, 1.3, 9.5, 4, 1.3], qr = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), v0 = V3(), v1 = V3(), eu = new THREE.Euler(), XA = V3(1, 0, 0);
@@ -93,4 +93,14 @@ export class Rag {
   /** thrown from p: what is closer flies harder, so the body turns over by itself */
   burst(p, pw) { this.G.rigid.wake(this); for (const b of this.b) { const x = b.x - p.x, y = b.y - p.y + .5, z = b.z - p.z, d = Math.hypot(x, y, z) || 1, k = pw * (1.25 - .5 * Math.min(1, d / 8)) * (.85 + .3 * Math.random()) / d; b.vx += x * k; b.vy += y * k + pw * .28; b.vz += z * k; } }
   get speed() { return Math.sqrt(this.b[0].sp2); }
+}
+/** a short exercise for the physics while the game still loads, so that the first real fall runs as smoothly as the tenth */
+export function* practice(G) {
+  const n = [...G.crowd.list, G.player].find(n => n.body.jp && n.body.anim?.a); if (!n) return; const g = Object.create(G), p = G.player.p; g.traffic = null; const S = g.rigid = new Rigid(g);
+  for (let r = 0; r < 2; r++) {
+    for (let i = 0; i < 2; i++) { const a = new Rag(g, n.body, n.s || n.scale || 1, { v: V3(i ? 1.5 : -1, 0, 1), tone: i ? .42 : .08 }); a.shift(p.x - n.p.x + i * .6 - .3, p.y - n.p.y + .1, p.z - n.p.z); S.add(a); }
+    for (let i = 0; i < 6; i++) { const b = new Body(4, .2, .2, .2, corners(.2, .2, .2), { box: true }); b.put(p.x + .5, p.y + .4 + i * .42, p.z + .4, new THREE.Quaternion(0, .1 * i, 0, 1).normalize()); S.add({ b: [b], solo: true, r: .36, ent: null, c: [0, 0, 0], k: 1, l: new Float64Array(12), hit() { }, end() { } }); }
+    for (let i = 0; i < 8; i++) { const h = .2, q = .07, b = new Body(9.5, q, h, q, Float64Array.of(0, -h, 0, q, 0, -h * .35, 0, q, 0, h * .35, 0, q, 0, h, 0, q), { fr: .85, re: .05, ld: .1, ad: .8, roll: 7 }); b.put(p.x + .3 * i - 1, p.y + .5 + i * .1, p.z - .2, new THREE.Quaternion(.3, .1 * i, .4, 1).normalize()); S.add({ b: [b], j: [], r: h + q, hit() { }, end() { } }); }
+    for (let k = 0; k < 16; k++) { S.step(.03); for (const a of S.list) a.pose?.(); yield; } S.list.length = 0;
+  }
 }

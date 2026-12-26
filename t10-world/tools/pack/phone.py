@@ -58,7 +58,7 @@ def humans():
     J['files'] = [f for f in J['files'] if f in J['layers'] or f in ('player_skin', 'feet')]; J['nm'] = []
     os.makedirs(f'{B}/humans/tex', exist_ok=True); open(f'{B}/humans/humans.bin', 'wb').write(W.b); json.dump(J, open(f'{B}/humans/humans.json', 'w'), separators=(',', ':'))
     print('people', len(D), '->', len(W.b), 'points', sum(e['np'] for e in P.values()), 'corners', sum(e['nv'] for e in P.values()))
-    for f in ('anims.json', 'anims.bin'): shutil.copy(f'{A}/humans/{f}', f'{B}/humans/{f}')
+    for f in ('anims.json', 'anims.bin', 'veins.bin'): shutil.copy(f'{A}/humans/{f}', f'{B}/humans/{f}')
 
 
 def creatures():
