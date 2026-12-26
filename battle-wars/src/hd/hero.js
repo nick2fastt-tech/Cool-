@@ -156,6 +156,8 @@ export class Hero {
   sim(t) {
     const J = this.b.J, dt = 1 / 30, n = 24, run = (w, z, src) => { const x = V3(), v = V3(); for (let i = 2; i < src.length; i++) { const acc = src[i].clone().add(src[i - 2]).addScaledVector(src[i - 1], -2).multiplyScalar(1 / (dt * dt)); for (let q = 0; q < 3; q++) { const h = dt / 3; v.addScaledVector(x, -w * w * h).addScaledVector(v, -2 * z * w * h).addScaledVector(acc, -h); x.addScaledVector(v, h); } } return x; };
     const hs = [], cs = [], tip = V3(); for (let i = n; i >= 0; i--) { this.solve(t - i * dt); hs.push(J.headC.localToWorld(tip.set(0, 0.25, 0)).clone()); cs.push(J.chest.localToWorld(tip.set(0.08, 0.05, 0.13)).clone()); }
+    // a change of place at a cut is not a movement: take it out, or coats and scarves would swing after every cut
+    for (const p of [hs, cs]) for (let i = 1; i <= n; i++) { const d = p[i].clone().sub(p[i - 1]), r = i > 1 ? p[i - 1].clone().sub(p[i - 2]) : p[2].clone().sub(p[1]); if (i === 1 && d.length() < r.length()) continue; if (d.distanceTo(r) > 0.3) { d.sub(r); for (let j = 0; j < i; j++) p[j].add(d); } }
     const lim = (v, m) => { const l = v.length(); return l > m ? v.multiplyScalar(m * (1 + Math.log(l / m) * 0.3) / l) : v; };
     const flat = (v) => { v.y *= v.y < 0 ? 0.22 : 0.6; return v; }, h = lim(flat(run(15, 0.32, hs)), 0.05), hat = lim(run(9, 0.22, hs), 0.09), s = lim(run(8, 0.24, cs), 0.1); this.solve(t); const iq = J.headC.getWorldQuaternion(Q()).invert(), ic = J.chest.getWorldQuaternion(Q()).invert();
     this.sw = { hair: h.applyQuaternion(iq).multiplyScalar(1 / this.h.R0 * 0.75), hat: hat.applyQuaternion(iq).multiplyScalar(8), scarf: s.applyQuaternion(ic) };
