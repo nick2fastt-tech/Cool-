@@ -54,11 +54,6 @@ export function arms(b, Q, px, py, pz) {
   for (const i of [1, 2, 3, 10, 11, 12, 13]) fk(i, Q); const gp = h.gp ||= new Float32Array(3), gq = h.gq ||= new Float32Array(4), o = h.other ? hand.l : R; if (h.other) for (const i of [6, 7, 8, 9]) fk(i, Q); const m = h.other ? 9 : 13, ga = h.ga ?? .26, sa = Math.sin(ga), ca = Math.cos(ga); rot(t0, G, m * 4, o.c[0], o.c[1], o.c[2]); gp[0] = P[m * 3] + t0[0]; gp[1] = P[m * 3 + 1] + t0[1]; gp[2] = P[m * 3 + 2] + t0[2]; const au = [...rot(t0, G, m * 4, ...o.up)], af = [...rot(t0, G, m * 4, ...o.fw)]; frameQ(gq, 0, [sa, ca, 0], [ca, -sa, 0], au, af); if (h.obj) { h.obj.position.set(gp[0], gp[1], gp[2]); h.obj.quaternion.set(gq[0], gq[1], gq[2], gq[3]); }
 }
 
-/** a hit goes through the body: back and head swing away from it and come back. b.jolt = { x, z (world direction), t } */
-export function jolt(b, Q, dt) {
-  const j = b.jolt; if ((j.t -= dt * 2.7) <= 0) { b.jolt = null; return; } const u = 1 - j.t, k = Math.sin(Math.min(1, u * 3.2) * Math.PI / 2) * j.t * j.t * .62, a = b.root.rotation.y, c = Math.cos(a), s = Math.sin(a), x = j.x * c - j.z * s, z = j.x * s + j.z * c, l = Math.hypot(x, z) || 1; for (const [i, w] of [[1, .3], [2, .45], [3, .5], [5, .75]]) { axis(q0, z / l, 0, -x / l, k * w * Math.min(1.4, l)); mul(q1, 0, q0, 0, Q, i * 4); Q[i * 4] = q1[0]; Q[i * 4 + 1] = q1[1]; Q[i * 4 + 2] = q1[2]; Q[i * 4 + 3] = q1[3]; }
-}
-
 const SD = [0, 0, 0], SW = [0, 0, 0, 1];
 /** something wakes up in a body that lies there: arms and neck shake, the head comes up, the back arches. every shake lifts a limb or slides it, so nothing goes into the ground.
  * b.stir = { t (seconds), s (seed), a, r (how much both arms, the right arm shake), n (neck), lift, turn, tilt (head), arch, kick, claw (right forearm along the ground) }, all in radians */

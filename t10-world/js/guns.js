@@ -16,6 +16,7 @@ export function bodyHit(b, k, o, d, max) {
   }
   return best;
 }
+const HJ = new Float32Array(66);
 export class Guns {
   constructor(G) {
     this.G = G; this.inv = []; this.cur = null; this.shots = []; this.cool = 0; this.aimT = 0; this.on = false; this.pm = new Map(); this.stuck = []; this.streaks = []; this.cas = []; const n = 48, g = new THREE.BoxGeometry(1, 1, 1).translate(.5, 0, 0);
@@ -57,7 +58,7 @@ export class Guns {
   zoom(on) { const g = this.cur && GUNS[this.cur.id]; this.scope = on === undefined ? !this.scope : on; if (!g) this.scope = false; this.aimT = 1.7; }
   reload() { const c = this.cur, g = c && GUNS[c.id]; if (!g || this.load > 0 || c.n >= g.m) return !!g; this.load = 1e-4; this.scope = false; this.click(0); return true; }
   shoot() {
-    const c = this.cur, G = this.G, P = G.player; if (!c || this.cool > 0 || this.load > 0 || P.car || P.rag || P.down > 0) return; const g = GUNS[c.id]; if (c.n <= 0) { this.reload(); return; } if (!this.inf) c.n--; this.cool = 60 / g.r / (this.fast || 1); this.aimT = 1.7; const b = P.body, h = b.hold; if (h && h.aim < .75) { h.aim = .9; h.yaw = angDiff(P.face, Math.PI - P.cy); h.pitch = -P.cp; b.update(0); } const { o, d } = this.look(); this.fire(g, o, d, this.muzzle(b, g), P);
+    const c = this.cur, G = this.G, P = G.player; if (!c || this.cool > 0 || this.load > 0 || P.car || P.rag || P.down > 0) return; const g = GUNS[c.id]; if (c.n <= 0) { this.reload(); return; } if (!this.inf) c.n--; this.cool = 60 / g.r / (this.fast || 1); this.aimT = 1.7; const b = P.body, h = b.hold; if (h && h.aim < .75) { h.aim = .9; h.yaw = angDiff(P.face, Math.PI - P.cy); h.pitch = -P.cp; b.update(0); } const { o, d } = this.look(); /* held by one of the dead: right into its face */ const z = P.grab && G.undead.holder(P); if (z) { joints(z.body, HJ); o.set(P.p.x, P.p.y + 1.35 * P.scale, P.p.z); d.set(HJ[15] - o.x, HJ[16] + .08 * z.s - o.y, HJ[17] - o.z).normalize(); } this.fire(g, o, d, this.muzzle(b, g), P);
     if (h) h.kick = Math.min(1.4, h.kick + g.k * .8); const up = g.k * .011 * (this.scope ? .6 : 1) * (this.rk ?? 1); P.cp = clamp(P.cp - up, -1.45, 1.45); P.rec = (P.rec || 0) + up * .62; P.cy += rr(-1, 1) * up * .35; P.shake = Math.max(P.shake, Math.min(.5, g.k * .07)); if (g.k >= 1.6 && P.scale < 2 && this.rk !== 0) { const f = P.forward(V3()); P.v.x -= f.x * g.k * .8; P.v.z -= f.z * g.k * .8; } if (c.n <= 0) this.lt = .35; navigator.vibrate?.(Math.min(40, 8 + g.k * 14));
   }
   /** one shot of any gun, by anybody */
