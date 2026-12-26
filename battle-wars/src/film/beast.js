@@ -39,3 +39,6 @@ export class Beast {
   }
 }
 const kindTail = (k) => (k.wing ? 0.75 : 0.55);
+
+// where the head of an animal is (for antlers and such): o as in set()
+export const headOf = (kind, o) => { const k = Beast.prototype.skel.call({ k: KIND[kind] }, o), h = k.sp[8], e = new THREE.Euler(-(o.pitch ?? 0), o.yaw ?? 0, o.roll ?? 0, 'YXZ'); return { p: V3(h[0], h[1] + 0.1, h[2] - 0.03).multiplyScalar(o.s ?? 1.5).applyEuler(e).add(o.p), e, s: o.s ?? 1.5 }; };

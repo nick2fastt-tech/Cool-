@@ -18,7 +18,7 @@ export class Swarm {
   set(t, fn) { const o = this.o; let any = false; for (let i = 0; i < this.n; i++) { o.r[0] = o.r[1] = o.r[2] = 0; o.q = null; o.s = 1; const ok = fn(i, t, o) !== false; if (ok) { any = true; Q0.copy(o.q ?? Q0.setFromEuler(E.set(...o.r))); M.compose(o.p, Q0, SC.setScalar(o.s)); } else M.compose(DOWN, Q0.identity(), SC.setScalar(0)); for (const im of this.ims) im.setMatrixAt(i, M); } for (const im of this.ims) { im.visible = any; im.instanceMatrix.needsUpdate = true; } }
   hide() { for (const im of this.ims) im.visible = false; }
 }
-const mats = (fn) => { let r; prop((s) => { r = fn(); s.box(0.001, 0.001, 0.001, plain(0xffffff), [0, 0, 0]); }); return r; };
+export const mats = (fn) => { let r; prop((s) => { r = fn(); s.box(0.001, 0.001, 0.001, plain(0xffffff), [0, 0, 0]); }); return r; };
 export const plates = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.plate(), plain(0xffffff, { rough: 0.18, coat: 1, side: THREE.DoubleSide })]]), n, { cols: [0xffffff, 0xf0f4ff, 0xffe8d0, 0xbcd8ff, 0xffc9c0], ...o });
 export const bowls = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.bowl(), plain(0xffffff, { rough: 0.2, coat: 1, side: THREE.DoubleSide })]]), n, { cols: [0xffffff, 0xffe0b0, 0xbcd8ff, 0xf0a0a0], ...o });
 export const mugs = (film, n, o = {}) => new Swarm(film, mats(() => [[Pr.shape.mug(), plain(0xffffff, { rough: 0.22, coat: 1, side: THREE.DoubleSide })]]), n, { cols: [0x2a62d8, 0xe86a2a, 0x2a9a4a, 0x5a3a9a, 0xf0f0f0, 0xd0202c], ...o });

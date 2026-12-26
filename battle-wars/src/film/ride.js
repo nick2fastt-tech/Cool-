@@ -15,6 +15,9 @@ export function ride(film, st, o = {}) {
   // from time t on the sleigh flies somewhere else
   R.addSky = (t, kind, c = {}) => { const v = buildSky(film, kind, { cloudY: -26, cityY: -170, ...c }); R.ws.push([t, v]); v.show(false); return v; };
   st.fog = w0.fog; const q = new THREE.Quaternion();
+  // how the world leans round the sleigh, and where a point of the sky is as seen from the sleigh
+  R.tilt = (t) => { const k = keyed(R.sway, t); return [keyed(R.pitch, t) + k * (0.02 * S(t * 0.61 + 2) + 0.012 * S(t * 1.53)), keyed(R.yaw, t), -(keyed(R.roll, t) + k * (0.034 * S(t * 0.83) + 0.018 * S(t * 1.9 + 1)))]; };
+  R.out = (v, t) => v.clone().applyEuler(new THREE.Euler(...R.tilt(t)));
   st.on((t, S_, fresh, shot) => {
     let w = w0; if (R.ws.length > 1) { for (const [a, v] of R.ws) if ((shot.t ?? t) >= a - 1e-6) w = v; for (const [, v] of R.ws) v.show(v === w); S_.fog = w.fog; }
     const k = keyed(R.sway, t), r = keyed(R.roll, t) + k * (0.034 * S(t * 0.83) + 0.018 * S(t * 1.9 + 1)), p = keyed(R.pitch, t) + k * (0.02 * S(t * 0.61 + 2) + 0.012 * S(t * 1.53)); w.W.rotation.set(p, keyed(R.yaw, t), -r); w.set(odo(R.spd, t), keyed(R.wisp, t), keyed(R.alt, t), keyed(R.land, t));
@@ -28,7 +31,7 @@ export function ride(film, st, o = {}) {
 }
 // the sleigh standing (or moving) in a place: at(t) -> [x, y, z, yaw, pitch, roll]
 export function park(film, st, at, o = {}) {
-  const sl = buildSleigh(), api = sl.userData.api; film.scene.add(sl); const R = { sl, api, at, power: [[0, 0]], thrust: [[0, 0]], steer: [[0, 0]], star: o.star ?? (() => false), show: o.show ?? (() => true) };
+  const sl = buildSleigh(), api = sl.userData.api; film.scene.add(sl); (st.fars ??= []).push({ obj: sl, at: () => sl.position.clone().add(V3(0, 0.9, 0)) }); const R = { sl, api, at, power: [[0, 0]], thrust: [[0, 0]], steer: [[0, 0]], star: o.star ?? (() => false), show: o.show ?? (() => true) };
   st.on((t) => { const p = R.at(t); sl.visible = R.show(t); if (!sl.visible) return; sl.position.set(p[0], p[1], p[2]); sl.rotation.set(p[4] ?? 0, p[3] ?? 0, p[5] ?? 0, 'YXZ'); sl.updateMatrixWorld(true); api.set(t, keyed(R.power, t), keyed(R.thrust, t), R.star(t)); api.wheel.rotation.z = keyed(R.steer, t); });
   const e = new THREE.Euler(0, 0, 0, 'YXZ'); R.w = (x, y, z, t = 0) => { const p = R.at(t); e.set(p[4] ?? 0, p[3] ?? 0, p[5] ?? 0); return V3(x, y, z).applyEuler(e).add(V3(p[0], p[1], p[2])); };
   R.sit = (a, t, x, row, c = {}) => { const z = SEAT.rows[row] + (c.dz ?? 0), h = c.h ?? SEAT.h, f0 = a.flyF, p = R.w(x, SEAT.y, z, t); a.place(t, p.x, p.z, R.at(t)[3] ?? 0, p.y); a.fly((q, w) => { if (q < t - 1e-6 || q >= (c.t1 ?? 1e9)) return f0 ? f0(q, w) ?? w : w; const v = R.w(x, SEAT.y, z, q); return [v.x, v.y, v.z, R.at(q)[3] ?? 0]; }); if (c.t1) a.airs?.length; a.sit(t, h, { now: true, back: c.back ?? 0.14, lean: c.lean ?? -0.05, L: c.L, R: c.R }); if (c.L || c.R) a.rest = [c.L ?? 'knee', c.R ?? 'knee']; return a; };

@@ -23,28 +23,43 @@ class Writer {
 const I4_ = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 const floats = (a, k) => { if (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && a.itemSize === k) return a.array; const n = a.count, o = new Float32Array(n * k), g = ['getX', 'getY', 'getZ', 'getW']; for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) o[i * k + c] = c < a.itemSize ? a[g[c]](i) : 1; return o; };
 
+const ATT = [['position', 0, 3, 0], ['normal', 1, 3, 0], ['uv', 2, 2, 0], ['color', 3, 4, 1], ['skinIndex', 4, 4, 2], ['skinWeight', 5, 4, 2], ['aTan', 6, 3, 4], ['aAux', 7, 3, 4], ['bake', 8, 3, 0]];
 export class Native {
   static I4 = I4_;
-  constructor(film, url) { this.film = film; this.url = url + '/p' + Math.random().toString(36).slice(2); this.res = new Writer(1 << 22); this.cmd = new Writer(1 << 22); this.n = 0; this.missing = new Set(); this.m4 = new THREE.Matrix4(); this.chain = Promise.resolve(); }
+  constructor(film, url) { this.film = film; this.url = url + '/p' + Math.random().toString(36).slice(2); this.res = new Writer(1 << 22); this.cmd = new Writer(1 << 22); this.n = 0; this.bt = 0; this.missing = new Set(); this.m4 = new THREE.Matrix4(); this.chain = Promise.resolve(); }
   id(o) { return (o._nid ??= ++this.n); }
   close() { return fetch(this.url.replace(/\/p([^/]*)$/, '/bye//p$1'), { method: 'POST' }).catch(() => 0); }
   // requests go out one after the other, so everything arrives in the order it was made
   post(b) { return (this.chain = this.chain.then(() => fetch(this.url, { method: 'POST', body: b })).then((r) => r.arrayBuffer())); }
   ship() { if (this.res.o > 1 << 24) this.post(this.res.give()); }
-  // points, normals, colours ... sent once, and again only when they change
+  // points, normals, colours ... sent once, and again only when they change. The renderer throws the source data away as soon as
+  // it has made its pieces from it; something that changes later is sent once more in full and then stays there.
   geo(g, vcol, hair, skin) {
-    const A = g.attributes, p = A.position, id = this.id(p), v = (p._nv ??= {}), R = this.res, list = [['position', 0, 3], ['normal', 1, 3], ['uv', 2, 2], ...(vcol ? [['color', 3, 4]] : []), ...(skin ? [['skinIndex', 4, 4], ['skinWeight', 5, 4]] : []), ...(hair ? [['aTan', 6, 3], ['aAux', 7, 3]] : []), ['bake', 8, 3]]; let bits = 0; const send = [];
-    for (const [k, b, n] of list) { const a = A[k]; if (!a) continue; const ver = a.version ?? a.data?.version ?? 0; if (v[k] === ver + 1) continue; v[k] = ver + 1; bits |= 1 << b; send.push([a, b, n]); }
-    if (bits) { R.begin(1).u(id, p.count, bits); for (const [a, b, n] of send) if (b === 4) R.ha(a.array); else R.fa(floats(a, n)); R.end(); this.ship(); } return id;
+    const A = g.attributes, p = A.position, id = this.id(p), v = (p._nv ??= {}), R = this.res, fl = (p._fl = (p._fl ?? 0) | (vcol ? 1 : 0) | (skin ? 2 : 0) | (hair ? 4 : 0)); let bits = 0, send = null;
+    const pick = (all) => { for (const [k, b, n, f] of ATT) { if (f && !(fl & f)) continue; const a = A[k]; if (!a) continue; const ver = a.version ?? a.data?.version ?? 0; if (!all && v[k] === ver + 1) continue; v[k] = ver + 1; bits |= 1 << b; (send ??= []).push([a, b, n]); } };
+    pick(false); if (!bits) return id; if (p._bt !== undefined && p._bt !== this.bt && !p._stay) { p._stay = true; send = null; bits = 0; pick(true); }
+    p._bt = this.bt; if (send.some(([a]) => a.count && !(a.array ?? a.data?.array)?.length)) console.error('points were already handed over'); R.begin(1).u(id, p.count, bits | (p._stay ? 1 << 15 : 0)); for (const [a, b, n] of send) if (b === 4) R.ha(a.array); else R.fa(floats(a, n)); R.end(); this.ship(); return id;
   }
+  // a further piece of something whose source data may be gone on the other side
+  again(g) { const p = g.attributes.position; if (p._bt === this.bt || p._stay) return; p._stay = true; p._nv = {}; const f = p._fl; this.geo(g, f & 1, f & 4, f & 2); }
   piece(g, gid, keep = 0) {
-    const ix = g.index, dr = g.drawRange, key = `${gid}:${ix ? ix.version : -1}:${dr.start}:${Math.min(dr.count, 1e9)}`; if (g._np?.key === key) return g._np.id; const id = ++this.n; g._np = { key, id }; const n = ix ? ix.count : g.attributes.position.count, a = dr.start, z = Math.min(n, dr.start + dr.count), arr = ix ? ix.array.subarray(a, z) : Uint32Array.from({ length: z - a }, (_, i) => a + i); this.res.begin(2).u(id, gid, arr.length, keep).ua(arr).end(); return id;
+    const ix = g.index, dr = g.drawRange, key = `${gid}:${ix ? ix.version : -1}:${dr.start}:${Math.min(dr.count, 1e9)}`; if (g._np?.key === key) return g._np.id; this.again(g); const id = ++this.n; g._np = { key, id }; const n = ix ? ix.count : g.attributes.position.count, a = dr.start, z = Math.min(n, dr.start + dr.count), arr = ix ? ix.array.subarray(a, z) : Uint32Array.from({ length: z - a }, (_, i) => a + i); this.res.begin(2).u(id, gid, arr.length, keep).ua(arr).end(); return id;
   }
   tex(t, alpha = false) {
-    if (!t) return 0; const id = this.id(t); if (t._nv === t.version && (!alpha || t._na)) return id; const im = t.image; if (!im) return 0; t._nv = t.version; t._na ||= alpha; const R = this.res, fl = (t._na ? 16 : 0) | (t.colorSpace === THREE.SRGBColorSpace ? 1 : 0) | (t.wrapS === THREE.ClampToEdgeWrapping ? 2 : 0) | (t.wrapT === THREE.ClampToEdgeWrapping ? 4 : 0) | (t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter ? 8 : 0);
+    if (!t) return 0; const id = this.id(t); if (t._nv === t.version && (!alpha || t._na)) return id; const im = t.image; if (!im) return 0; t._nv = t.version; t._na ||= alpha; if (im._gone) console.error('a picture was already handed over'); const R = this.res, fl = (t._na ? 16 : 0) | (t.colorSpace === THREE.SRGBColorSpace ? 1 : 0) | (t.wrapS === THREE.ClampToEdgeWrapping ? 2 : 0) | (t.wrapT === THREE.ClampToEdgeWrapping ? 4 : 0) | (t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter ? 8 : 0);
     if (t.type === THREE.HalfFloatType) { const lv = t.mipmaps?.length ? t.mipmaps : [im]; R.begin(3).u(id, im.width, im.height, 1, fl, 1, lv.length); for (const l of lv) R.ha(l.data); R.end(); return id; }
     let d, w = im.width, h = im.height; if (im.data) d = new Uint8Array(im.data.buffer, im.data.byteOffset, w * h * 4); else { let c = im; if (!c.getContext) { c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0); } d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data; }
-    R.begin(3).u(id, w, h, 0, fl, t.anisotropy || 1, 1); R.need(w * h * 4 + 16); if (t.flipY) for (let y = 0; y < h; y++) R.u8.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), R.o + y * w * 4); else R.u8.set(d.subarray(0, w * h * 4), R.o); R.o += w * h * 4; R.end(); this.ship(); if (t._free && im.getContext) { im.width = im.height = 1; Native.freed = (Native.freed ?? 0) + 1; } return id;
+    R.begin(3).u(id, w, h, 0, fl, t.anisotropy || 1, 1); R.need(w * h * 4 + 16); if (t.flipY) for (let y = 0; y < h; y++) R.u8.set(d.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), R.o + y * w * 4); else R.u8.set(d.subarray(0, w * h * 4), R.o); R.o += w * h * 4; R.end(); this.ship(); return id;
+  }
+  // everything a scene owns, handed over in small portions before the first picture. What the page does not need any more
+  // (drawn pictures, hair and skin points) is let go, so that memory does not hold it all twice.
+  async warm(scene) {
+    const seen = new Set(), ms = [], ob = [], keep = new Set(), used = new Set(); scene.traverse((o) => { if (!o.isMesh || !o.geometry?.attributes?.position) return; for (const m of [].concat(o.material)) if (m && !seen.has(m)) { seen.add(m); ms.push(m); } if (![].concat(o.material).every((m) => Native.can(m)) || o.geometry.userData?.dyn || o.userData?.dyn) return; if (!seen.has(o.geometry)) { seen.add(o.geometry); ob.push(o); } });
+    const pour = async () => { if (this.res.o > 1 << 22) this.post(this.res.give()); await this.chain; }, tx = (t, al = false) => { if (!t) return; this.tex(t, al); if (t.image?.getContext) used.add(t.image); };
+    for (const m of ms) { const U = m.uniforms, D = m.defines ?? {}; if (!U || !Native.can(m)) { for (const q of [...Object.values(m), ...Object.values(U ?? {}).map((x) => x?.value)]) if (q?.isTexture) keep.add(q.image); continue; } if (m.userData.fx) tx(U.t?.value, true); else { if (D.MAP) tx(U.uMap.value, !!D.BLEND); if (D.NMAP) tx(U.uNor.value); if (D.OMAP) tx(U.uOrm.value); if (D.EMAP) tx(U.uEmi.value); } if (this.res.o > 1 << 23) await pour(); }
+    for (const c of used) if (!keep.has(c)) { c.width = c.height = 1; c._gone = true; } Native.freed = (Native.freed ?? 0) + used.size;
+    for (const o of ob) { const g = o.geometry, m = [].concat(o.material)[0], hair = !!m.defines?.HAIR, sk = o.isSkinnedMesh, gid = this.geo(g, !!m.vertexColors, hair, sk); if (!Array.isArray(o.material)) this.piece(g, gid, Native.glass(m) ? 1 : 0); if (!sk && !o.isInstancedMesh && !Array.isArray(o.material) && !Native.glass(m)) this.castPiece(o, g, gid); if (this.res.o > 1 << 23) await pour(); if (hair && !sk && !o.userData.lods && !Array.isArray(o.material) && g.attributes.position.count > 2000) { if (!g.boundingSphere) g.computeBoundingSphere(); for (const k in g.attributes) { const a = g.attributes[k]; if (a.isBufferAttribute && a.array.length) a.array = new a.array.constructor(0); } if (g.index) g.index.array = new g.index.array.constructor(0); } }
+    await pour(); globalThis.gc?.();
   }
   static can(m) { return (m.isCine && !m.defines.ATEST && !m.userData.o?.extra) || m.userData.fx > 0; }
   static glass(m) { return m.userData.fx > 0 || !!m.defines?.BLEND; }
@@ -62,7 +77,7 @@ export class Native {
   }
   // big props throw shadows with a much simpler copy of themselves (4 mm off at most)
   castPiece(o, g, gid) {
-    if (g._ncp !== undefined) return g._ncp; const ix = g.index, n = ix ? Math.min(ix.count, g.drawRange.count) : 0; if (n < 9000 || !(g.attributes.position.array instanceof Float32Array) || o.userData.dyn) return (g._ncp = 0); const e = o.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]) || 1, a = thin(new Uint32Array(ix.array.subarray(g.drawRange.start, g.drawRange.start + n)), g.attributes.position.array, 0.004 / sc, true); if (a.length > n * 0.7) return (g._ncp = 0); const id = ++this.n; this.res.begin(2).u(id, gid, a.length, 0).ua(a).end(); return (g._ncp = id);
+    if (g._ncp !== undefined) return g._ncp; const ix = g.index, n = ix ? Math.min(ix.count, g.drawRange.count) : 0; if (n < 9000 || !(g.attributes.position.array instanceof Float32Array) || o.userData.dyn) return (g._ncp = 0); const e = o.matrixWorld.elements, sc = Math.hypot(e[0], e[1], e[2]) || 1, a = thin(new Uint32Array(ix.array.subarray(g.drawRange.start, g.drawRange.start + n)), g.attributes.position.array, 0.004 / sc, true); if (a.length > n * 0.7) return (g._ncp = 0); this.again(g); const id = ++this.n; this.res.begin(2).u(id, gid, a.length, 0).ua(a).end(); return (g._ncp = id);
   }
   // sparks, smoke, flames and glows: squares that always face the camera
   sprites(o, m) {
@@ -94,5 +109,5 @@ export class Native {
     C.f(...v(G.uFogC.value), ...v(G.uFogP.value), G.uBakeI.value, ...v(G.uSetTint.value), G.uMirI.value, t, 8, nd); for (let i = 0; i < 16; i++) C.f(...(i < nd ? v(this.dd[i]) : [0, 1, 0])); for (let i = 0; i < 16; i++) C.fa(i < nd ? this.dm[i].elements : new Float32Array(16)); C.end();
   }
   view(slot, W, H, layers, occ, pass, clear, depth, weight, cam, mirror = false) { const vp = this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements, e = cam.matrixWorldInverse.elements, p = cam.position; this.cmd.begin(14).u(slot, W, H, layers, occ, pass ? 1 : 0, clear ? 1 : 0, depth ? 1 : 0, mirror ? 1 : 0).f(weight, cam.near).fa(vp).f(p.x, p.y, p.z, e[2], e[6], e[10], e[14]).end(); }
-  flush() { const a = this.res.take(), b = this.cmd.take(), o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return this.post(o); }
+  flush() { this.bt++; const a = this.res.take(), b = this.cmd.take(), o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return this.post(o); }
 }

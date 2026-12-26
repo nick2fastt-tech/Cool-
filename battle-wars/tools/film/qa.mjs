@@ -1,12 +1,12 @@
 // Looks for mistakes in a scene without drawing it: people who jump, sink, walk through each other or talk off camera.
 // node tools/film/qa.mjs <scene[,scene]>
 import { createRequire } from 'module';
-import { serve, LAUNCH } from './server.mjs';
+import { serve, LAUNCH, quiet } from './server.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright'), list = process.argv[2].split(',');
 const srv = await serve(), b = await chromium.launch(LAUNCH);
 await Promise.all(list.map(async (id) => {
   const p = await b.newPage(), out = []; p.on('pageerror', (e) => out.push('PAGE ERROR ' + e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) out.push(m.text().slice(0, 700)); });
-  await p.goto(`http://127.0.0.1:${srv.address().port}/film.html?render&w=320&h=180&scene=${id}`); await p.waitForFunction('window.ready || window.failed', null, { timeout: 200000 }).catch((e) => out.push(e.message));
+  await p.goto(`http://127.0.0.1:${srv.address().port}/film.html?render&w=320&h=180&scene=${id}`); await quiet(p); await p.waitForFunction('window.ready || window.failed', null, { timeout: 200000 }).catch((e) => out.push(e.message));
   const r = await p.evaluate(() => {
     const st = window.film?.film?.stage ?? window.film?.stage; if (!st) return 'no stage'; const o = [], seen = new Map(), say = (k, t, m) => { const q = seen.get(k); if (q && t - q < 0.6) { seen.set(k, t); return; } seen.set(k, t); o.push(`${t.toFixed(2)} ${m}`); };
     const N = Math.floor(st.dur * 24), A = Object.entries(st.A), sh = st.shots; let si = 0; const prev = {};

@@ -73,6 +73,6 @@ async function hall(film, o = {}) {
 // the hall with everything that moves. Change time (hours on the clock), spin (angle of the wheels), door, star, at will
 export default async function buildCastle(film, o = {}) {
   const B = await hall(film, o), G = gears(), hd = hands(), ri = starRings(), star = midnightStar(0.3), cg = cage(), dr = doors(); hd.position.set(HALL.clock[0], HALL.clock[1], -9.6); ri.position.set(...HALL.star); cg.position.set(...HALL.cage); film.scene.add(G, hd, ri, star, cg, dr);
-  const A = { ...B, G, hands: hd, rings: ri, star, cage: cg, doors: dr, look: LOOK, time: () => 11.68, spin: (t) => t * 0.55, starAt: () => V3(...HALL.star), starOn: () => 1, door: () => 0, update(t, S) { const a = A.spin(t); G.userData.turn(a); ri.userData.turn(a * 1.4); hd.userData.r.set(A.time(t)); const p = A.starAt(t), k = A.starOn(t); star.visible = !!p && k > 0.001; if (p) { star.position.copy(p); star.userData.set?.(t, k); } dr.userData.set(A.door(t)); void S; } };
+  const A = { ...B, G, hands: hd, rings: ri, star, cage: cg, doors: dr, look: LOOK, time: () => 11.68, spin: (t) => t * 0.55, starAt: () => V3(...HALL.star), starOn: () => 1, door: () => 0, update(t, S) { const a = A.spin(t); G.userData.turn(a); ri.userData.turn(a * 1.4); hd.userData.r.set(A.time(t)); const p = A.starAt(t), k = A.starOn(t); star.visible = !!p && k > 0.001; if (p) { star.position.copy(p); star.userData.set?.(t, k, A.starWarm?.(t) ?? 0); star.scale.setScalar(A.starSize?.(t) ?? 1); } dr.userData.set(A.door(t)); void S; } };
   A.update(0); return A;
 }

@@ -30,7 +30,7 @@ export class Stage {
     if (o.at == null || o.move) this.T = l.t1 + (o.gap ?? 0.26); const list = who === 'everyone' ? this.here.filter((k) => this.A[k]) : [who], sp = list.map((k) => this.A[k]).filter(Boolean), to = o.to ? (typeof o.to === 'string' ? this.A[o.to] ?? o.to : o.to) : null;
     if (!o.off) for (const a of sp) { a.speak({ ...l, words: list.length > 1 ? null : l.words }, o); if (to) a.eye(t0 - 0.15 + this.R() * 0.2, to, o.w ?? 0.9); }
     if (!o.solo && sp.length === 1) for (const k of this.here) { const a = this.A[k]; if (!a || k === who || a.deaf) continue; if (to === a || this.R() < 0.8) a.eye(t0 + 0.1 + this.R() * 0.35, sp[0], 0.72 + 0.2 * this.R()); }
-    if (o.shot !== false && !o.off) { if (o.shot) this.shot(t0 - (o.pre ?? 0.16), typeof o.shot === 'string' ? { type: o.shot, who } : { who, ...o.shot }); else if (this.auto) this.cover(l, to); }
+    if (o.shot !== false && !o.off) { if (o.shot) this.shot(t0 - (o.pre ?? o.shot.pre ?? 0.16), typeof o.shot === 'string' ? { type: o.shot, who } : { who, ...o.shot }); else if (this.auto) this.cover(l, to); }
     return l;
   }
   // several people shout the same thing, each with their own voice
@@ -110,6 +110,8 @@ export class Stage {
       const a = this.A[k]; if (a.hid?.(tj)) { a.vis = false; a.P.show(false); continue; } const c = a.headAt(tj, -0.55 * a.sc), v = c.clone().sub(S.pos), z = v.dot(F), rr = (a.size ?? 1.05) * a.sc, lx = Math.abs(v.dot(right)), hy = Math.abs(v.clone().addScaledVector(F, -z).addScaledVector(right, -v.dot(right)).length()); const vis = s.show?.includes(k) || (z > -rr && lx < (Math.max(z, 0) * tv * 1.78 + rr) * 1.02 && hy < Math.max(z, 0) * tv + rr) && !s.hide?.includes(k); a.vis = vis; a.P.show(vis); if (!vis) continue; a._c = a.headAt(tj);
       a.cam = S.pos; a.quick = quick; a.frame(a.wt ? a.wt(tj) : tj, fresh, t); if (a.detail) a.detail(S); const lead = b.ids.includes(k), nr = b.near === k || (z < fd * 0.62 && !lead && (s.nearOK ?? true)), far = !lead && (a.lite && s.type !== 'cam' || z > fd * 1.45 + 0.4); a.P.setLayer(nr ? L.NEAR : far ? L.MID : L.FG); if (nr) near = true; if (!nr && !far) { fgs.push(a); }
     }
+    // big things far behind the focus go soft together with the people round them
+    for (const f of this.fars ?? []) { if (!f.obj.visible) continue; const c = f.at(tj), on = c.clone().sub(S.pos).dot(F) - 1.2 > fd * 1.45 + 0.4 && !fgs.some((a) => a._c.distanceTo(c) < 3.2); if (f.on === on) continue; f.on = on; f.list ??= (() => { const l = []; f.obj.traverse((m) => { if (m.isMesh && m.layers.isEnabled(L.FG)) l.push(m); }); return l; })(); for (const m of f.list) { m.layers.disable(on ? L.FG : L.MID); m.layers.enable(on ? L.MID : L.FG); } }
     this.S = S; if (near) S.near4 = { blur: s.nearBlur ?? 26 }; const c = V3(); let r = 0; if (fgs.length) { for (const a of fgs) c.addScaledVector(a._c, 1 / fgs.length); for (const a of fgs) r = Math.max(r, a._c.distanceTo(c)); const cl = s.type === 'xcu' || s.type === 'cu' ? 0.62 : s.type === 'mcu' ? 0.8 : s.type === 'med' ? 1.0 : 1.25; S.at = V3(c.x, cl < 1.2 ? c.y - cl * 0.35 : Math.max(0.75, c.y - 0.55), c.z); S.shadow = Math.min(4, r + cl); } else { S.at = S.look.clone(); S.shadow = 2; }
     for (const f of this.upd) f(tj, S, fresh, s); if (s.on) s.on(tj, S, x);
     let bk = 0, wh = 0; for (const f of this.fades) { const k = clamp((tj - f.t) / f.d), v = f.dir > 0 ? (tj >= f.t ? k : 0) : tj < f.t ? 1 : 1 - k, on = f.dir > 0 ? tj >= f.t && !this.fades.some((g) => g.dir < 0 && g.t >= f.t && tj >= g.t) : v > 0 && !this.fades.some((g) => g.dir > 0 && g.t < f.t && tj < g.t) && (tj >= f.t || !this.fades.some((g) => g !== f && g.t < f.t && g.dir > 0 && tj < g.t)); if (!on) continue; if (f.to === 'white') wh = Math.max(wh, v); else bk = Math.max(bk, v); } S.black = Math.max(S.black ?? 0, smoothstep(0, 1, bk)); S.white = Math.max(S.white ?? 0, wh);
@@ -125,10 +127,10 @@ export class Stage {
     for (const a of Object.values(this.A)) {
       if (!a.wt) continue; a.warp = null; const w = [], J = [...(a.jumps ?? [])];
       if (a.flyF || a.airs) for (const c of cuts) { let p = a.placeAt(c - 0.32); for (let t = c - 0.312; t < c + 0.3; t += 0.008) { const q = a.placeAt(t); if (far(p, q)) { let x = t - 0.008, y = t; for (let i = 0; i < 9; i++) { const m = (x + y) / 2; if (far(a.placeAt(x), a.placeAt(m))) y = m; else x = m; } if (!J.some((j) => Math.abs(j - y) < 0.004)) J.push(y); } p = q; } }
-      for (const tj of J) { if (!far(a.placeAt(tj - 3e-4), a.placeAt(tj + 3e-4))) continue; const g = this.gap(tj, 0.32), z = tj + 0.06; if (g > tj) w.push([tj, g, tj - 3e-4]); if (g < z) w.push([g, z, z]); } a.warp = w.length ? w : null;
+      for (const tj of J) { if (!far(a.placeAt(tj - 2.5e-3), a.placeAt(tj + 3e-4))) continue; const g = this.gap(tj, 0.32), z = tj + 0.06; if (g > tj) w.push([tj - 2.4e-3, g, tj - 2.5e-3]); if (g < z) w.push([g, z, z]); } a.warp = w.length ? w : null;
       for (const o of a.offs ?? []) { if (o[0] > 0.02) o[0] = this.gap(o[0], 0.16); if (o[1] < 1e4 && o[1] > 0.02) o[1] = this.gap(o[1], 0.16); }
     }
   }
-  end(dur) { this.dur = dur ?? this.T; this.snapJumps(); for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
+  end(dur) { this.dur = dur ?? this.T; for (const s of this.shots) { const k = Math.round(s.t * 24); if (k > 0 && Math.abs(s.t * 24 - k) < 2e-3) s.t = (k - 1e-3) / 24; } this.snapJumps(); for (const a of Object.values(this.A)) for (const s of a.steps ?? []) this.cues.push({ t: s.t, sfx: s.run ? 'runstep' : 'step', who: s.who, floor: this.floor ?? 'wood' }); this.cues.sort((a, b) => a.t - b.t); return this; }
 }
 export { Actor, L, setL, V3, angle, bump, spring, clamp, lerp, smoothstep, rng };
