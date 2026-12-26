@@ -1,6 +1,7 @@
 // A mouth that really reaches the skin: how a jaw opens, where a body can be bitten, and how teeth pull on the skin until it tears.
 import { V3, clamp } from './util.js';
 import { poseOf } from './ragdoll.js';
+import { mimic } from './dead.js';
 const st = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 /** which points of the face move with the lower jaw (0..127), which ones are inside the mouth, and a few points on the lips. worked out once from the closed mouth of the model */
 export function jawMap(H, sex) {
@@ -10,12 +11,16 @@ export function jawMap(H, sex) {
     for (let i = 0; i < np; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; }
     const at = new Uint32Array(np + 1); for (let i = 0; i < np; i++) at[i + 1] = at[i] + cn[i]; const nb = new Uint16Array(at[np]), k = new Uint32Array(np); for (let i = 0; i < o; i += 3) for (let j = 0; j < 3; j++) { const a = T[i + j]; nb[at[a] + k[a]++] = T[i + (j + 1) % 3]; nb[at[a] + k[a]++] = T[i + (j + 2) % 3]; }
     const L = [], U = []; for (let i = 0; i < np; i++) if (cn[i] && Math.abs(x(i)) < .0045 && z(i) > hd[2] + .07 && y(i) < hd[1] + .03) { if (N[i * 3 + 1] > .85) L.push(i); else if (N[i * 3 + 1] < -.85) U.push(i); }
-    let lo = -1, up = -1, bs = -9; for (const l of L) for (const u of U) { const dy = y(u) - y(l); if (dy < -.004 || dy > .014 || Math.abs(z(u) - z(l)) > .01) continue; const s = z(u) + z(l) - Math.abs(dy) * 4; if (s > bs) { bs = s; lo = l; up = u; } } const w = new Int8Array(np), c = new Uint8Array(np); if (lo < 0) return { w, c, lips: [] };
-    const walk = s => { const d = new Uint8Array(np).fill(255), q = [s]; d[s] = 0; for (let h = 0; h < q.length; h++) { const a = q[h]; if (d[a] > 60) break; for (let i = at[a]; i < at[a + 1]; i++) if (d[nb[i]] === 255) { d[nb[i]] = d[a] + 1; q.push(nb[i]); } } return d; }, dl = walk(lo), du = walk(up), si = new Uint8Array(b, e.si, np * 4), sw = new Uint8Array(b, e.sw, np * 4), my = (y(lo) + y(up)) / 2, mz = (z(lo) + z(up)) / 2, lips = [];
-    for (let i = 0; i < np; i++) { if (!cn[i]) continue; let h = 0; for (let j = 0; j < 4; j++) if (si[i * 4 + j] === 5) h += sw[i * 4 + j] / 255; w[i] = 127 * clamp((du[i] - dl[i]) / 7) * h * st(z(i), hd[2] + .005, hd[2] + .045); if (Math.abs(x(i)) < .033 && Math.abs(y(i) - my) < .037 && z(i) < mz - .003 && z(i) > hd[2] - .02 && N[i * 3 + 2] < .25 && (y(i) > my - .008 || N[i * 3 + 1] > -.15) && (y(i) < my + .008 || N[i * 3 + 1] < .3)) c[i] = 1; if (Math.min(dl[i], du[i]) < 4 && z(i) > mz - .005 && Math.abs(x(i)) < .012) lips.push(i); }
-    lidsOf(H, sex, w, P); return { w, c, lips };
+    let lo = -1, up = -1, bs = -9; for (const l of L) for (const u of U) { const dy = y(u) - y(l); if (dy < -.004 || dy > .014 || Math.abs(z(u) - z(l)) > .01) continue; const s = z(u) + z(l) - Math.abs(dy) * 4; if (s > bs) { bs = s; lo = l; up = u; } } const w = new Int8Array(np), c = new Uint8Array(np); if (lo < 0) return { w, c, lips: [], wall: [], f: new Int8Array(np * 3) };
+    const walk = s => { const d = new Uint8Array(np).fill(255), q = [s]; d[s] = 0; for (let h = 0; h < q.length; h++) { const a = q[h]; if (d[a] > 60) break; for (let i = at[a]; i < at[a + 1]; i++) if (d[nb[i]] === 255) { d[nb[i]] = d[a] + 1; q.push(nb[i]); } } return d; }, dl = walk(lo), du = walk(up), si = new Uint8Array(b, e.si, np * 4), sw = new Uint8Array(b, e.sw, np * 4), my = (y(lo) + y(up)) / 2, mz = (z(lo) + z(up)) / 2, lips = [], wall = [], f = new Int8Array(np * 3);
+    for (let i = 0; i < np; i++) { if (!cn[i]) continue; let h = 0; for (let j = 0; j < 4; j++) if (si[i * 4 + j] === 5) h += sw[i * 4 + j] / 255; w[i] = 127 * clamp((du[i] - dl[i]) / 7) * h * st(z(i), hd[2] + .005, hd[2] + .045); if (Math.abs(x(i)) < .033 && Math.abs(y(i) - my) < .037 && z(i) < mz - .003 && z(i) > hd[2] - .02 && N[i * 3 + 2] < .25 && (y(i) > my - .008 || N[i * 3 + 1] > -.15) && (y(i) < my + .008 || N[i * 3 + 1] < .3)) c[i] = 1; if (Math.min(dl[i], du[i]) < 4 && z(i) > mz - .005 && Math.abs(x(i)) < .012) lips.push(i); if (c[i] && Math.abs(x(i)) < .012 && Math.abs(y(i) - my) < .014 && z(i) > mz - .02) wall.push(i); }
+    lidsOf(H, sex, w, P); const ey = eyeAt(H, sex), m = [0, my, mz]; for (let i = 0; i < np; i++) if (cn[i] && y(i) > hd[1] - .06) mimic(f, i * 3, x(i), y(i), z(i), ey, m, du[i] < dl[i], w[i] < 0); return { w, c, lips, wall, f, ey, m };
   })();
 }
+/** the middle of an eye of the model: how far out, how high, how far in front */
+const eyeAt = (H, sex) => { const e = H.meta.parts['eyes_' + sex], P = new Int16Array(H.b, e.p, e.np * 3); let x = 0, y = 0, z = -9; for (let i = 0; i < P.length; i += 3) { x += Math.abs(P[i]) / e.np; y += P[i + 1] / e.np; z = Math.max(z, P[i + 2]); } return [x * 1e-4, y * 1e-4, z * 1e-4 - .004]; };
+/** the brows go with the forehead */
+export function browMap(H, sex, n) { const J = jawMap(H, sex); if (!H.meta.parts[n + '_' + sex]) return null; return (J.br ||= {})[n] ||= (() => { const e = H.meta.parts[n + '_' + sex], P = new Int16Array(H.b, e.p, e.np * 3), f = new Int8Array(e.np * 3); if (J.m) for (let i = 0; i < e.np; i++) mimic(f, i * 3, P[i * 3] * 1e-4, P[i * 3 + 1] * 1e-4, P[i * 3 + 2] * 1e-4, J.ey, J.m, true, true); return { w: new Int8Array(e.np), c: new Uint8Array(e.np), f }; })(); }
 /** the middle of the eyeball and its size, from the two eyes of a face */
 export function ball(P) { let a = 9, b = -9, z = -9; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] < a) a = P[i + 1]; if (P[i + 1] > b) b = P[i + 1]; if (P[i + 2] > z) z = P[i + 2]; } const r = (b - a) * .555; return [(a + b) / 2, z - r, r]; }
 /** which skin is an upper eyelid. a lid turns around the eye: the weight says how far (-127: 60 degrees). also for the lashes on it */
@@ -30,7 +35,7 @@ function lidsOf(H, sex, w, P) {
   const h = H.meta.parts['lashes_' + sex]; if (h) { const L = new Int16Array(H.b, h.p, h.np * 3), v = new Int8Array(h.np), c = new Uint8Array(h.np); for (let i = 0; i < h.np; i++) { const [dx, a] = at(L, i), u = get(up, dx), o = get(lo, dx); if (a > (u + o) / 2) v[i] = -Math.round(127 * clamp((u - o + 1.6) / 60)); } (H.lw ||= {})[sex] = { w: v, c }; }
 }
 /** the middle of the lips of one body. get: where a point of the model is in P */
-export function lipsAt(b, P, get) { let y = 0, z = 0, n = 0; for (const i of jawMap(b.H, b.t.sex).lips) { const j = get(i); if (j < 0) continue; y += P[j * 3 + 1]; z += P[j * 3 + 2]; n++; } b.mo = n ? [0, y / n, z / n] : [0, b.jp[16] - .03, b.jp[17] + .11]; b.jaw(b.jwa || 0); }
+export function lipsAt(b, P, get) { let y = 0, z = 0, n = 0; for (const i of jawMap(b.H, b.t.sex).lips) { const j = get(i); if (j < 0) continue; y += P[j * 3 + 1]; z += P[j * 3 + 2]; n++; } b.mo = n ? [0, y / n, z / n] : [0, b.jp[16] - .03, b.jp[17] + .11]; { let d = 9; for (const i of jawMap(b.H, b.t.sex).wall) { const j = get(i); if (j >= 0) d = Math.min(d, P[j * 3 + 2]); } b.mz = d < 9 ? d : undefined; } b.jaw(b.jwa || 0); }
 // ------------------------------------------------------------ places on the skin
 const turn = (o, q, i, x, y, z) => { const X = q[i], Y = q[i + 1], Z = q[i + 2], W = q[i + 3], a = 2 * (Y * z - Z * y), b = 2 * (Z * x - X * z), c = 2 * (X * y - Y * x); o.x = x + W * a + Y * c - Z * b; o.y = y + W * b + Z * a - X * c; o.z = z + W * c + X * b - Y * a; return o; }, T = V3();
 /** what may be bitten (not the middle of the face: the lips would come along): neck, cheeks, shoulders, arms, belly, legs */

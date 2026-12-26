@@ -197,4 +197,4 @@ const cross = (x0, z0, x1, z1) => { const s = (ax, az, bx, bz, cx, cz) => (bx - 
 /** the pose of a body, once per frame */
 export const pose = (b, t) => { if (b.psT === t && b.ps) return b.ps; b.psT = t; b.body.updateWorldMatrix(true, false); return b.ps = poseOf(b); };
 /** blood around its own mouth */
-export const G_mouth = (G, n) => { const b = n.body, m = b.mo; if (!m) return; const l = b.wo ||= [], o = l.find(e => Math.hypot(e[0] - m[0], e[1] - m[1], e[2] - m[2]) < .05); if (o) { if (o[3] >= .125) return; o[3] += .012; } else { if (l.length > 7) return; l.push([m[0], m[1] - .012, m[2] - .01, .075]); } b.wounds(l); };
+export const G_mouth = (G, n) => { const b = n.body, v = b.mb || 0; if (v < 1) b.gory?.(v + .1); };
