@@ -7,22 +7,25 @@ import { L, setL } from './engine.js';
 import { Actor, angle } from './actor.js';
 import { person } from './cast.js';
 import { rig } from './rig.js';
-import { SCRIPT, SHOUTS } from '../../episodes/film/script.js';
+import * as F1 from '../../episodes/film/script.js';
+import * as F2 from '../../episodes/film2/script.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), P = Math.PI, S_ = Math.sin, C_ = Math.cos, D = P / 180;
-export const ALL = {}; for (const [sc, ls] of Object.entries(SCRIPT)) for (const [id, who, text, mood] of ls) ALL[id] = { id, sc, who, text, mood };
-let TIMING = null; const timing = async () => (TIMING ??= await fetch('/episodes/film/timing.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
+const SHOUTS = { ...F1.SHOUTS }; for (const [k, l] of Object.entries(F2.SHOUTS)) SHOUTS[k] = l;
+export const ALL = {}; for (const [sc, ls] of [...Object.entries(F1.SCRIPT), ...Object.entries(F2.SCRIPT)]) for (const [id, who, text, mood] of ls) ALL[id] = { id, sc, who, text, mood };
+const read = (f) => fetch(`/episodes/${f}/timing.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+let TIMING = null; const timing = async () => (TIMING ??= Object.assign({}, await read('film'), await read('film2')));
 const guess = (t) => { const w = t.split(/\s+/); return w.length * 0.31 + (t.match(/[.!?,]/g)?.length ?? 0) * 0.16 + 0.25; };
 // extra height on top of the head: hair, antlers, hats
-const TOP = { flare: 0.2, eric: 0.17, aaron: 0.06, greg: 0.13, santa: 0.12, juniper: 0.09, bleak: 0.17, quozz: 0.13, blip: 0.16, kid: 0.05 };
+const TOP = { flare: 0.2, eric: 0.17, aaron: 0.06, greg: 0.13, santa: 0.12, juniper: 0.09, bleak: 0.17, quozz: 0.13, blip: 0.16, kid: 0.05, soul: 0.42, prisma: 0.08, umbra: 0.16, nina: 0.06, cog: 0.15, fred: 0.2, man: 0.03, fake: 0.06 };
 // how much of a person each kind of shot shows: frame height in metres, where it looks (below eye line), lens
 const SIZE = { xcu: { h: 0.46, y: 0.0, fov: 21, ap: 46 }, cu: { h: 0.68, y: -0.035, fov: 23, ap: 40 }, mcu: { h: 0.98, y: -0.14, fov: 26, ap: 32 }, med: { h: 1.42, y: -0.3, fov: 30, ap: 24 }, cow: { h: 1.85, y: -0.5, fov: 34, ap: 17 }, full: { h: 2.35, y: -0.68, fov: 38, ap: 12 } };
 
 export class Stage {
   constructor(film, id, o = {}) { this.film = film; this.id = id; this.T = 0; this.A = {}; this.here = []; this.shots = []; this.L = {}; this.voice = []; this.cues = []; this.upd = []; this.shakes = []; this.fades = []; this.R = rng(o.seed ?? 7); this.front = o.front ?? 0; this.mood = o.mood ?? 'warm'; this.keyAz = o.keyAz ?? 0.8; this.room = o.room ?? null; this.look = {}; this.auto = true; this.cards = []; this.lastWho = null; this.sinceWide = 9; this.flip = 1; this.log = []; }
   static async open(film, id, o) { const s = new Stage(film, id, o); s.tm = await timing(); await document.fonts.ready; return s; }
-  cast(id, x, z, yaw = 0, o = {}) { const a = o.make ? o.make() : person(id); a.join(this.film); a.take(-9, [x, o.y ?? 0, z, yaw]); a.steps = []; this.A[id] = a; if (o.here !== false) this.here.push(id); return a; }
+  cast(id, x, z, yaw = 0, o = {}) { const a = o.make ? o.make() : person(id, o); a.join(this.film); a.take(-9, [x, o.y ?? 0, z, yaw]); a.steps = []; this.A[id] = a; if (o.here !== false) this.here.push(id); return a; }
   wait(s) { this.T += s; return this; }
   // ---- speech
   say(id, o = {}) {

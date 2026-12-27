@@ -268,6 +268,11 @@ function hairSpec(style, R, cap) {
     if (cap) { row(11, (az) => cap(az) - 0.05, -0.95, 0.95, (az) => ({ dir: [0.8 + S(az) * 0.4, -0.55, 0.5], lift: 0.42 + j(0.1), len: 0.4 * (0.8 + R() * 0.5), w: 0.13, flat: 0.55, curl: [0.1, 0.3, -0.1], n: 130 })); for (const s of [1, -1]) row(5, (az) => cap(az) - 0.05, s * 0.95, s * 1.35, (az) => ({ dir: [s * 0.35, -0.9, 0.35], lift: 0.3 + j(0.1), len: 0.55 * (0.8 + R() * 0.4), w: 0.13, flat: 0.55, curl: [s * 0.35, 0.25, 0.2], n: 130 })); }
     sides({ len: 0.46, lift: 0.26, rise: 0.1, curl: [0, 0.35, 0.1] }); return { L, hairline: [0.6, 0.18, -0.6] };
   }
+  if (style === 'bob') { // Nina: smooth chin-length hair, parted on one side
+    const pt = -0.42, sd = (az) => (az > P ? az - PI2 : az) > pt ? 1 : -1, b = (len, lift, dy, bk) => (az) => { const f = Math.max(0, C(az)), s = sd(az); return { dir: [S(az) * 0.5 + s * f * 1.0, dy, C(az) * 0.3 - bk * f], lift: lift + j(0.02), len: len * (0.95 + R() * 0.1), w: 0.18, flat: 0.45, curl: [-S(az) * 0.5 - s * f * 0.25, -1.15, -C(az) * 0.16 - f * 0.05], n: 170 }; };
+    row(10, 0.66, -0.95, 0.95, b(1.15, 0.3, 0.3, 0.2)); row(10, 0.86, -1.1, 1.1, b(1.4, 0.26, 0.15, 0.2)); row(11, 1.08, -1.4, 1.4, b(1.65, 0.2, 0, 0.2)); row(12, 1.32, 0, PI2 * 0.92, b(1.85, 0.16, -0.1, 0.1)); row(15, 1.04, 1.15, PI2 - 1.15, b(1.55, 0.1, -0.7, 0)); row(16, 0.78, 1.1, PI2 - 1.1, b(1.3, 0.08, -0.9, 0)); row(16, 0.5, 1.12, PI2 - 1.12, b(1.0, 0.06, -1, 0));
+    sides({ len: 0.55, lift: 0.04, rise: 0 }); return { L, hairline: [0.6, 0.16, -0.62] };
+  }
   if (style === 'curly') { // tight round curls
     const c = (len, lift) => (az) => ({ dir: [S(az) * 0.8 + j(0.6), 0.5 + j(0.6), C(az) * 0.8 + j(0.6)], lift, len: len * (0.7 + R() * 0.5), w: 0.17, flat: 0.8, wave: 1.5, curl: [j(1.2), j(1.2), j(1.2)], n: 120 });
     for (const [n, el] of [[9, 0.62], [10, 0.8], [10, 1.0], [9, 1.2]]) row(n, el, -1.1, 1.1, c(0.36, 0.6)); row(9, 1.36, 0, PI2 * 0.9, c(0.38, 0.7)); row(13, 1.05, 1.1, PI2 - 1.1, c(0.38, 0.6)); row(14, 0.8, 1.1, PI2 - 1.1, c(0.36, 0.55)); sides({ lift: 0.4, len: 0.26, wave: 1.2 }); if (cap) row(13, (az) => cap(az) - 0.06, -1.25, 1.25, (az) => ({ dir: [S(az) + j(0.5), -1.1, 0.3], lift: 0.34, len: 0.24 * (0.8 + R() * 0.5), w: 0.13, flat: 0.8, wave: 1.4, curl: [j(1), j(1), j(1)], n: 110 })); return { L, hairline: [0.6, 0.22, -0.52] };

@@ -293,7 +293,7 @@ export function toCine(m, o = {}) {
     const nm = m.normalMap ?? (m.bumpMap ? bumpToNormal(m.bumpMap, 0.6 * m.bumpScale + 0.2) : null), isSkin = !!U?.uHole;
     r = cine({ color: m.color, map: m.map, nmap: isSkin ? null : nm, orm: m.roughnessMap, emap: m.emissiveMap, emissive: m.emissive.clone().multiplyScalar(m.emissiveIntensity), rough: m.roughness, metal: m.metalness, coat: m.clearcoat ?? 0, coatR: m.clearcoatRoughness ?? 0.1, sheen: m.sheen > 0 ? m.sheenColor.clone().multiplyScalar(m.sheen * (isSkin ? 0.6 : 1)) : null, side, vcol: m.vertexColors, op: m.opacity, blend: m.transparent, set: o.set, skin: isSkin, cut: isSkin && U.uCut.value ? { uHole: U.uHole, uMouth: U.uMouth, uMouth2: U.uMouth2 } : null, rep: rep?.toArray(), spec: isSkin ? 0.7 : 1 });
   }
-  r.userData.src = m; conv.set(key, r); return r;
+  r.userData.src = m; if (!o.set) m.userData.cine = r; conv.set(key, r); return r;
 }
 
 export const depthMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvoid main(){\n#include <beginnormal_vertex>\n#include <skinbase_vertex>\n vec3 transformed = position;\n#include <skinning_vertex>\n vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n gl_Position = projectionMatrix * viewMatrix * modelMatrix * w; }`, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }' });
