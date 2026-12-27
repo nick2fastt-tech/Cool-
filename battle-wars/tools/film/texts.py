@@ -30,6 +30,7 @@ Green aliens, a flying sleigh, a giant robot, a grumpy baron who hates Christmas
 ⚡ 3 big fights
 ⭐ 5 new characters: Santa, Juniper, Blip, Commander Quozz and Baron Bleak
 🍪 And one closet you should NEVER open
+👀 Stay until AFTER the credits for a special ending. Somebody is back... 😈
 
 💬 Comment below: who is your favorite new character?
 🔔 Subscribe so you don't miss the next one!
@@ -37,17 +38,17 @@ Green aliens, a flying sleigh, a giant robot, a grumpy baron who hates Christmas
 CHAPTERS:
 """ + '\n'.join(f'{mm(at[s])} {x}' for s, x in CH) + """
 
-MUSIC:
-"Santa Claus Is Coming to Town" - Jackson 5
-"This Christmas" - Chris Brown
-"Santa Tell Me" - Ariana Grande
-All rights to these songs belong to their owners. All other music was written for this film.
+SONGS IN THIS FILM:
+🎵 "Santa Claus Is Coming to Town" by The Jackson 5 (written by J. Fred Coots and Haven Gillespie)
+🎵 "This Christmas" by Chris Brown (written by Donny Hathaway and Nadine McKinnor)
+🎵 "Santa Tell Me" by Ariana Grande (written by Ariana Grande, Savan Kotecha and Ilya Salmanzadeh)
+I do not own these songs. All rights belong to their owners. All other music was written for this film.
 
 Voices and pictures were made with a computer.
 
 Created by Nick
 
-#BattleWars #Christmas #Animation #ShortFilm #Santa
+#BattleWars #Christmas #Animation #ShortFilm #Santa #youtube #videos #shorts #homepage #movie
 
 TAGS:
 battle wars, battle wars christmas, the longest christmas eve, christmas short film, christmas animation, animated short film, superhero animation, 3d animation, kids animation, santa, aliens, original series
