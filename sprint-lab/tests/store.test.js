@@ -81,3 +81,11 @@ test('damaged storage falls back safely', () => {
   const blocked = new BuildStore({ getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } });
   assert.equal(blocked.save(), false);
 });
+
+test('with storage blocked it still works, and says nothing is being kept', () => {
+  const store = new BuildStore(null);
+  assert.equal(store.persisted, false);
+  store.set('arms', 'range', 77);
+  assert.equal(store.active.arms.range, 77);
+  assert.equal(store.save(), false);
+});

@@ -52,7 +52,7 @@ export class BuildStore {
     this.storage = storage;
     this.listeners = new Set();
     this.history = [];
-    this.persisted = true; // false when the browser refuses storage
+    this.persisted = Boolean(storage); // false when the browser refuses storage
     let raw = null;
     try { raw = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null'); } catch { /* unreadable: start fresh */ }
     this.saved = {};
