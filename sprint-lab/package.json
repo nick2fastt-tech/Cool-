@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Sprinter character builder and running-animation customizer. Builds to ../sprint-lab.html.",
+  "description": "A 3D sprinting game with a character builder. Builds to ../sprint-lab.html.",
   "scripts": {
     "bake": "node tools/bake.mjs",
     "build": "node tools/build.mjs",

@@ -180,6 +180,20 @@ vec3 face(vec3 col, vec3 p, vec3 n) {
 }
 `;
 
+/**
+ * Longer or shorter legs. The feet and legs grow from the ground up and the
+ * rest of the body rides on top. Must match stretchRest in athlete.js.
+ */
+export const STRETCH = /* glsl */ `
+uniform float uLegs;
+vec3 stretch(vec3 p) {
+  float k = uLegs - 1.0;
+  p.z *= 1.0 + k * (1.0 - smoothstep(0.1, 0.4, p.y));
+  p.y += k * min(p.y, 0.93);
+  return p;
+}
+`;
+
 const VERTEX = /* glsl */ `
 attribute vec2 extra;
 varying vec3 vRest;
@@ -201,7 +215,7 @@ void main() {
   #include <skinnormal_vertex>
   #include <defaultnormal_vertex>
   vN = transformedNormal;
-  vec3 transformed = position + normal.xyz * thickness(position, extra.x) + sway(position);
+  vec3 transformed = stretch(position + normal.xyz * thickness(position, extra.x) + sway(position));
   #include <skinning_vertex>
   #include <project_vertex>
   vView = -mvPosition.xyz;
@@ -271,7 +285,7 @@ void main() {
   vec3 objectNormal = normal.xyz;
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
-  vec3 transformed = position + normal.xyz * thickness(position, extra.x) + sway(position);
+  vec3 transformed = stretch(position + normal.xyz * thickness(position, extra.x) + sway(position));
   #include <skinning_vertex>
   #include <project_vertex>
   vec3 vn = normalize(normalMatrix * objectNormal);
@@ -425,7 +439,7 @@ const PARTS = { skin: SKIN, shorts: SHORTS, shoe: SHOE, hair: HAIR };
 const assemble = (source, part) =>
   source
     .replace('#include <COVERAGE>', COVERAGE)
-    .replace('#include <SWAY>', `${part.sway}\n${part.thickness}`)
+    .replace('#include <SWAY>', `${part.sway}\n${part.thickness}\n${STRETCH}`)
     .replace('#include <UTILS>', PAINT_UTILS)
     .replace('#include <CUT>', part.cut)
     .replace('#include <PAINT>', `uniform vec3 uInkColor;\n${DESIGN}\n${part.cut}\n${part === SKIN ? FACE : ''}\n${part.paint}`);

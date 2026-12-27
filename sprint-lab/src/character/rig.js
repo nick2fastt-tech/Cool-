@@ -95,3 +95,9 @@ export const JOINTS = [
 
 export const JOINT_INDEX = Object.fromEntries(JOINTS.map((j, i) => [j.name, i]));
 export const SIDES = ['left', 'right'];
+
+/** Where a joint sits once the legs are `legs` times as long. */
+export const stretchRest = ([x, y, z], legs) => {
+  const k = legs - 1, t = Math.min(1, Math.max(0, (y - 0.1) / 0.3));
+  return [x, y + k * Math.min(y, REST.hip[1]), z * (1 + k * (1 - t * t * (3 - 2 * t)))];
+};

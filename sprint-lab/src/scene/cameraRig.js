@@ -1,6 +1,6 @@
 // Orbit camera that always keeps the athlete centred and fits them to the
 // view, whatever the screen shape. Drag, pinch, wheel, buttons and presets.
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { clamp, ease, mix } from '../animation/curves.js';
 
 const DEG = Math.PI / 180;
@@ -9,6 +9,7 @@ export const VIEWS = {
   side: { yaw: -90, pitch: 3 },
   rear: { yaw: 180, pitch: 5 },
   hero: { yaw: -48, pitch: 5 },
+  menu: { yaw: -82, pitch: -1 },
 };
 const CENTRE = 0.93;
 const HEIGHT = 2.02; // athlete plus headroom
@@ -16,9 +17,11 @@ const nearest = (from, to) => to + 360 * Math.round((from - to) / 360);
 
 export class CameraRig {
   constructor(element) {
-    this.camera = new PerspectiveCamera(26, 1, 0.1, 80);
+    this.camera = new PerspectiveCamera(26, 1, 0.1, 600);
+    this.origin = new Vector3(); // where the athlete stands
     this.goal = { ...VIEWS.hero, zoom: 1, lift: 0 };
     this.now = { ...this.goal };
+    this.home = VIEWS.hero; // what Reset returns to
     this.held = null; // direction while a camera button is held
     this.onMove = null;
     this.inset = { bottom: 0, top: 0 };
@@ -26,7 +29,7 @@ export class CameraRig {
   }
 
   view(name) {
-    const v = VIEWS[name];
+    const v = name === 'hero' ? this.home : VIEWS[name];
     this.goal.yaw = nearest(this.now.yaw, v.yaw);
     this.goal.pitch = v.pitch;
     this.goal.lift = 0;
@@ -36,6 +39,11 @@ export class CameraRig {
   reset() {
     this.view('hero');
     this.goal.zoom = 1;
+  }
+  /** Cut straight to the home view. */
+  snap() {
+    this.reset();
+    this.now = { ...this.goal };
   }
   nudge(yaw, pitch) {
     this.goal.yaw += yaw;
@@ -78,11 +86,12 @@ export class CameraRig {
     const fit = Math.max(HEIGHT / 2 / tan / usable, across / 2 / (tan * cam.aspect)) + 0.4;
     const d = fit * zoom;
     const target = CENTRE + lift;
-    cam.position.set(Math.sin(y) * Math.cos(p) * d, Math.max(0.05, target + Math.sin(p) * d), Math.cos(y) * Math.cos(p) * d);
-    cam.lookAt(0, target, 0);
+    const o = this.origin;
+    cam.position.set(o.x + Math.sin(y) * Math.cos(p) * d, Math.max(0.05, target + Math.sin(p) * d), o.z + Math.cos(y) * Math.cos(p) * d);
+    cam.lookAt(o.x, target, o.z);
     // Leave room for controls drawn over the top or bottom of the stage.
     const shift = (this.inset.bottom - this.inset.top) / 2;
-    cam.setViewOffset(this.width, this.height, 0, shift, this.width, this.height);
+    cam.setViewOffset(this.width, this.height, -(this.inset.left ?? 0) / 2, shift, this.width, this.height);
     cam.updateProjectionMatrix();
   }
 

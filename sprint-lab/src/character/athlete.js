@@ -1,18 +1,18 @@
 // The athlete: one skeleton, its skinned meshes and their shared look.
 import {
-  BackSide, Bone, Color, DoubleSide, FrontSide, Group, ShaderMaterial, Skeleton, SkinnedMesh,
+  BackSide, Bone, Color, DoubleSide, FrontSide, Group, MeshDepthMaterial, RGBADepthPacking, ShaderMaterial, Skeleton, SkinnedMesh,
   UniformsLib, UniformsUtils, Vector2, Vector3,
 } from 'three';
-import { JOINTS, JOINT_INDEX } from './rig.js';
+import { JOINTS, JOINT_INDEX, stretchRest } from './rig.js';
 import { athleteParts } from './geometry.js';
-import { BOTTOMS, DESIGNS, shaderFor, SOCKS, TOPS } from './shaders.js';
+import { BOTTOMS, DESIGNS, shaderFor, SOCKS, STRETCH, TOPS } from './shaders.js';
 
 const HAIR_MODELS = ['bald', 'buzz', 'hightop', 'afro', 'locs'];
 const SHOE_MODELS = ['spikes', 'super', 'trainer'];
 const color = (hex) => ({ value: new Color(hex) });
 
 export class Athlete {
-  constructor() {
+  constructor(detail = 'full') {
     this.root = new Group();
     this.bones = {};
     const list = JOINTS.map(({ name, parent, rest }) => {
@@ -37,10 +37,18 @@ export class Athlete {
       uHeadband: { value: 0 }, uShoeModel: { value: 0 },
       uBlink: { value: 0 }, uEffort: { value: 0 }, uGaze: { value: new Vector2() },
       uSwayLeft: { value: new Vector3() }, uSwayRight: { value: new Vector3() },
-      uResolution: { value: new Vector2(1, 1) }, uInk: { value: 0.0108 },
+      uResolution: { value: new Vector2(1, 1) }, uInk: { value: 0.0108 }, uLegs: { value: 1 },
+    };
+    this.legs = 1;
+    this.scale = 1;
+    // Shadows have to follow the stretched legs too.
+    this.depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+    this.depth.onBeforeCompile = (shader) => {
+      shader.uniforms.uLegs = this.look.uLegs;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${STRETCH}`).replace('#include <begin_vertex>', 'vec3 transformed = stretch(position);');
     };
 
-    const parts = athleteParts();
+    const parts = athleteParts(detail);
     this.meshes = {};
     const add = (name, kind, ink, side = FrontSide) => {
       const material = this.#material(kind, side);
@@ -76,6 +84,7 @@ export class Athlete {
     const group = new Group();
     const solid = new SkinnedMesh(geometry, material);
     solid.castShadow = true;
+    solid.customDepthMaterial = this.depth;
     solid.receiveShadow = true;
     const line = new SkinnedMesh(geometry, outline);
     for (const m of [solid, line]) {
@@ -85,6 +94,20 @@ export class Athlete {
     }
     this.root.add(group);
     return group;
+  }
+
+  /** Body proportions: overall size, and leg length against the standard body. */
+  setBody({ scale, legs }) {
+    this.scale = scale;
+    this.root.scale.setScalar(scale);
+    if (legs === this.legs) return;
+    this.legs = legs;
+    this.look.uLegs.value = legs;
+    JOINTS.forEach(({ name, parent, rest }, i) => {
+      const at = stretchRest(rest, legs), from = parent ? stretchRest(JOINTS[JOINT_INDEX[parent]].rest, legs) : [0, 0, 0];
+      this.bones[name].position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
+      this.skeleton.boneInverses[i].makeTranslation(-at[0], -at[1], -at[2]);
+    });
   }
 
   /** Apply a build's appearance settings. */

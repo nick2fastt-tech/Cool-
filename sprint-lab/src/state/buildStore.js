@@ -5,6 +5,7 @@
 // the last version they pressed Save on, which Reset goes back to.
 import { ANIMATION_TYPES, CATEGORIES, TYPE_DEFAULTS } from '../animation/settings.js';
 import { DEFAULT_LOOKS, OPTIONS } from '../data/appearance.js';
+import { bodyById } from '../data/bodies.js';
 
 export const STORAGE_KEY = 'sprint-lab.builds.v1';
 export const NAME_LIMIT = 22;
@@ -16,10 +17,13 @@ const SLOTS = [
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Power and stamina share 100 points. */
+const split = (power) => { const p = Math.round(Math.min(100, Math.max(0, power))); return { power: p, stamina: 100 - p }; };
+
 export function defaultBuild(id) {
   const i = SLOTS.findIndex((s) => s[0] === id);
   const [, name, type] = SLOTS[i];
-  return { id, name, type, ...clone(TYPE_DEFAULTS[type]), appearance: clone(DEFAULT_LOOKS[i]) };
+  return { id, name, type, stats: split(50), body: 'classic', ...clone(TYPE_DEFAULTS[type]), appearance: clone(DEFAULT_LOOKS[i]) };
 }
 
 /** Rebuilds a stored build field by field so damaged data can never break the app. */
@@ -31,6 +35,8 @@ export function sanitize(raw, id) {
     out.type = raw.type;
     Object.assign(out, clone(TYPE_DEFAULTS[raw.type]));
   }
+  if (Number.isFinite(raw.stats?.power)) out.stats = split(raw.stats.power);
+  if (Object.hasOwn(bodyById, raw.body)) out.body = raw.body;
   for (const c of CATEGORIES) {
     for (const s of c.sliders) {
       const v = raw[c.id]?.[s.id];
@@ -112,6 +118,16 @@ export class BuildStore {
   set(category, key, value) {
     this.active[category][key] = value;
     this.#changed('value');
+  }
+  /** More power means less stamina, and the other way round. */
+  setPower(value) {
+    this.active.stats = split(value);
+    this.#changed('stats');
+  }
+  setBody(id) {
+    if (!Object.hasOwn(bodyById, id)) return;
+    this.active.body = id;
+    this.#changed('stats');
   }
   setLook(patch) {
     Object.assign(this.active.appearance, patch);

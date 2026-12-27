@@ -1,10 +1,11 @@
-// Unpacks athlete.bin (see tools/bake.mjs) into Three.js geometries.
+// Unpacks the baked athlete (see tools/bake.mjs) into Three.js geometries.
 import { BufferAttribute, BufferGeometry } from 'three';
-import packed from './athlete.bin';
+import full from './athlete.bin';
+import lite from './athlete-lite.bin';
 
-let cache = null;
+const cache = {};
 
-function unpack() {
+function unpack(packed) {
   // Typed views need 4-byte alignment, which an inlined buffer does not promise.
   const bytes = packed.slice();
   const headerSize = new DataView(bytes.buffer).getUint32(0, true);
@@ -35,6 +36,7 @@ function pad(src) {
   return out;
 }
 
-export function athleteParts() {
-  return (cache ??= unpack());
+/** detail: 'full' for the player, 'lite' for the bots. Shared by every athlete. */
+export function athleteParts(detail = 'full') {
+  return (cache[detail] ??= unpack(detail === 'lite' ? lite : full));
 }

@@ -1,14 +1,14 @@
-// Left panel: the three build slots, their actions, and the distance test.
+// Left panel: the three build slots and their actions.
 import { ANIMATION_TYPES } from '../animation/settings.js';
-import { EVENTS } from '../data/events.js';
+import { bodyById, heightOf } from '../data/bodies.js';
 import { NAME_LIMIT } from '../state/buildStore.js';
-import { choice, el } from './dom.js';
+import { el } from './dom.js';
 import { toast } from './toast.js';
 
-const METERS = [['Arms', 'arms', 'range'], ['Knees', 'knees', 'height'], ['Hips', 'hips', 'drive']];
+const METERS = [['Power', 'power'], ['Stamina', 'stamina']];
 
 export class BuildsPanel {
-  constructor(host, store, { onEdit, onRun, bests }) {
+  constructor(host, store, { onEdit }) {
     this.host = host;
     this.store = store;
     this.onEdit = onEdit;
@@ -16,31 +16,14 @@ export class BuildsPanel {
     this.copying = false;
     this.cards = el('div', { class: 'cards', role: 'group', 'aria-label': 'Build slots' });
     this.actions = el('div', { class: 'actions' });
-    this.event = '100m';
-    this.bests = bests;
-    this.events = choice('Race distance', EVENTS.map((e) => ({ id: e.id, name: e.id })), this.event, (id) => { this.event = id; this.#drawRunNote(); }, 'grid3');
-    this.note = el('p', { class: 'note' });
-    host.append(
-      el('div', { class: 'block' }, el('h2', {}, 'Builds'), this.cards, this.actions),
-      el('div', { class: 'block races' }, el('h2', {}, 'Race test'), this.events, this.note,
-        el('button', { id: 'run', type: 'button', class: 'btn red wide', onclick: () => onRun(this.event) }, 'Run it')),
-    );
+    host.append(el('div', { class: 'block' }, el('h2', {}, 'Builds'), this.cards, this.actions));
     this.render();
-  }
-
-  #drawRunNote() {
-    const best = this.bests(this.store.activeId, this.event);
-    const e = EVENTS.find((x) => x.id === this.event);
-    this.note.textContent = best
-      ? `Best with this build: ${best}`
-      : e.bend ? `Starts on the ${e.startsOn}, ${e.bend} m of it round the bend` : 'Straight from blocks to line';
   }
 
   render() {
     const { store } = this;
     this.cards.replaceChildren(...store.ids.map((id, i) => this.#card(id, i)));
     this.#drawActions();
-    this.#drawRunNote();
   }
 
   #card(id, i) {
@@ -57,9 +40,9 @@ export class BuildsPanel {
       el('span', { class: 'who' },
         el('small', {}, on ? `Build ${i + 1}, active` : `Build ${i + 1}`),
         el('strong', {}, b.name),
-        el('small', {}, type, store.isDirty(id) ? el('em', {}, ' · unsaved') : null)),
-      el('span', { class: 'meters', 'aria-hidden': 'true' }, METERS.map(([label, cat, key]) =>
-        el('i', { style: { '--v': `${b[cat][key]}%` } }, label))),
+        el('small', {}, `${type}, ${heightOf(bodyById[b.body])}`, store.isDirty(id) ? el('em', {}, ' · unsaved') : null)),
+      el('span', { class: 'meters', 'aria-hidden': 'true' }, METERS.map(([label, key]) =>
+        el('i', { style: { '--v': `${b.stats[key]}%` } }, `${label} ${b.stats[key]}`))),
     );
   }
 

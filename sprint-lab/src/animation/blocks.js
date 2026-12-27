@@ -16,20 +16,34 @@ export const PLATES = {
   right: { z: -0.47, x: -0.1, tilt: 62 },
 };
 const WRIST = 0.185; // height of the wrists with the fingertips down
-const LEAN = 113 * RAD; // hips above shoulders, so straight arms reach the track
 const PELVIS = { x: 0, y: 0.81, z: -0.17 };
 
-export function blocksPose() {
+/** The set pose for a given leg length. Leans in until straight arms reach the track. */
+export function blocksPose(legs = 1) {
+  const reach = WRIST + (LENGTHS.upperArm + LENGTHS.forearm) * 0.985;
+  let low = 90, high = 150, pose;
+  for (let i = 0; i < 9; i++) {
+    const lean = (low + high) / 2;
+    pose = setPose(legs, lean * RAD);
+    if (pose.shoulder > reach) low = lean; else high = lean;
+  }
+  return pose;
+}
+
+function setPose(legs, LEAN) {
   const W = {};
   const pel = { x: PELVIS.x, z: PELVIS.z, turn: 0, drop: 0, tilt: 84 * RAD };
   W.pelvis = rot(X, pel.tilt);
   W.chest = rot(X, LEAN);
   W.spine = half(W.pelvis, W.chest);
-  W.head = rot(X, 92 * RAD);
+  W.head = rot(X, LEAN - 21 * RAD);
   W.neck = half(W.chest, W.head, 0.5);
 
   // Where the chain of the spine carries the shoulders.
-  const at = new Vector3(PELVIS.x, PELVIS.y, PELVIS.z);
+  const hang0 = REST.pelvis[1] - REST.hip[1];
+  const position = [PELVIS.x, (PELVIS.y - hang0) * legs + hang0, PELVIS.z * legs];
+  const at = new Vector3(...position);
+  let height = 0, hands = 0;
   const link = (q, from, to) => at.add(new Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).applyQuaternion(q));
   link(W.pelvis, REST.pelvis, REST.spine);
   link(W.spine, REST.spine, REST.chest);
@@ -57,6 +71,8 @@ export function blocksPose() {
     const shoulder = chest.clone()
       .add(new Vector3(m * REST.clavicle[0], REST.clavicle[1] - REST.chest[1], REST.clavicle[2] - REST.chest[2]).applyQuaternion(W.chest))
       .add(new Vector3(m * (REST.shoulder[0] - REST.clavicle[0]), REST.shoulder[1] - REST.clavicle[1], REST.shoulder[2] - REST.clavicle[2]).applyQuaternion(collar));
+    height = shoulder.y;
+    hands = shoulder.z + 0.03;
     const wrist = new Vector3(m * 0.235, WRIST, shoulder.z + 0.015);
     const to = wrist.clone().sub(shoulder);
     const A = LENGTHS.upperArm, B = LENGTHS.forearm;
@@ -79,5 +95,5 @@ export function blocksPose() {
     W[`${side}Shoulder`] = half(collar, W[`${side}UpperArm`]);
     W[`${side}Elbow`] = half(W[`${side}UpperArm`], W[`${side}Forearm`]);
   }
-  return { W, position: [PELVIS.x, PELVIS.y, PELVIS.z] };
+  return { W, position, shoulder: height, hands };
 }

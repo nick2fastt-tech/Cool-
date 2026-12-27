@@ -28,6 +28,9 @@ export class Animator {
     this.run = null; // { speed, accel, crouch } while a distance is being run
     this.fade = 0;
     this.crouch = 0; // 0 upright, 1 in the starting blocks
+    this.rhythm = null; // steps per second while racing
+    this.cheer = 0; // 0 running arms, 1 both arms up
+    this.cheerTarget = 0;
     this.sway = { left: { p: 0, v: 0, last: 0 }, right: { p: 0, v: 0, last: 0 } };
     this.blink = { next: 2, t: 1 };
     this.solve(0);
@@ -37,6 +40,9 @@ export class Animator {
   /** Skip the easing, e.g. on first load. */
   snapTechnique(p) { this.target = { ...p }; this.now = { ...p }; }
   setMode(mode) { this.levelTarget = MODES[mode]; }
+
+  /** World metres per metre of the standard body's stride. */
+  get stride() { return this.athlete.legs * this.athlete.scale; }
 
   /** Start or stop a race, blending out of whatever pose the athlete is in. */
   setRun(run) {
@@ -68,20 +74,34 @@ export class Animator {
     const crouch = this.run?.crouch ?? 0;
     this.crouch = crouch > this.crouch ? Math.min(crouch, this.crouch + dt * 1.5) : Math.max(crouch, this.crouch - dt * 6);
 
+    this.cheer += (this.cheerTarget - this.cheer) * ease(4.5, dt);
+
     this.time += dt;
+    this.#followTaps();
     this.gait = this.#gait();
     const moving = this.run ? (this.run.speed > 0 ? 1 : 0) : smooth(0, 0.05, this.level);
     const advance = (dt / this.gait.period) * moving;
     this.phase += advance;
     this.strides += advance;
     this.phase = wrap(this.phase);
-    const travelled = this.gait.speed * dt;
+    const travelled = this.gait.speed * this.stride * dt;
     this.solve(dt);
     return travelled;
   }
 
   #gait() {
-    return this.run ? gaitAt(this.now, 2, this.run.speed, this.run.accel) : gaitAt(this.now, this.level);
+    return this.run ? gaitAt(this.now, 2, this.run.speed / this.stride, this.run.accel, this.rhythm) : gaitAt(this.now, this.level);
+  }
+
+  /** While racing, nudge the step rate so each foot lands on its own tap. */
+  #followTaps() {
+    const r = this.run;
+    this.rhythm = r?.cadence ?? null;
+    if (!r?.steps) return;
+    const goal = (r.foot === 'left' ? 0 : 0.5) + Math.min(1, r.since * r.cadence) / 2;
+    if (this.crouch > 0.97) this.phase = wrap(goal);
+    const behind = wrap(goal - this.phase + 0.5) - 0.5;
+    this.rhythm *= 1 + clamp(behind * 2.2, -0.3, 0.3);
   }
 
   /** Compute the pose for the current clock and write it to the bones. */
@@ -127,12 +147,23 @@ export class Animator {
       const upper = mul(collar, rot(Y, -m * arm.across), rot(X, -arm.flex), rot(Z, m * arm.out), rot(Y, -m * arm.twist));
       const fore = mul(upper, rot(X, -arm.elbow));
       const hand = mul(fore, rot(Y, -m * 0.2), rot(X, arm.wrist));
+      let { curl } = arm;
+      if (this.cheer > 0.001) {
+        const k = smooth(0, 1, this.cheer), wave = 0.12 * Math.sin(this.time * 9 + m);
+        const up = mul(W.chest, rot(Z, m * (2.35 + wave)));
+        const over = mul(W.chest, rot(Z, m * (2.95 + wave * 1.6)));
+        upper.slerp(up, k);
+        // Open hands, palms turning forward.
+        fore.slerp(mul(over, rot(Y, m * 0.45)), k);
+        hand.slerp(mul(over, rot(Y, m * 1.1)), k);
+        curl *= 1 - 0.85 * k;
+      }
       W[`${side}Clavicle`] = collar;
       W[`${side}UpperArm`] = mul(upper, hang);
       W[`${side}Forearm`] = mul(fore, hang);
       W[`${side}Hand`] = mul(hand, hang);
-      W[`${side}Fingers`] = mul(hand, rot(Z, -m * arm.curl), hang);
-      W[`${side}Fingertips`] = mul(hand, rot(Z, -m * arm.curl * 2.3), hang);
+      W[`${side}Fingers`] = mul(hand, rot(Z, -m * curl), hang);
+      W[`${side}Fingertips`] = mul(hand, rot(Z, -m * curl * 2.3), hang);
       W[`${side}Shoulder`] = between(collar, W[`${side}UpperArm`], 0.5);
       W[`${side}Elbow`] = between(W[`${side}UpperArm`], W[`${side}Forearm`], 0.5);
 
@@ -140,9 +171,13 @@ export class Animator {
       this.#swingCloth(side, leg.flex, dt);
     }
 
-    const at = [pel.x, height + pel.bounce, pel.z];
+    // Longer legs carry the hips higher; everything above them stays the same size.
+    const { legs } = this.athlete;
+    const hang = REST.pelvis[1] - REST.hip[1];
+    const at = [pel.x * legs, (height + pel.bounce - hang) * legs + hang, pel.z * legs];
     if (this.crouch > 0.001) {
-      const set = (this.blocks ??= blocksPose());
+      if (this.blocks?.legs !== legs) this.blocks = Object.assign(blocksPose(legs), { legs });
+      const set = this.blocks;
       const k = smooth(0, 1, this.crouch);
       for (const name in W) W[name].slerp(set.W[name], k);
       for (let i = 0; i < 3; i++) at[i] = mix(at[i], set.position[i], k);
@@ -205,9 +240,9 @@ export class Animator {
     const g = this.gait;
     const moving = this.run ? this.run.speed > 0 : this.level > 0.02;
     return {
-      speed: moving ? g.speed : 0,
-      cadence: moving ? g.cadence * 60 : 0,
-      stride: moving ? (g.speed * g.period) / 2 : 0,
+      speed: moving ? g.speed * this.stride : 0,
+      cadence: moving ? g.cadence : 0,
+      stride: moving ? (g.speed * this.stride * g.period) / 2 : 0,
       contact: moving ? g.duty * g.period * 1000 : 0,
     };
   }

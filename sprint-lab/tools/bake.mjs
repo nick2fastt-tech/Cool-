@@ -1,4 +1,5 @@
-// Sculpts, skins and packs the athlete into src/character/athlete.bin.
+// Sculpts, skins and packs the athlete into src/character/athlete.bin, and a
+// lighter copy for the bots into athlete-lite.bin.
 // Run with `npm run bake` after changing the sculpt or the skeleton.
 import { writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -53,8 +54,12 @@ const PARTS = [
   ...Object.entries(HAIR).map(([k, f]) => ({ name: `hair:${k}`, kind: 'hair', field: sym(f), box: [[-0.15, 1.5, -0.18], [0.15, 1.9, 0.14]], step: k === 'locs' ? 0.0075 : 0.0088, keep: () => true })),
 ];
 
-function bakePart(part) {
-  const m = surfaceNets(part.field, part.box[0], part.box[1], part.step);
+/** Grid size of the lighter copy, against the full one. */
+const LITE = { body: 1.75, head: 1.75, handL: 1.6, handR: 1.6, shorts: 1.55, shoe: 1.6, hair: 1.8 };
+const JOBS = [...PARTS.map((part) => ({ part, k: 1 })), ...PARTS.map((part) => ({ part, k: LITE[part.kind ?? part.name] ?? 1.7 }))];
+
+function bakePart({ part, k: coarse }) {
+  const m = surfaceNets(part.field, part.box[0], part.box[1], part.step * coarse);
   let tri = m.tri.filter((t) => t.some((i) => part.keep(m.pos[i], m.normals[i])));
   if (part.rim) for (const i of new Set(tri.flat())) if (!part.keep(m.pos[i], m.normals[i])) { part.rim(m.pos[i]); m.normals[i] = gradient(sym(shortsShell), m.pos[i]); }
   if (part.rim) {
@@ -104,7 +109,7 @@ function bakePart(part) {
   return { info: { name: part.name, vertices: n, indices: index.length, scale, mid }, data: { position, normal, skinIndex, skinWeight, extra, index } };
 }
 
-function pack(results) {
+function pack(results, file) {
   const chunks = [];
   let offset = 0;
   const push = (typed) => {
@@ -122,24 +127,25 @@ function pack(results) {
   const size = Buffer.alloc(4);
   size.writeUInt32LE(json.length + pad.length);
   const out = Buffer.concat([size, json, pad, ...chunks]);
-  writeFileSync(new URL('../src/character/athlete.bin', import.meta.url), out);
-  console.log(`athlete.bin ${(out.length / 1024).toFixed(0)} KB`);
+  writeFileSync(new URL(`../src/character/${file}`, import.meta.url), out);
+  console.log(`${file} ${(out.length / 1024).toFixed(0)} KB`);
 }
 
 if (!isMainThread) {
-  parentPort.on('message', (i) => parentPort.postMessage([i, bakePart(PARTS[i])]));
+  parentPort.on('message', (i) => parentPort.postMessage([i, bakePart(JOBS[i])]));
 } else {
   const results = await new Promise((resolve, reject) => {
     const done = [];
     let next = 0;
-    let left = PARTS.length;
-    for (let w = 0; w < Math.min(availableParallelism(), PARTS.length); w++) {
+    let left = JOBS.length;
+    for (let w = 0; w < Math.min(availableParallelism(), JOBS.length); w++) {
       const worker = new Worker(new URL(import.meta.url));
-      const feed = () => (next < PARTS.length ? worker.postMessage(next++) : worker.terminate());
+      const feed = () => (next < JOBS.length ? worker.postMessage(next++) : worker.terminate());
       worker.on('error', reject);
       worker.on('message', ([i, r]) => { done[i] = r; feed(); if (--left === 0) resolve(done); });
       feed();
     }
   });
-  pack(results);
+  pack(results.slice(0, PARTS.length), 'athlete.bin');
+  pack(results.slice(PARTS.length), 'athlete-lite.bin');
 }

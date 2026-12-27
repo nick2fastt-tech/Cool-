@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TYPE_DEFAULTS } from '../src/animation/settings.js';
+import { Career } from '../src/state/career.js';
 import { BuildStore, defaultBuild, sanitize, STORAGE_KEY } from '../src/state/buildStore.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), m }; };
@@ -88,4 +89,56 @@ test('with storage blocked it still works, and says nothing is being kept', () =
   store.set('arms', 'range', 77);
   assert.equal(store.active.arms.range, 77);
   assert.equal(store.save(), false);
+});
+
+test('every build starts at Power 50, Stamina 50 with the classic body', () => {
+  const s = new BuildStore(memory());
+  for (const id of s.ids) {
+    assert.deepEqual(s.build(id).stats, { power: 50, stamina: 50 });
+    assert.equal(s.build(id).body, 'classic');
+  }
+});
+
+test('power and stamina always share 100 points, whatever is asked or stored', () => {
+  const disk = memory();
+  const s = new BuildStore(disk);
+  for (const [ask, power] of [[75, 75], [130, 100], [-9, 0], [62.6, 63]]) {
+    s.setPower(ask);
+    assert.deepEqual(s.active.stats, { power, stamina: 100 - power });
+  }
+  s.setBody('long');
+  s.setBody('nonsense');
+  s.save();
+  const again = new BuildStore(disk);
+  assert.deepEqual(again.active.stats, { power: 63, stamina: 37 });
+  assert.equal(again.active.body, 'long');
+  const raw = { ...defaultBuild('build-1'), stats: { power: 90, stamina: 90 }, body: 'giant' };
+  assert.deepEqual(sanitize(raw, 'build-1').stats, { power: 90, stamina: 10 });
+  assert.equal(sanitize(raw, 'build-1').body, 'classic');
+});
+
+test('builds saved before power and stamina existed still load', () => {
+  const old = defaultBuild('build-2');
+  delete old.stats;
+  delete old.body;
+  old.knees.height = 88;
+  const b = sanitize(old, 'build-2');
+  assert.equal(b.knees.height, 88);
+  assert.deepEqual(b.stats, { power: 50, stamina: 50 });
+});
+
+test('wins, bests and unlocks are kept', () => {
+  const disk = memory();
+  const c = new Career(disk);
+  assert.deepEqual(c.record('100m', 10.4, 3), { isBest: true, unlocked: [] });
+  const first = c.record('100m', 9.93, 1);
+  assert.ok(first.isBest);
+  assert.deepEqual(first.unlocked.map((b) => b.id), ['long']);
+  assert.ok(!c.record('100m', 10.1, 1).isBest);
+  assert.deepEqual(c.record('60m', 6.6, 1).unlocked.map((b) => b.id), ['tall']);
+  assert.deepEqual(c.record('60m', 6.5, 1).unlocked, []);
+  const again = new Career(disk);
+  assert.deepEqual([again.wins, again.races, again.bests], [4, 5, { '100m': 9.93, '60m': 6.5 }]);
+  disk.setItem('sprint-lab.career.v1', '{broken');
+  assert.equal(new Career(disk).wins, 0);
 });

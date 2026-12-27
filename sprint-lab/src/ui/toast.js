@@ -10,3 +10,4 @@ export function toast(message, undo) {
   box.hidden = false;
   timer = setTimeout(() => { box.hidden = true; }, undo ? 6000 : 2400);
 }
+toast.hide = () => { clearTimeout(timer); document.getElementById('toast').hidden = true; };

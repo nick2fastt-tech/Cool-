@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { blocksPose } from '../src/animation/blocks.js';
-import { JOINTS, LENGTHS, REST } from '../src/character/rig.js';
+import { JOINTS, LENGTHS, REST, stretchRest } from '../src/character/rig.js';
 import { armAt, gaitAt, hipHeight, hipJoint, legAt, pelvisAt, plantedFoot, trunkAt } from '../src/animation/gait.js';
 import { ankleOf } from '../src/animation/ik.js';
 import { CATEGORIES, TYPE_DEFAULTS } from '../src/animation/settings.js';
@@ -179,12 +179,12 @@ test('sprint numbers are realistic', () => {
   }
 });
 
-test('in the starting blocks both hands and both feet are on the track', () => {
-  const { W, position } = blocksPose();
+for (const legs of [1, 1.1]) test(`in the starting blocks both hands and both feet are on the track (legs x${legs})`, () => {
+  const { W, position } = blocksPose(legs);
   const at = {};
-  for (const { name, parent, rest } of JOINTS) {
+  for (const { name, parent, rest: standard } of JOINTS) {
     if (!parent) { at[name] = new Vector3(...position); continue; }
-    const from = JOINTS.find((j) => j.name === parent).rest;
+    const rest = stretchRest(standard, legs), from = stretchRest(JOINTS.find((j) => j.name === parent).rest, legs);
     at[name] = new Vector3(rest[0] - from[0], rest[1] - from[1], rest[2] - from[2]).applyQuaternion(W[parent]).add(at[parent]);
   }
   for (const side of ['left', 'right']) {
@@ -192,4 +192,21 @@ test('in the starting blocks both hands and both feet are on the track', () => {
     assert.ok(at[`${side}Toes`].y > 0.02 && at[`${side}Toes`].y < 0.08, `${side} ball of foot at ${at[`${side}Toes`].y.toFixed(3)} m`);
   }
   assert.ok(at.pelvis.y > at.leftUpperArm.y, 'hips above shoulders');
+});
+
+test('any tapping rhythm still gives a sound running gait', () => {
+  for (const type of ['standard', 'power', 'smooth']) for (const cadence of [1, 2.5, 4, 5, 6, 8]) for (const speed of [0.5, 2, 5, 9, 12.4]) {
+    const P = build(type), g = gaitAt(P, 2, speed, 0.4, cadence);
+    const h = hipHeight(P, g);
+    assert.ok(Number.isFinite(h) && h > 0.6 && h < 1.05, `${type} ${cadence}/s at ${speed} m/s: hips at ${h}`);
+    for (let i = 0; i < 40; i++) {
+      const { legs } = pose(P, g, i / 40, h);
+      for (const side of ['left', 'right']) {
+        const l = legs[side];
+        assert.ok([l.flex, l.knee, l.pitch].every(Number.isFinite), `${type} ${cadence}/s at ${speed} m/s`);
+        assert.ok(l.knee * DEG > -1 && l.knee * DEG < 152, `${type} knee ${(l.knee * DEG).toFixed(0)}`);
+        assert.ok(Math.min(l.ball[0] - REST.ball[1], l.heel[0]) > -0.02, `${type} ${cadence}/s at ${speed} m/s: foot below ground`);
+      }
+    }
+  }
 });

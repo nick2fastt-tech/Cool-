@@ -1,10 +1,9 @@
-// Everything drawn over the 3D stage: build title, camera, playback, race HUD.
+// Everything drawn over the studio preview: build title, camera, playback.
 import { ANIMATION_TYPES } from '../animation/settings.js';
-import { formatTime, mph } from '../animation/testRun.js';
+import { mph } from '../race/format.js';
 import { choice, el, icon } from './dom.js';
 
 const MODES = [{ id: 'stand', name: 'Stand' }, { id: 'jog', name: 'Jog' }, { id: 'sprint', name: 'Sprint' }];
-const OVAL = 'M60 4h100a46 46 0 0 1 0 92H60A46 46 0 0 1 60 4z';
 
 export class StagePanel {
   constructor(host, store, rig, actions) {
@@ -60,36 +59,12 @@ export class StagePanel {
 
     // Live figures
     this.figures = ['speed', 'cadence', 'stride', 'contact'].map((k) => [k, el('b')]);
-    const LABELS = { speed: 'mph', cadence: 'steps/min', stride: 'm stride', contact: 'ms contact' };
+    const LABELS = { speed: 'mph', cadence: 'cadence', stride: 'm stride', contact: 'ms contact' };
     this.live = el('div', { class: 'live' }, this.figures.map(([k, b]) => el('span', {}, b, ` ${LABELS[k]}`)));
-
-    // Race HUD: a lap-shaped clock that fills as the distance is covered.
-    this.hudTime = el('b', {}, '0.00');
-    this.hudSpeed = el('span', {}, '0 mph');
-    const NS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 220 100');
-    svg.setAttribute('aria-hidden', 'true');
-    for (const c of ['lap', 'done']) {
-      const p = document.createElementNS(NS, 'path');
-      p.setAttribute('d', OVAL);
-      p.setAttribute('class', c);
-      p.setAttribute('pathLength', '100');
-      svg.append(p);
-      this[c] = p;
-    }
-    this.hud = el('div', { class: 'hud', hidden: true }, svg, this.hudTime, this.hudSpeed);
-    this.call = el('div', { class: 'call', hidden: true, 'aria-live': 'assertive' });
-    this.splits = el('ol', { class: 'splits', hidden: true });
-    this.raceBar = el('div', { class: 'racebar', hidden: true },
-      el('button', { type: 'button', class: 'btn slant', id: 'race-exit', onclick: actions.onRaceExit }, 'Exit'),
-      el('button', { type: 'button', class: 'btn slant', id: 'race-restart', onclick: actions.onRaceRestart }, 'Restart'));
-    this.result = el('div', { class: 'result', hidden: true, role: 'dialog', 'aria-label': 'Race result' });
-    this.actions = actions;
 
     this.playback.prepend(this.live);
     this.foot = el('div', { class: 'foot' }, this.playback);
-    host.append(this.title, camera, this.hud, this.call, this.splits, this.raceBar, this.result, this.foot);
+    host.append(this.title, camera, this.foot);
     rig.onMove(null);
     this.setPlaying(true);
     this.render();
@@ -108,44 +83,7 @@ export class StagePanel {
   setMode(mode) { this.modes.pick(mode); }
 
   setLive(s) {
-    const text = { speed: mph(s.speed).toFixed(1), cadence: Math.round(s.cadence), stride: s.stride.toFixed(2), contact: Math.round(s.contact) };
+    const text = { speed: mph(s.speed).toFixed(1), cadence: s.cadence.toFixed(1), stride: s.stride.toFixed(2), contact: Math.round(s.contact) };
     for (const [k, b] of this.figures) if (b.textContent !== String(text[k])) b.textContent = text[k];
-  }
-
-  /** Swap between builder controls and the race HUD. */
-  setRace(run) {
-    const on = Boolean(run);
-    for (const n of [this.hud, this.raceBar, this.splits]) n.hidden = !on;
-    this.modes.hidden = on;
-    this.title.hidden = on;
-    this.result.hidden = true;
-    this.splits.replaceChildren();
-    this.call.hidden = !on;
-    this.shown = 0;
-  }
-  updateRace(run) {
-    this.hudTime.textContent = `${formatTime(run.time)} s`;
-    this.hudSpeed.textContent = `${mph(run.speed).toFixed(1)} mph`;
-    this.done.setAttribute('stroke-dasharray', `${(run.progress * 100).toFixed(2)} 100`);
-    const call = run.stage === 'set' ? (run.wait > 0.75 ? 'On your marks' : 'Set') : run.time < 0.75 ? 'Go!' : '';
-    if (this.call.textContent !== call) this.call.textContent = call;
-    this.call.hidden = !call;
-    while (this.shown < run.splits.length) {
-      const s = run.splits[this.shown++];
-      this.splits.append(el('li', {}, `${s.at} m `, el('b', {}, s.time.toFixed(2))));
-    }
-  }
-  showResult(r, { name, best, isBest }) {
-    this.splits.hidden = this.hud.hidden = this.raceBar.hidden = true;
-    this.result.replaceChildren(
-      el('p', {}, `${r.metres} m · ${name}`),
-      el('strong', {}, `${formatTime(r.time)} s`),
-      el('p', {}, isBest ? 'Best yet with this build' : `Best with this build: ${best}`),
-      el('dl', {}, [...r.splits.map((s) => [`${s.at} m`, s.time.toFixed(2)]), ['Top speed', `${mph(r.topSpeed).toFixed(1)} mph`]].map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))),
-      el('div', { class: 'pair' },
-        el('button', { type: 'button', class: 'btn red', id: 'run-again', onclick: this.actions.onRaceRestart }, 'Run again'),
-        el('button', { type: 'button', class: 'btn', id: 'back-to-build', onclick: this.actions.onRaceExit }, 'Back to builder')),
-    );
-    this.result.hidden = false;
   }
 }

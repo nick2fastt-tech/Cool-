@@ -1,15 +1,17 @@
-// Right panel: running style, the four movement categories, and appearance.
+// Right panel: body and stats, running style, the four movement categories, and appearance.
 import { ANIMATION_TYPES, CATEGORIES, describe } from '../animation/settings.js';
+import { BODIES, heightOf } from '../data/bodies.js';
 import { HAIR_COLORS, KIT_COLORS, KITS, OPTIONS, SKIN_TONES } from '../data/appearance.js';
 import { choice, el } from './dom.js';
 import { toast } from './toast.js';
 
-const TABS = [['type', 'Style'], ['arms', 'Arms'], ['knees', 'Knees'], ['head', 'Head'], ['hips', 'Hips'], ['look', 'Look']];
+const TABS = [['body', 'Body'], ['type', 'Style'], ['arms', 'Arms'], ['knees', 'Knees'], ['head', 'Head'], ['hips', 'Hips'], ['look', 'Look']];
 
 export class EditorPanel {
-  constructor(host, store) {
+  constructor(host, store, career) {
     this.host = host;
     this.store = store;
+    this.career = career;
     this.sync = [];
     this.tabs = el('div', { class: 'tabs', role: 'tablist', 'aria-label': 'What to customise' });
     this.body = el('div', { class: 'body' });
@@ -27,11 +29,12 @@ export class EditorPanel {
       this.show(TABS[i][0]);
       this.pages[TABS[i][0]].tab.focus();
     });
+    this.#bodyPage(this.pages.body.page);
     this.#typePage(this.pages.type.page);
     for (const c of CATEGORIES) this.#movementPage(this.pages[c.id].page, c);
     this.#lookPage(this.pages.look.page);
     host.append(this.tabs, this.body);
-    this.show('type');
+    this.show('body');
     this.render();
   }
 
@@ -48,6 +51,50 @@ export class EditorPanel {
   /** Bring every control in line with the active build. */
   render() {
     for (const fn of this.sync) fn(this.store.active);
+  }
+
+  #bodyPage(page) {
+    const { store, career } = this;
+    const power = el('b'), stamina = el('b'), advice = el('p', { class: 'note', id: 'power-hint' });
+    const input = el('input', { type: 'range', id: 'power', min: '0', max: '100', step: '5', 'aria-label': 'Power against stamina', 'aria-describedby': 'power-hint' });
+    input.addEventListener('input', () => store.setPower(Number(input.value)));
+    this.sync.push((b) => {
+      const p = b.stats.power;
+      input.value = String(p);
+      input.style.setProperty('--v', `${p}%`);
+      input.setAttribute('aria-valuetext', `Power ${p}, stamina ${b.stats.stamina}`);
+      power.textContent = String(p);
+      stamina.textContent = String(b.stats.stamina);
+      advice.textContent = p >= 85 ? 'Quickest from 60m to 150m. Fades badly after that.'
+        : p > 60 ? 'Quickest over 200m, and strong on the short sprints.'
+        : p >= 40 ? 'The all-rounder, and the quickest split for 300m and 400m.'
+        : 'Energy to spare, but slower at every distance.';
+    });
+    page.append(
+      el('div', { class: 'head' }, el('h2', {}, 'Power and stamina')),
+      el('div', { class: 'split' }, el('span', { class: 'power' }, 'Power ', power), el('span', { class: 'stamina' }, 'Stamina ', stamina), input),
+      el('p', { class: 'note' }, 'They share 100 points. Power is top speed and a quicker start. Stamina is how long your energy lasts.'),
+      advice);
+
+    const cards = BODIES.map((body) => {
+      const state = el('small');
+      const card = el('button', {
+        type: 'button', class: `style bodycard ${body.rarity.toLowerCase()}`, role: 'radio', 'data-body': body.id,
+        onclick: () => {
+          if (!career.has(body)) { toast(`Win ${body.wins} ${body.wins === 1 ? 'race' : 'races'} to unlock ${body.name}. You have ${career.wins}.`); return; }
+          store.setBody(body.id);
+        },
+      }, el('em', {}, body.rarity), el('strong', {}, body.name, ' ', el('b', {}, heightOf(body))), el('span', {}, body.blurb), state);
+      this.sync.push((b) => {
+        const open = career.has(body);
+        card.classList.toggle('locked', !open);
+        card.setAttribute('aria-checked', String(b.body === body.id));
+        state.textContent = open ? '' : `Locked: win ${body.wins} ${body.wins === 1 ? 'race' : 'races'} (${career.wins} so far)`;
+        state.hidden = open;
+      });
+      return card;
+    });
+    page.append(el('div', { class: 'head' }, el('h2', {}, 'Body')), el('div', { class: 'styles', role: 'radiogroup', 'aria-label': 'Body' }, cards));
   }
 
   #typePage(page) {

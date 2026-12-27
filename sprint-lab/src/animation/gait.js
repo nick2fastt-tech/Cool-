@@ -21,7 +21,7 @@ const TOE_LENGTH = 0.07;
 const TOE_BEND = 46;
 
 /** Effort levels: 0 standing, 1 jogging, 2 sprinting. Values between blend. */
-export function gaitAt(P, level, speed = null, accel = 0) {
+export function gaitAt(P, level, speed = null, accel = 0, rhythm = null) {
   let cadence = track([[0, 1.7], [0.35, 2.3], [1, 2.75], [2, P.cadence]], level);
   let duty = track([[0, 0.74], [0.35, 0.56], [1, 0.34], [2, P.duty]], level);
   const topSpeed = (P.contact * P.cadence) / (2 * P.duty);
@@ -34,6 +34,12 @@ export function gaitAt(P, level, speed = null, accel = 0) {
     cadence = P.cadence * (0.74 + 0.26 * smooth(0, 6.5, v));
     duty = P.duty + 0.4 * Math.exp(-v / 2.1);
     touchdown = mix(P.touchdown, 0.13, smooth(0, 1, accel));
+    if (rhythm !== null) {
+      // Steps come when the runner taps. A slow rhythm at speed means longer,
+      // floating strides: the foot can only stay down as far as the leg reaches.
+      cadence = Math.max(rhythm, 1.6, (2 * MIN_DUTY * v) / MAX_CONTACT);
+      duty = clamp(Math.min(duty, (MAX_CONTACT * cadence) / (2 * Math.max(v, 0.1))), MIN_DUTY, 0.6);
+    }
   }
   const period = 2 / cadence;
   const contact = v * period * duty;
@@ -144,6 +150,9 @@ function stanceAngles(P, g, height, s, side, idle) {
   // Ankle angle is measured against the shin.
   return { ...leg, ankle: foot.pitch + leg.flex - leg.knee, toe: foot.toe, pitch: foot.pitch };
 }
+
+const MIN_DUTY = 0.115;
+const MAX_CONTACT = 0.9; // metres of ground one planted foot can cover
 
 /** Follows v up to `from`, then eases into a ceiling `room` above it, as flesh does when a joint closes. */
 const softCap = (v, from, room) => (v <= from ? v : from + room * Math.tanh((v - from) / room));
