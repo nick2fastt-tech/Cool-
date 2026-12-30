@@ -14,6 +14,12 @@ export const SKIES = {
   sunrise: { top: '#33489c', mid: '#8c7ccc', low: '#ff9e8c', hor: '#ffd07c', sun: [0.3, 0.07, 1], sunC: 0xffb466, moon: null, cl: [0x64589e, 0xe2a6bc, 0xffd2a0], fog: 0xdc9fae, star: 0.12, k: 1.05 },
   dusk: { top: '#161c52', mid: '#4a3f8c', low: '#d06a86', hor: '#ffb468', sun: [-0.42, -0.015, -0.9], sunC: 0xff9a50, moon: null, cl: [0x3a3470, 0xb070a0, 0xffb080], fog: 0x9a6aa0, star: 0.35, k: 1 },
   night: { top: '#030618', mid: '#0a1642', low: '#1c3474', hor: '#3a5aa8', moon: [-0.42, 0.46, 0.78], cl: [0x0e1a44, 0x4a68b8, 0xa8c4ff], fog: 0x1a2c64, star: 1, k: 0.8, aur: 0.5 },
+  day: { top: '#2f6fc8', mid: '#74b0ea', low: '#cbe2f7', hor: '#fff3df', sun: [0.5, 0.52, 0.72], sunC: 0xfff0d0, moon: null, cl: [0x9ab4dc, 0xf6f4fa, 0xfff0d8], fog: 0xc4d6ee, star: 0, k: 1.15 },
+  ruin: { top: '#0a0512', mid: '#26101f', low: '#6e2226', hor: '#ff6a2c', moon: null, cl: [0x1a0c14, 0x5a2420, 0xff8a4a], fog: 0x4a1c24, star: 0.16, k: 0.8 },
+  neon: { top: '#04031a', mid: '#150d42', low: '#43186e', hor: '#e83a9a', moon: [-0.5, 0.42, -0.75], cl: [0x140c3c, 0x5a2a8a, 0xff6ac0], fog: 0x241452, star: 0.7, k: 0.9 },
+  nowhere: { top: '#070620', mid: '#221650', low: '#6a3f92', hor: '#ffab7c', sun: [-0.8, 0.12, -0.55], sunC: 0xffc090, moon: null, cl: [0x1c1448, 0x7a56a8, 0xffb48a], fog: 0x5a3f86, star: 1.1, k: 0.95, aur: 0.35 },
+  mars: { top: '#3a1c24', mid: '#8a4a38', low: '#d8885a', hor: '#ffd0a0', sun: [0.5, 0.3, -0.8], sunC: 0xffe0c0, moon: null, cl: [0x7a4030, 0xd89068, 0xffd0a0], fog: 0xc07a52, star: 0.25, k: 1 },
+  space: { top: '#01020a', mid: '#030616', low: '#060a24', hor: '#080c2a', moon: null, cl: [0x060a1c, 0x1c2a5a, 0x6a8ad0], fog: 0x05081c, star: 1.4, k: 0.9 },
   bleak: { top: '#06031c', mid: '#1c0e4c', low: '#3a2484', hor: '#7a4ac8', moon: [0.3, 0.4, 0.86], cl: [0x140e40, 0x4a3a9a, 0x9a8aff], fog: 0x2a1a68, star: 0.8, k: 0.8, aur: 1.1 },
 };
 export function skyDome(scene, kind, o = {}) {
