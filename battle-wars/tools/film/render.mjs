@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { createRequire } from 'module';
 import { serve, LAUNCH, root, tidy, dropRast, quiet } from './server.mjs';
+import { LIST } from './cuelist.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; }, W = +arg('w', 2560), H = +arg('h', 1440), CRF = +arg('crf', 15), A = +arg('from', 0) * 24, Z = +arg('to', 1e7) * 24, K = 240, base = path.resolve(root, arg('dir', 'build/film/out'));
 const srv = await serve(), port = srv.address().port, fail = [];
@@ -17,6 +18,7 @@ for (const scene of process.argv[2].split(',')) {
       try { await p.evaluate(([a, z, c]) => window.film.encode(a, z, c), [a, z, cmd]); fs.renameSync(part, out); tries = 0; console.log(`${scene} ${z}/${n}  ${((Date.now() - t0) / (z - a)).toFixed(0)} ms a frame  ${(fs.statSync(out).size / 1e6).toFixed(1)} MB`); }
       catch (e) { console.log(`${scene} at ${a}: ${e.message.slice(0, 300)}`); if (++tries > 2) throw e; await b.close().catch(() => 0); await dropRast(); await open(); a -= K; }
     }
+    if (W === 2560 && !arg('q') && !arg('as')) try { const r = await p.evaluate(LIST); fs.mkdirSync(path.join(root, 'build/film/cues'), { recursive: true }); fs.writeFileSync(path.join(root, 'build/film/cues', scene + '.json'), JSON.stringify(r)); } catch (e) { console.log(`${scene}: no cue list, ${e.message.slice(0, 200)}`); }
     console.log(`${scene} DONE`);
   } catch (e) { console.log(`${scene} FAILED ${e.message.slice(0, 1500)}`); fail.push(scene); process.exitCode = 1; } finally { await b?.close().catch(() => 0); await dropRast(); }
 }

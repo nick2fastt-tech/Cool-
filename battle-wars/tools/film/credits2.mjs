@@ -21,12 +21,15 @@ const roll = () => [
   sec(H('The villains'), R(['He wanted everything', 'The Soul Stealer'], ['Black, red and very hungry', 'The Behemoth'], ['Nine in space, forty on the ground', 'The goons'], ['Not Aaron', '“Aaron”'])),
   sec(H('On Mars'), R(['Protector of nine moons', 'Commander Quozz'], ['Keeper of the blue star', 'Blip'], ['Burnt the dinner', 'The cook'], ['Fireworks that go sideways', 'The whole army'])),
   sec(H('Citizens of Battle City'), R(['Said sorry first', 'The coffee man'], ['Drew it again', 'The girl from the mall'], ['Swept the streets', 'Everybody'], ['Guarded the closet', 'The sock monster'])),
+  sec(H('Stunts'), R(['Fell off a bridge', 'Eleven cars. All caught.'], ['Rode a horse for the first time', 'Aaron'], ['Got a present on the head', 'The Soul Stealer'], ['Kicked him in the shin', 'Cog. Very sorry about that.'])),
+  sec(H('Weather'), R(['Fire', 'Flare'], ['Ice', 'Baron Bleak'], ['Small tornadoes', 'Eric'], ['Rainbows', 'Prisma'])),
   sec(H('Found in the closet'), R(['Socks', 'Forty-one'], ['The old chore wheel', 'Spinning'], ['Tuesday’s spaghetti', 'It has a name now'])),
   sec(H('Space department'), R(['Rocket fuel', 'Cocoa'], ['Snacks', 'Gone in nine minutes'], ['Are we there yet?', 'No.'], ['Are we there yet?', 'Eric. No.'])),
   songs ? sec(H('Songs'), ...songs.flatMap(([t, by]) => [P(`“${t}”`), S(by)]), P('All other music was written for this movie.')) : sec(H('Music'), P('Every note of music was written for this movie.')),
   sec(H('How it was made'), P('More than sixty thousand pictures, drawn one by one by a computer', 'All voices were made with a computer, too.')),
   sec(H('No one was hurt'), P('The big clock is right again. Twice a day it always was.', 'The bricks remember where they belong.', 'The Behemoth misses its crown.')),
   sec(H('Things we learned'), P('Nobody has to do everything alone.', 'You can say sorry, even when it is late.', 'What you give away comes back.')),
+  sec(H('Coming home'), P('Santa did all the presents in one night. Again.', 'Greg was the last one to leave the party.', 'He was also the first one at the cookies.')),
   sec(H('Special thanks'), P('Everybody who swept a street', 'Everybody who said sorry', 'And you, for watching the sky'))].join('');
 const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 2560, height: 1440 } }), shot = async (name, html, w, h) => { await p.setContent(`<style>${css}</style>${html}`); await p.evaluate(() => document.fonts.ready); await p.evaluate(() => { for (const e of document.querySelectorAll('[data-fit]')) { let s = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > +e.dataset.fit && s > 40) { s -= 4; e.style.fontSize = s + 'px'; } } }); await p.screenshot({ path: path.join(out, name + '.png'), clip: { x: 0, y: 0, width: w, height: h }, fullPage: true }); };
 await shot('title', `<div class="c" style="width:2560px;height:1440px"><div class="B y" style="font-size:420px;line-height:1">Battle Wars</div><div class="B" style="font-size:190px;line-height:1.2;color:#c86aff">Soul Stealer’s Annihilation</div></div>`, 2560, 1440);

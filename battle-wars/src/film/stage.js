@@ -133,7 +133,7 @@ export class Stage {
     const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.12 || Math.abs(angle(p[3] - q[3])) > 0.3, cuts = this.shots.map((s) => s.t).filter((t) => t > 0.05);
     for (const a of Object.values(this.A)) {
       if (!a.wt) continue; a.warp = null; const w = [], J = [...(a.jumps ?? [])];
-      if (a.flyF || a.airs) for (const c of cuts) { let p = a.placeAt(c - 0.32); for (let t = c - 0.312; t < c + 0.3; t += 0.008) { const q = a.placeAt(t); if (far(p, q)) { let x = t - 0.008, y = t; for (let i = 0; i < 9; i++) { const m = (x + y) / 2; if (far(a.placeAt(x), a.placeAt(m))) y = m; else x = m; } if (!J.some((j) => Math.abs(j - y) < 0.004)) J.push(y); } p = q; } }
+      if (a.flyF || a.airs) for (const c of cuts) { let p = a.placeAt(c - 0.32); for (let t = c - 0.312; t < c + 0.3; t += 0.008) { const q = a.placeAt(t); if (far(p, q)) { let x = t - 0.008, y = t; for (let i = 0; i < 9; i++) { const m = (x + y) / 2; if (far(a.placeAt(x), a.placeAt(m))) y = m; else x = m; } if (far(a.placeAt(x), a.placeAt(y)) && !J.some((j) => Math.abs(j - y) < 0.004)) J.push(y); /* fast flying is not a jump */ } p = q; } }
       for (const tj of J) { if (!far(a.placeAt(tj - 2.5e-3), a.placeAt(tj + 3e-4))) continue; const g = this.gap(tj, 0.32), z = tj + 0.06; if (g > tj) w.push([tj - 2.4e-3, g, tj - 2.5e-3]); if (g < z) w.push([g, z, z]); } a.warp = w.length ? w : null;
       for (const o of a.offs ?? []) { if (o[0] > 0.02) o[0] = this.gap(o[0], 0.16); if (o[1] < 1e4 && o[1] > 0.02) o[1] = this.gap(o[1], 0.16); }
     }
