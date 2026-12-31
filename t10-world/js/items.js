@@ -8,7 +8,7 @@ import { CM, SV } from './shade.js';
 /** traffic lights: 0 their own clock, 1 always green, 2 always red */
 export const SIG = { value: 0 };
 export const PAINT = ['#e9eaec', '#0f1012', '#8c9095', '#c3c6c9', '#4b4f55', '#1b2f55', '#7a1418', '#2c4a3c', '#b8a888', '#3d2a22', '#2f5f8f', '#c8702a'];
-export const CARS = ['sedan', 'hatch', 'suv', 'van', 'pickup', 'coupe', 'bus', 'truck', 'school'];
+export const CARS = ['sedan', 'hatch', 'suv', 'van', 'pickup', 'coupe', 'bus', 'truck', 'school', 'engine'];
 const box = (w, h, d, x = 0, y = 0, z = 0, c, ry = 0, rx = 0, rz = 0) => ({ g: new THREE.BoxGeometry(w, h, d), m: mat4(x, y, z, ry, 1, 1, 1, rx, rz), color: c }), cyl = (a, b, h, x = 0, y = 0, z = 0, c, s = 10, rx = 0, rz = 0, ry = 0) => ({ g: new THREE.CylinderGeometry(a, b, h, s), m: mat4(x, y, z, ry, 1, 1, 1, rx, rz), color: c });
 export { box as gBox, cyl as gCyl };
 /** leaves between the camera and you get out of the way */

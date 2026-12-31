@@ -5,7 +5,7 @@ import { Body } from './rigid.js';
 const abs = Math.abs, max = Math.max, min = Math.min, sqrt = Math.sqrt, R = Math.random, rr = (a, z) => a + (z - a) * R();
 const UP = V3(0, 1, 0), Q2 = new THREE.Quaternion(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), A = V3(), M4 = new THREE.Matrix4(), M5 = new THREE.Matrix4();
 const DIR = []; for (let i = 0; i < 46; i++) { const y = 1 - (i + .5) / 23, r = sqrt(1 - y * y), a = i * 2.39996; DIR.push([Math.cos(a) * r, y, Math.sin(a) * r]); } for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) DIR.unshift([x * .577, y * .577, z * .577]);
-const KG = { sedan: 1400, hatch: 1250, coupe: 1350, suv: 2000, van: 2200, pickup: 2100, truck: 7500, bus: 12000 };
+const KG = { sedan: 1400, hatch: 1250, coupe: 1350, suv: 2000, van: 2200, pickup: 2100, truck: 7500, engine: 16000, bus: 12000 };
 export class Solids {
   constructor(G) { this.G = G; this.t = 0; this.n = 0; this.max = G.tier.hi ? 150 : 64; }
   can(e) { return !e.gone && !e.stat && !e.hover && !e.frozen && !e.riding && !e.held && !e.vel && !e.cars && !!e.lib && !e.lib.hill && !!(e.lib.phys || e.loose) && !!(e.gbox || e.item); }
@@ -52,7 +52,7 @@ export class Solids {
   }
   // ------------------------------------------------------------ cars that crash
   car(c) {
-    const m = c.m, s = c.s, hl = c.len / 2 * s, hw = c.wid / 2 * s, H = m.H * s, h = .4 * H, r = max(.05, m.R * s), big = ['bus', 'truck', 'van'].includes(c.type), p = []; for (const x of [m.wf, m.wr]) for (const k of [-1, 1]) p.push(x * s, r - h, k * m.tw * s, r); const add = (x, y, z, q = .07 * s) => { for (const k of [-1, 1]) p.push(x, y - h, k * z, q); }; for (const x of [-1, 1]) { add(x * (hl - .07 * s), H * .3, hw * .84); add(x * hl * .9, (big ? .9 : .58) * H, hw * .86); } if (big) add(0, H - .08 * s, hw * .84); else { add(-hl * .52, H - .07 * s, hw * .68); add(hl * .16, H - .07 * s, hw * .68); add(0, H * .52, hw - .07 * s); }
+    const m = c.m, s = c.s, hl = c.len / 2 * s, hw = c.wid / 2 * s, H = m.H * s, h = .4 * H, r = max(.05, m.R * s), big = ['bus', 'truck', 'engine', 'van'].includes(c.type), p = []; for (const x of [m.wf, m.wr]) for (const k of [-1, 1]) p.push(x * s, r - h, k * m.tw * s, r); const add = (x, y, z, q = .07 * s) => { for (const k of [-1, 1]) p.push(x, y - h, k * z, q); }; for (const x of [-1, 1]) { add(x * (hl - .07 * s), H * .3, hw * .84); add(x * hl * .9, (big ? .9 : .58) * H, hw * .86); } if (big) add(0, H - .08 * s, hw * .84); else { add(-hl * .52, H - .07 * s, hw * .68); add(hl * .16, H - .07 * s, hw * .68); add(0, H * .52, hw - .07 * s); }
     const b = new Body(this.mass(c), hl * .97, h, hw * .96, Float64Array.from(p), { box: true, fr: .55, re: .12, ld: .03, ad: .4, roll: .5 }); b.fl = .75; const a = { b: [b], solo: true, car: true, r: b.R, ent: c, c: [0, h, 0], l: new Float64Array(12), hit: (q, o, k, n) => this.knock(c, q, o, k, n), end: q => this.parked(c, q) }; c.rb = a; c.fl ||= { v: V3(), w: V3() }; c.fl.w ||= V3(); c.y += .02; this.put(c, a); b.vx = c.fl.v.x; b.vy = c.fl.v.y; b.vz = c.fl.v.z; b.wx = c.fl.w.x; b.wy = c.fl.w.y; b.wz = c.fl.w.z; this.G.rigid.add(a); return a;
   }
   parked(c, a) { this.read(c, a); this.G.rigid.drop(a); c.rb = null; c.fl = null; c.speed = 0; c.vy = 0; c.flipped = Math.cos(c.rx) * Math.cos(c.rz) < .55; c.rest = true; c.sr = c.sp = 0; if (c.flipped) { const h = a.b[0], q = {}; this.shape({ ...c, set collide(v) { q.v = v; }, get collide() { return q.v; } }, a); c.collide = q.v; } else c.collide = { x: c.m.L / 2, z: c.m.W / 2, h: c.m.H }; }

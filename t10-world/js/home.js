@@ -3,7 +3,7 @@ import { THREE, rng, TAU } from './util.js';
 import { b, c, s, t, l, ex, KIT, LIB, SYN } from './lib.js';
 const { W, ring, gold, dark, wood } = KIT, S2 = [-1, 1], A = n => [...Array(n).keys()], WH = '#efeeea', OAK = '#b58a5a', NUT = '#5d3d28', PINE = '#d0a878', G5 = '#9a9da2', ST = { m: .85, r: .3, t: 5 }, SO = { t: 4, r: .95, rd: .05 };
 /** names: first the name itself. n: how many colour versions */
-const put = (names, f, o = {}) => { const [n, ...r] = names.split(','); LIB[n] = { name: n, f, phys: { m: 25, b: .08 }, cbx: 'auto', home: 1, ...o }; SYN.set(n, n); for (const k of r) if (!SYN.has(k) || o.over) SYN.set(k, n); };
+export const put = (names, f, o = {}) => { const [n, ...r] = names.split(','); LIB[n] = { name: n, f, phys: { m: 25, b: .08 }, cbx: 'auto', home: 1, ...o }; SYN.set(n, n); for (const k of r) if (!SYN.has(k) || o.over) SYN.set(k, n); };
 const FAB = ['#5b6673', '#8a7a66', '#3f5648', '#7b3f3a', '#c9bfae', '#2f3a52', '#a86a3a', '#4a4a50'], legs = (w, d, h, col, r = .022, o = W.w) => S2.flatMap(x => S2.map(z => b(r * 2, h, r * 2, x * (w / 2 - r), 0, z * (d / 2 - r), col, o)));
 const knob = (x, y, z, col = '#c8ccd0') => s(.014, x, y, z, col, { n: 6, n2: 4, m: .9, r: .25 }), bar_ = (w, x, y, z, col = '#c4c8cc') => b(w, .014, .02, x, y, z, col, ST);
 // ------------------------------------------------------------------ living room
