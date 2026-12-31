@@ -2,7 +2,7 @@
 import json, os, textwrap
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{R}/build/film/cues/'; NAME = 'Battle_Wars_Soul_Stealers_Annihilation'
 ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
-WHO = dict(aaron='Aaron', fake='"Aaron"', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Girl', soul='Soul Stealer', pip='Pip the elf', prisma='Prisma', umbra='General Umbra', nina='Nina', cog='Cog', fred='Fred Yeehaw', man='Coffee man', goon='Goon', pa='Loudspeaker', everyone='Everyone', all='Everyone')
+WHO = dict(aaron='Aaron', fake='"Aaron"', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Kid', soul='Soul Stealer', pip='Pip the elf', prisma='Prisma', umbra='General Umbra', nina='Nina', cog='Cog', fred='Fred Yeehaw', man='Coffee man', goon='Goon', pa='Loudspeaker', everyone='Everyone', all='Everyone')
 j = {s: json.load(open(C + s + '.json')) for s in ORDER if s != 'credits'}; at = {}; t = 0
 for s in ORDER: at[s] = t / 24; t += j[s]['frames'] if s != 'credits' else round(json.load(open(f'{R}/build/film/credits2.json')).get('dur', 462.0) * 24)
 tc = lambda x: '%02d:%02d:%02d,%03d' % (x // 3600, x // 60 % 60, x % 60, round(x * 1000) % 1000); mm = lambda x: '%d:%02d' % (x // 60, x % 60); L = []
@@ -29,6 +29,7 @@ But that is exactly what the Soul Stealer wants. He steals POWERS. He makes the 
 Can one hero with one glove stop him before midnight on New Year's Eve?
 
 ⚡ Giant fights: Santa in space, Leon against the Behemoth, and one EPIC final battle
+🚗 Flying cars, lightning and the bravest snowball ever
 ⭐ 4 new characters: Prisma, General Umbra, Nina and Cog
 🤠 And somebody from the series comes back to help. Watch the sky!
 👀 Stay until AFTER the credits. Something is still out there... 😈
