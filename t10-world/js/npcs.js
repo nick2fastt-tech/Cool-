@@ -1,4 +1,5 @@
 // The people of the world: where they walk, how they react, and what T10 tells them to do.
+import { badge } from './badge.js';
 import { THREE, V3, rng, clamp, lerp, damp, angDiff, TAU } from './util.js';
 import { Person, traits, PEOPLE } from './humans.js';
 import { Rag } from './ragdoll.js';
@@ -10,7 +11,7 @@ import { relax, unwind, stop, putBack } from './relax.js';
 const R = Math.random, SIDE = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street']), rr = (a, b) => a + (b - a) * R();
 const G_W = G => (G.waterY ?? .6) - .8;
 export class NPC {
-  constructor(C, seed, x, z, o = {}) { const G = C.G; this.C = C; this.id = o.id || 'n' + C.nid++; this.nr = C.cnt = (C.cnt || 0) + 1; this.kind = this.type = 'person'; this.seed = seed; this.t = o.t || traits(seed); if (this.t.fr !== undefined) { this.t.shoes = this.t.fr; delete this.t.fr; } this.p = V3(x, o.y ?? (G.rooms?.I ? G.rooms.floorAt(x, z, G.player.p.y) : null) ?? G.world.height(x, z), z); this.v = V3(); this.ry = o.ry ?? R() * TAU; this.s = o.s || 1; this.hp = 1; this.state = o.state || 'walk'; this.time = 0; this.keep = !!o.keep; this.body = G.H.body(this.t, 5); this.body.root.userData.ent = this; G.scene.add(this.body.root); this.ac = R() * .1; this.body.play('stand', 0); this.sync(); }
+  constructor(C, seed, x, z, o = {}) { const G = C.G; this.C = C; this.id = o.id || 'n' + C.nid++; this.nr = C.cnt = (C.cnt || 0) + 1; this.kind = this.type = 'person'; this.seed = seed; this.t = o.t || badge(traits(seed), seed); if (this.t.fr !== undefined) { this.t.shoes = this.t.fr; delete this.t.fr; } this.p = V3(x, o.y ?? (G.rooms?.I ? G.rooms.floorAt(x, z, G.player.p.y) : null) ?? G.world.height(x, z), z); this.v = V3(); this.ry = o.ry ?? R() * TAU; this.s = o.s || 1; this.hp = 1; this.state = o.state || 'walk'; this.time = 0; this.keep = !!o.keep; this.body = G.H.body(this.t, 5); this.body.root.userData.ent = this; G.scene.add(this.body.root); this.ac = R() * .1; this.body.play('stand', 0); this.sync(); }
   get x() { return this.p.x; } set x(v) { this.p.x = v; } get y() { return this.p.y; } set y(v) { this.p.y = v; } get z() { return this.p.z; } set z(v) { this.p.z = v; }
   get h() { return this.t.height * this.s; }
   sync() { const r = this.body.root; r.position.copy(this.p); if (this.rag) { r.rotation.set(0, 0, 0); r.hx = r.hz = 0; } else r.rotation.set(this.tx || 0, this.ry, this.tz || 0); r.scale.setScalar(this.s); }

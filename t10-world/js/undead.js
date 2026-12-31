@@ -19,11 +19,13 @@ const jo = b => { b.root.updateMatrixWorld(); return joints(b, J); };
 const GZ = n => n.crawl ? .8 : gaitOf(n).eye, GR = n => gaitOf(n).reach * 1.4, GT_ = n => gaitOf(n).tw;
 const BUSY = new Set(['fall', 'dead', 'getup', 'zombie', 'dying', 'held', 'sick', 'frozen', 'wake']);
 const SM = [];
+/** seconds from the bite until somebody gets up as one of the dead; the last two minutes are the change itself */
+export const BITE = [1500, 2700];
 export class Undead {
   constructor(G) { this.G = G; this.rate = 1; this.odds = .4; this.on = true; this.meals = new Map(); }
   can(n) { return n && !n.gone && !n.zombie && !n.immortal && !n.statue && !n.t?.cr && !n.nohead && n !== this.G.player && n.kind === 'person' && this.on; }
   /** o.T: seconds until it is over, o.f: how far it already is */
-  infect(n, o = {}) { if (!this.can(n) || n.inf) return false; n.inf = { t: 0, T: (o.T || 150) * rr(.88, 1.12), next: 0, d: 0, r: 0, w: 0 }; n.inf.t = (o.f || 0) * n.inf.T; n.inf.at = o.at && Math.abs(o.at[0]) > .24 && o.at[1] > .9 ? Math.sign(o.at[0]) : 0; n.body.from = o.at ? [o.at[0], o.at[1], o.at[2], .02] : null; n.keep = true; n.sk = [0, 0, 0, 0]; if (o.now && n.hp > 0) this.act(n, 'first'); return true; }
+  infect(n, o = {}) { if (!this.can(n) || n.inf) return false; n.inf = { t: 0, T: o.T ? o.T * rr(.88, 1.12) : (rr(...BITE) - 135) / .7, next: 0, d: 0, r: 0, w: 0 }; n.inf.t = (o.f || 0) * n.inf.T; n.inf.at = o.at && Math.abs(o.at[0]) > .24 && o.at[1] > .9 ? Math.sign(o.at[0]) : 0; n.body.from = o.at ? [o.at[0], o.at[1], o.at[2], .02] : null; n.keep = true; n.sk = [0, 0, 0, 0]; if (o.now && n.hp > 0) this.act(n, 'first'); return true; }
   cure(n) { if (n.zombie || n.inf) { n.inf = null; n.zombie = false; over(n); n.crawl = false; n.bleed = 0; n.sk = [0, 0, 0, 0]; this.G.gore.look(n); if (n.state !== 'fall') { n.state = 'walk'; n.path = null; } n.body.tint(); n.body.overlay(null); n.hp = Math.max(n.hp, .6); return true; } return false; }
   /** wakes up as one of the dead. k: which way (0, 1, 2) */
   turn(n, k) {
@@ -160,7 +162,7 @@ export class Undead {
   /** a wound with depth. k: how big, in metres */
   hole(b, p, r, a, w) { const l = b.wo ||= [], q = r / b.k * (.7 + .6 * a) * 1.5; let o = null, od = 1e9; for (const e of l) { const d = Math.hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]); if (d < od) { od = d; o = e; } } if (o && (od < Math.abs(o[3]) * .55 || l.length > 7)) { const k = Math.min(w === 'cheek' ? .078 : p[1] > b.jp[13] - .03 && Math.abs(p[0]) < .1 ? .105 : w === 'belly' ? .15 : w === 'shoulder' ? .10 : .17, Math.abs(o[3]) + q * .22); o[3] = -k; } else l.push([p[0], p[1], p[2], -q]); b.wounds(l); }
   stain(n) { if (R() < .3) G_mouth(this.G, n); if (n.body.blood < .5) n.body.setBlood(Math.min(.5, n.body.blood + .02)); }
-  bite(t, p) { t.bitten = true; t.keep = true; if (!t.inf) this.infect(t, { T: 340, at: p }); }
+  bite(t, p) { t.bitten = true; t.keep = true; if (!t.inf) this.infect(t, { at: p }); }
   /** in the hands of the dead */
   held(n, dt) { const G = this.G, m = this.meals.get(n); let k = 0; if (m) for (const [z] of m.l) if (z.state === 'zombie' && Math.hypot(z.p.x - n.p.x, z.p.z - n.p.z) < 1.5 * n.s) k++; n.hc = k ? 0 : (n.hc || 0) + dt; n.sp = 0; G.crowd.land(n, dt); n.body.overlay(null); const g = m?.g; if (g) { struggle(this, n, dt); n.ha = g.ry; if (g.mode === 'arm' && g.t > 2 && k && R() < dt * .055) { release(this, n); return; } } else n.body.play('held', .2, 1); n.ry += angDiff(n.ry, n.ha ?? n.ry) * (1 - Math.exp(-dt * (g?.yank > 0 ? 9 : 4))); if (n.hc > (g ? .5 : 1.2) || !g && R() < dt * .04 / Math.max(1, k)) { if (g) letgo(this, n); n.state = 'walk'; G.crowd.flee(n, V3(n.p.x + Math.sin(n.ha || 0), 0, n.p.z + Math.cos(n.ha || 0)), 14); } }
   // ------------------------------------------------------------ skin between teeth, and the teeth
