@@ -104,7 +104,10 @@ void out_(vec4 w,vec3 n){ vW=w.xyz; vWN=n;
 #endif
  vec4 b=vec4(w.xyz+n*.05+uSunDir*off_,1.); vS0=(uSM0*b).xyz; b.xyz+=n*.14; vS1=(uSM1*b).xyz; b.xyz=w.xyz+n*.026; vS2=(uSM2*b).xyz; gl_Position=uVP*w; }
 `;
+/** how rough a surface is, in meters between its dark and bright spots: mortar lines, stones and boards catch the light by themselves */
+const REL = { wall: .016, ground: .011, terr: .008, front: .012, roof: .014, trim: .006, clut: .006, room: .006, thing: .004, glb: .004, pole: .008, folk: .0028, folkH: .0028, c: .008, d: .008, w: .008, y: .008, g: .008 };
 export function shaders(o, snow, wet, EDIT) {
+  const rel = o.rel ?? REL[o.key];
   const vs = VHEAD + `varying vec3 vE;
 #ifdef USE_MAP
 uniform mat3 mapTransform; varying vec2 vMapUv;
@@ -214,6 +217,7 @@ ${o.noedit ? '' : 'if(uEm.y>=0.) metalnessFactor=uEm.y;'}
 #ifdef DOUBLE_SIDED
  if(!gl_FrontFacing) normal=-normal;
 #endif
+${rel ? `{ float l_=sqrt(max(dot(diffuseColor.rgb,vec3(.3,.59,.11)),0.)),k_=clamp(1.5-vDist*.085,0.,1.)*(1.-gSnow); vec3 a_=dFdx(vW),b_=dFdy(vW); vec2 g_=clamp(vec2(dFdx(l_),dFdy(l_)),-.22,.22); if(k_>0.){ vec3 r_=cross(b_,normal),q_=cross(normal,a_); float d_=dot(a_,r_); vec3 s_=(g_.x*r_+g_.y*q_)*(sign(d_)*${rel.toFixed(4)}*k_)/max(abs(d_),1e-9); float m_=length(s_); normal=normalize(normal-s_*(min(m_,.75)/max(m_,1e-5))); } }` : ''}
 ${o.fnormal || ''}
 ${o.femis || ''}
 ${o.noedit ? '' : 'totalEmissiveRadiance+=eEm_;'}
@@ -224,6 +228,7 @@ ${o.flight || ''}
 #endif
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+ { vec3 c_=gl_FragColor.rgb; float y_=dot(c_,vec3(.3,.59,.11)); c_=max(mix(vec3(y_),c_,1.13),0.); c_=min(c_,1.); gl_FragColor.rgb=mix(c_,c_*c_*(3.-2.*c_),.18)*1.03; }
  gl_FragColor.rgb+=(fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00583))))-.5)*.006;
 }`;
   return { vs, fs };
