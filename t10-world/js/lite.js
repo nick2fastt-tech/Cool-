@@ -223,6 +223,7 @@ ${o.femis || ''}
 ${o.noedit ? '' : 'totalEmissiveRadiance+=eEm_;'}
 ${o.flight || ''}
  gl_FragColor=vec4(light_(diffuseColor.rgb,normal,V_0,vDist,clamp(roughnessFactor,.03,1.),metalnessFactor,totalEmissiveRadiance),diffuseColor.a);
+${o.fshine || ''}
 #ifdef OPAQUE
  gl_FragColor.a=1.;
 #endif
