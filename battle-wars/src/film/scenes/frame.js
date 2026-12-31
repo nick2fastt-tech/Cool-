@@ -18,7 +18,7 @@ import { hash } from '../../util.js';
 import * as T from '../two.js';
 const PI = Math.PI, S_ = Math.sin, C_ = Math.cos;
 export default async function (film) {
-  const st = await Stage.open(film, 'frame', { mood: 'day', keyAz: 0.6, front: 0, room: null }), W = await buildStreet(film, { light: 'day', tree: false, noCars: [3, 6, 2, 7] }); film.useEnv(film.capture(V3(0, 2, -10))); st.fog = W.fog; st.floor = 'snow'; st.look = { exposure: 1.0, bloom: 0.075 };
+  const st = await Stage.open(film, 'frame', { mood: 'day', keyAz: 0.6, front: 0, room: null }), W = await buildStreet(film, { light: 'day', tree: false, noCars: [3, 6, 2, 7, 5] }); film.useEnv(film.capture(V3(0, 2, -10))); st.fog = W.fog; st.floor = 'snow'; st.look = { exposure: 1.0, bloom: 0.075 };
   const { say, cam, sfx } = bind(st), fx = new Powers(film, st, { max: 5200, smoke: 1200 }), fg = new Fight(film, st, fx), add = T.add(film), NR = { nearOK: false }, DEEP = { deep: true, ap: 2, nearOK: false }, wn = (id, re, f = 0.5) => { const l = st.L[id], w = (l.words ?? []).find(([q]) => re.test(q)); return l.t0 + (w ? w[1] : (l.t1 - l.t0) * f); }; new Snow(film, st, { n: 420, k: 0.8, wind: [0.15, 0, 0.05], fall: 0.5 }); st.fade(0, 0.7, 'black', -1).amb(0, 'mall_night', 400, 0.35);
   // ---- day one: the tree
   const TP = STREET.tree, tree = add(prop((s) => Pr.tree(s, 0, 0, 7.6, { r: 2.3, y0: 0.9, tiers: 22, dens: 36, sprig: 2.4, os: 2.5, lights: 260, glow: 9, lamp: 0.2, star: 0.9, skirt: false }))); tree.position.set(...TP);

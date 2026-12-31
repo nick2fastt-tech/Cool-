@@ -118,6 +118,8 @@ export class Hero {
     const J = this.b.J, v = this.chan(t), pl = this.placeAt(t); let hop = 0, tuck = 0; for (const h of this.hops) { const x = (t - h.t) / h.dur; if (x > 0 && x < 1) { hop += h.h * 4 * x * (1 - x); tuck = Math.max(tuck, h.tuck * S(x * P)); } }
     this.root.position.set(pl[0], pl[1] + hop, pl[2]); const tb = this.tumble?.(t); if (tb) { const c = V3(0, (tb[2] ?? DIM.hipY) * (this.cfg.scale ?? 0.86), 0), q = this.root.quaternion.setFromEuler(new THREE.Euler(tb[0], pl[3], tb[1], 'YXZ')); this.root.position.add(c).sub(c.clone().applyQuaternion(q)); } else this.root.rotation.set(0, pl[3], 0);
     J.hips.position.set(v[K.hx], DIM.hipY + v[K.hy], v[K.hz]); J.hips.rotation.set(v[K.hrx], v[K.hry], v[K.hrz], 'YXZ'); J.spine.rotation.set(v[K.srx], v[K.sry], v[K.srz], 'YXZ'); J.chest.rotation.set(v[K.crx], v[K.cry], v[K.crz], 'YXZ');
+    // legs that cannot reach the ground pull the hips down, so nobody hovers
+    if (this.reach && !this.seat && !tuck && (!tb || Math.abs(tb[0]) + Math.abs(tb[1]) < 0.05)) { let dn = 0; const M = (DIM.T1 + DIM.T2 - 0.004) ** 2; for (const [a, s] of [['L', 1], ['R', -1]]) { const fy = v[K['F' + a + 'y']], x = s * v[K['F' + a + 'x']] - s * DIM.hip[0] - v[K.hx], z = v[K['F' + a + 'z']] - v[K.hz], h = x * x + z * z; if (fy < 0.03 && h < M) dn = Math.max(dn, J.hips.position.y + DIM.hip[1] - DIM.foot - fy - Math.sqrt(M - h)); } J.hips.position.y -= Math.min(dn, 0.16); }
     const br = S(t * 1.9 + this.seed); J.chest.scale.set(1 + 0.006 * br, 1, 1 + 0.012 * br);
     const Qh = Q().copy(J.hips.quaternion), Qc = Q().copy(Qh).multiply(J.spine.quaternion).multiply(J.chest.quaternion);
     for (const [a, s] of [['L', 1], ['R', -1]]) {
