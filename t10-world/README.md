@@ -6,7 +6,7 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Real streets, hills, trees and buildings from open map data.
 - 100,000 different people with feet in real sizes, 30 outfits that move with the wind and the legs, traffic, weather, and a day and night that follow New York time.
 - Every building opens: apartments with furniture and neighbours who take their shoes and socks off at home, stairs and lifts, shops with goods.
-- City buses on four routes that stop, open their doors and take you along.
+- Five city buses on four routes that stop, open their doors and take you along. After ten to twelve stops the driver walks to a bathroom and comes back.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp with joints that bend only as far as real ones, they can be dragged by an arm, things tumble and stack. Blood flies in drops, splashes, runs down walls and hills, spreads in pools, dries, and sticks to shoes.
 - Arms, legs, heads and eyes can come off, wounds bleed and spurt with the heartbeat exactly where they are, and there are 21 ways to die.
 - Run near a zombie and it comes after you: it leaps, catches an arm, pulls you back and eats the arm. Hit it, pull away, jump or shoot to get free. With five or more, two hold and eat the arms, two go for the legs, and one opens the stomach from behind. People on the street get the same.
@@ -59,7 +59,7 @@ Sentences the game does not know by itself are handed to Claude when the page is
 
 - `index.html`, `js/` – the game (three.js, no build step)
   - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js`, clothes that move `cloth.js` (made by `tools/wear.py`, then `tools/lining.py`), feet and shoes `feet.js`, `barefoot.js`, `relax.js` (made by `tools/feet.py`) · wounds, sickness and creatures: `gore.js`, `undead.js`, `grab.js` (an arm caught, a whole crowd), `fever.js` (from the first chill to the last breath), `dead.js` (what the dead look like, veins made by `tools/make_veins.py`), `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js`, `weight.js` (pushes, blows, bumps) · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
-  - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`
+  - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`, `breaks.js` (the driver's break), `tires.js`
   - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js` · Christmas: `xmas.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts
