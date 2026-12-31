@@ -35,7 +35,7 @@ SHOTS = [
     (54.0, 'dog', C('dog', 3, 1.5), dict(f=.8)), (55.5, 'dog', C('dog', 7, .4), dict(f=.8, fl=.2)), (56.5, 'dog', C('dog', 10, -1.18), dict(f=.9)), (57.67, 'dog', 26.5, dict(f=.9, fl=.2)), (59.5, 'dog', 29.95, dict(f=1, fl=.25)),
     (61.0, 'behemoth', C('behemoth', 3, .05), dict(f=.9)), (62.0, 'behemoth', C('behemoth', 10, .5), dict(f=.9, fl=.25, sh=10)), (63.04, 'behemoth', C('behemoth', 30, .0), dict(f=.9)),
     (64.0, 'zerog', L('zerog', 'zg7', -.12), dict(v=1, f=.9, fl=.2)), (65.0, 'zerog', L('zerog', 'zg8', -.12), dict(v=1, f=.9)), (66.0, 'zerog', L('zerog', 'zg9', -.01), dict(v=1, f=.9)),
-    (67.5, 'rescue', C('rescue', 14, 1.0), dict(f=.9, fl=.4, sh=8)), (68.5, 'rescue', C('rescue', 16, .2), dict(f=.9)), (69.5, 'rescue', 50.0, dict(f=.9, sh=6)), (71.5, 'rescue', 75.1, dict(f=1, fl=.6)),
+    (67.5, 'rescue', C('rescue', 14, 1.0), dict(f=.9, fl=.4, sh=8)), (68.5, 'last2', C('last2', 21, .02), dict(f=1)), (71.5, 'rescue', 75.1, dict(f=1, fl=.6)),
     (73.0, 'alone', C('alone', 11, .05), dict(f=.7)), (74.0, 'alone', C('alone', 12, .08), dict(v=1, f=.5)), (75.35, 'alone', C('alone', 5, .3), dict(f=.9, fl=.15)), (76.0, 'last1', L('last1', 'xa10', -.1), dict(v=1, f=.8, fl=.4)), (77.85, 'last1', C('last1', 2, .15), dict(f=.9)),
     (78.5, 'ruin', C('ruin', 8, .55), dict(f=.8, fl=.4, z=(1.0, 1.1), fo=.25)),
     # one boy and one glove
@@ -45,5 +45,5 @@ SHOTS = [
     (88.2, 'call', C('call', 3, .1), dict(f=.9, fi=.2)), (89.5, 'call', C('call', 7, .15), dict(v=1, f=.8)), (91.0, 'call', C('call', 8, .3), dict(f=.9, fo=.5)), (CARD_AT, 'card', 0, {})]
 # voices that speak over other pictures: start, scene, from, to
 OVER = [(17.75, 'brief', W('brief', 'br6', 8, -.12) + 1.75, E('brief', 'br6', 17, .25)), (20.12, 'cage', W('cage', 'cg13', 0, -.05), E('cage', 'cg13', 10, .3)), (28.0, 'prisma', W('prisma', 'pr18', 2, -.06), E('prisma', 'pr18', 6, .2)), (36.0, 'split', W('split', 'sp7', 7, -.1) + 2.3, E('split', 'sp7', 17, .2)), (50.35, 'bombs', W('bombs', 'bb7', 7, -.06), E('bombs', 'bb7', 13, .15))]
-POP = {}  # extra flash and shake inside a shot
+POP = {69.94: (0.35, 18)}  # extra flash and shake inside a shot
 def spans(): return [(a, (SHOTS[i + 1][0] if i + 1 < len(SHOTS) else END), s, q, o) for i, (a, s, q, o) in enumerate(SHOTS)]
