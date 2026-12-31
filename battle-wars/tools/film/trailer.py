@@ -2,7 +2,10 @@
 import sys, os, subprocess, json
 import numpy as np
 from PIL import Image
-from trailer_edl import *
+TWO = os.environ.get('MOVIE') == '2'  # the trailer of movie 2 has its own list of pictures and its own folder
+if TWO: from trailer2_edl import *
+else: from trailer_edl import *
+TR = 'trailer2' if TWO else 'trailer'
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); B_ = R + '/build/film'; W, H, FPS = 2560, 1440, 24
 arg = lambda k, d=None: sys.argv[sys.argv.index('--' + k) + 1] if '--' + k in sys.argv else d
 fr = lambda t: int(round(t * FPS)); SP = [(fr(a), fr(b), s, fr(q), o) for a, b, s, q, o in spans()]
@@ -54,7 +57,7 @@ if __name__ == '__main__':
             ImageDraw.Draw(im).text((5, 4), f'{t:.2f}', fill=(255, 255, 0)); out.paste(im, (j % C * w, j // C * h))
         out.save(sys.argv[i + 1], quality=88); sys.exit()
     if ms: sys.exit('some scenes are not drawn yet')
-    dst = arg('out', B_ + '/trailer/picture.mp4'); p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-c:v', 'libx264', '-preset', arg('preset', 'medium'), '-crf', arg('crf', '16'), '-profile:v', 'high', '-g', '48', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', dst], stdin=subprocess.PIPE)
+    dst = arg('out', B_ + f'/{TR}/picture.mp4'); p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-c:v', 'libx264', '-preset', arg('preset', 'medium'), '-crf', arg('crf', '16'), '-profile:v', 'high', '-g', '48', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', dst], stdin=subprocess.PIPE)
     for a, b, s, q, o in SP:
         src = frames(s, q, b - a) if s not in (None, 'card') else None
         for n in range(a, b): P = BLACK if s is None else card((n - a) / FPS) if s == 'card' else look(planes(next(src)), n, a, b, o); p.stdin.write(b''.join(c.tobytes() for c in P))

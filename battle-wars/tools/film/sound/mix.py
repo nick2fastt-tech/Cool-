@@ -2,7 +2,7 @@
   mix.py scene <id> [id…]   voices, effects and room sound of single scenes  -> build/film/mix/<id>_v.wav, <id>_f.wav
   mix.py music [a|b]        every piece of music, cut to the length of its place
   mix.py film a|b           the finished sound track (a: with Nick's three songs, b: only music made for this film)"""
-import sys, os, json, hashlib, warnings, time
+import re, sys, os, json, hashlib, warnings, time
 warnings.filterwarnings('ignore')
 import soundfile as sf
 from dsp import *
@@ -31,9 +31,12 @@ def turn(x, p):  # a stereo effect moved to one side
 # ---- voices
 def level(x): return np.sqrt((x ** 2).mean() + 1e-12)
 def talk(v, sc):
-    p = os.path.join(B, 'voice', v['id'] + '.wav')
+    p = os.path.join(B, 'voice', v['id'] + '.wav'); goon = None if os.path.exists(p) else re.match(r'ex_g(\d+)_(\d)$', v['id'])  # every goon shouts with the goon voice, each a little higher or lower
+    if goon: p = os.path.join(B, 'voice', f'ex_goon_{goon[2]}.wav')
     if not os.path.exists(p): print('   no voice', v['id']); return None
-    x, sr = sf.read(p, dtype='float64'); x = x if x.ndim == 1 else x.mean(1); assert sr == SR; r0 = level(x); fx = v.get('fx'); x = hp(x, 85); extra = 0.0; R = Rand(abs(sfx.hash_(v['id'])) % 99991)
+    x, sr = sf.read(p, dtype='float64'); x = x if x.ndim == 1 else x.mean(1); assert sr == SR
+    if goon: x = np.interp(np.arange(0, len(x) - 1, 1 + 0.045 * ((int(goon[1]) * 3) % 5 - 2)), np.arange(len(x)), x)
+    r0 = level(x); fx = v.get('fx'); x = hp(x, 85); extra = 0.0; R = Rand(abs(sfx.hash_(v['id'])) % 99991)
     if fx in ('pa', 'phone', 'radio', 'horn'):
         lo, hi, dr = {'pa': (330, 4000, 5), 'phone': (380, 3300, 5), 'radio': (300, 4200, 6), 'horn': (430, 3700, 9)}[fx]; x = bp(x, lo, hi, 2); x = np.tanh(x * dr) / dr
         if fx == 'horn': x = peak(peak(x, 950, 5, 1.4), 2100, 5, 1.6); y = np.zeros(int(len(x) + 0.5 * SR)); y[:len(x)] = x; [y.__setitem__(slice(int(d * SR), int(d * SR) + len(x)), y[int(d * SR):int(d * SR) + len(x)] + lp(x, 2600) * g) for d, g in ((0.11, 0.3), (0.23, 0.17), (0.37, 0.09))]; x = y; extra = 5
