@@ -1,5 +1,5 @@
 // The people of the world: where they walk, how they react, and what T10 tells them to do.
-import { badge } from './badge.js';
+import { badge, officer, isCop } from './badge.js';
 import { THREE, V3, rng, clamp, lerp, damp, angDiff, TAU } from './util.js';
 import { Person, traits, PEOPLE } from './humans.js';
 import { Rag } from './ragdoll.js';
@@ -97,7 +97,7 @@ export class Crowd {
   }
   near(p, r, f) { let b = null, bd = r; for (const n of this.list) { const d = Math.hypot(n.p.x - p.x, n.p.z - p.z); if (d < bd && (!f || f(n))) { bd = d; b = n; } } return b; }
   // ------------------------------------------------------------ every frame
-  fill(k) { const G = this.G; for (let i = 0; i < k; i++) { const s = this.spot(G.player.p, i < k * .5 ? 7 : 16, i < k * .5 ? 30 : 62); if (!s) continue; const n = this.add(s); n.path = { ...s.path, j: rr(-.55, .55) }; if (R() < .3 && i + 1 < k) { const m = this.add({ x: n.p.x + Math.sin(n.ry) * .95, z: n.p.z + Math.cos(n.ry) * .95 }); m.ry = n.ry + Math.PI; n.state = m.state = 'talk'; n.mate = m; m.mate = n; n.time = m.time = rr(25, 90); m.path = { ...n.path }; i++; } else if (R() < .12) { n.state = 'phone'; n.time = rr(15, 40); } } }
+  fill(k) { const G = this.G; for (let i = 0; i < k; i++) { const s = this.spot(G.player.p, i < k * .5 ? 7 : 16, i < k * .5 ? 30 : 62); if (!s) continue; const duty = R() < .16 && !this.list.some(isCop), n = this.add(duty ? { ...s, seed: officer((this.seed = (this.seed + 7919) % PEOPLE), PEOPLE) } : s); n.path = { ...s.path, j: rr(-.55, .55) }; if (R() < .3 && i + 1 < k) { const m = this.add({ x: n.p.x + Math.sin(n.ry) * .95, z: n.p.z + Math.cos(n.ry) * .95 }); m.ry = n.ry + Math.PI; n.state = m.state = 'talk'; n.mate = m; m.mate = n; n.time = m.time = rr(25, 90); m.path = { ...n.path }; i++; } else if (R() < .12) { n.state = 'phone'; n.time = rr(15, 40); } } }
   update(dt) {
     const G = this.G, P = G.player.p, T = G.tier; this.t += dt; this.spawnT = (this.spawnT || 0) - dt; if (this.auto_ === undefined || (this.f || 0) % 8 === 0) { let k = 0; for (const n of this.list) if (!n.keep && !n.bus) k++; this.auto_ = k; } const auto = this.auto_, cap = Math.round(this.max * this.dens * (G.sky.w.rain > .5 || G.sky.w.storm > .4 ? .55 : 1)) - (this.inn || 0);
     if (this.on && this.spawnT < 0 && auto < cap && !this.empty) { this.spawnT = T.hi ? .35 : .7; const s = this.spot(P, 38, 74); if (s) { const v = V3(s.x, P.y + 1, s.z).project(G.camera), seen = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; if (!seen || Math.hypot(s.x - P.x, s.z - P.z) > 55) { const n = this.add(s); this.auto_++; n.path = { ...s.path, j: rr(-.55, .55) }; } } }
