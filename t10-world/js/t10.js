@@ -12,6 +12,7 @@ import { FEET } from './barefoot.js';
 import { XMAS } from './xmas.js';
 import { LIVE } from './live.js';
 import { POLICE } from './police.js';
+import { BLOOD } from './bloodloss.js';
 import { crossing } from './where.js';
 import { talk, chat, chatty } from './talk.js';
 import { kin } from './herd.js';
@@ -84,7 +85,7 @@ export class T10 {
     const t = s.replace(/[?!.,]+$/, '').replace(/\b(what|where|who|how|when)(?:'?s| is)\b/g, '$1 is').replace(/^(hey|so|and|ok|okay|yo) /, '').trim();
     if (!/^(how(?! about)|what(?! about| if)|who|whose|when|where|why|which|is|are|am i|do (you|i|we|they|people|animals)|does|did|was|were|will (it|there|you be|i)|should|have you|tell me (a|an|about|something|the|how|what|why|who|where|when)|say something|good ?(morning|night|evening|afternoon|bye)|bye|see you|help$)\b/.test(t) || /^where is my /.test(t) && 0) return null;
     const G = this.G, P = G.player, E = G.edit, say = x => { G.say(x); return true; }, no = n => n.toLocaleString('en-US'), ft = m => { const i = Math.round(m * 39.3701); return i < 96 ? `${Math.floor(i / 12)} foot ${i % 12}` : `${no(Math.round(m * 3.28084))} feet`; }, S = G.sky.target; let m;
-    E.begin(this.raw || t); let pw = false; try { pw = this.world(t, false, [POLICE, LIVE, DARK, FEET, POWER]); } catch (e) { console.warn('T10', t, e); } E.end(); if (pw) { this.hist.push(this.raw || t); return true; }
+    E.begin(this.raw || t); let pw = false; try { pw = this.world(t, false, [BLOOD, POLICE, LIVE, DARK, FEET, POWER]); } catch (e) { console.warn('T10', t, e); } E.end(); if (pw) { this.hist.push(this.raw || t); return true; }
     if (this.world(t, true)) return null;
     if (/^how (tall|big|high) am i|what is my height/.test(t)) return say(`You're ${ft(P.h || 1.778)}.`); if (/^how fast am i/.test(t)) return say(`${Math.round(Math.abs(P.car ? P.car.speed : P.v.length()) * 2.237)} miles an hour.`); if (/^how high (up )?am i/.test(t)) return say(`${ft(Math.max(0, P.p.y - G.world.height(P.p.x, P.p.z)))} up.`);
     if ((m = t.match(/^how (?:many|much) (.+?)(?: (?:are|is|do|does|did|can|live|in|around|on|near|total|have)\b.*)?$/)) && !/cost|money/.test(t)) { const w = m[1]; if (/people|humans?|persons?|men|women|zombies?/.test(w)) { const z = G.crowd.list.filter(n => !/zombie/.test(w) || n.zombie).length; return say(/zombie/.test(w) ? `${z} zombies.` : `A hundred thousand different people. ${z} are close to you right now.`); } if (/commands?|things can/.test(w)) return say('No limit. Say anything.'); if (/buildings?|houses?/.test(w)) return say(`${no(G.bld.list.filter(b => !b.gone).length)} buildings.`); if (/cars?|vehicles?/.test(w)) return say(`${no(G.traffic.list.length + [...G.items.all.values()].filter(e => e.kind === 'car' && !e.gone).length)} cars.`); if (/trees?/.test(w)) return say(`${no([...G.items.all.values()].filter(e => e.kind === 'tree' && !e.gone).length)} trees.`); if (/things?|stuff/.test(w)) return say(`You've made ${G.things.list.filter(e => !e.hero).length} things.`); const q = phrase(w.split(' '), 0); if (q) { const l = this.around(q.spec, {}, 4000); return say(`${no(l.length)}.`); } return false; }
@@ -108,7 +109,7 @@ export class T10 {
   wearing(s) { return /\b(wear|dress|clothes|outfit|hoodie|shirt|pants|jeans|shorts|suit|shoes|sneakers|sweater|jacket|jersey|joggers|boots|polo|tank)\b/.test(s); }
   one(s) { this.s = s; if (this.world(s)) return true; return this.act(s); }
   // ------------------------------------------------------------------ things about the whole world
-  world(s, test, all = [XMAS, POLICE, LIVE, DARK, FEET, POWER, NEW, RULES]) {
+  world(s, test, all = [XMAS, BLOOD, POLICE, LIVE, DARK, FEET, POWER, NEW, RULES]) {
     const G = this.G, E = G.edit, V = G.events, P = G.player; for (const L of all) for (const [re, f] of L) { if (test && (L === POWER || L === FEET) && wide(re)) continue; const m = s.match(re); if (m) { if (test) return true; const r = f.call(this, m, s, G, E, V, P); if (r !== false) return true; } } return false;
   }
   gunMod(t) { return gunMod(this, t); }

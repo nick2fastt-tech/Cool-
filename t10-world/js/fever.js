@@ -4,7 +4,7 @@ import { poseOf } from './ragdoll.js';
 import { mouthAt } from './bite.js';
 import { joints } from './guns.js';
 const R = Math.random, S = Math.sin, rr = (a, z) => a + (z - a) * R(), pick = a => a[R() * a.length | 0], st = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hump = (t, a, b, c, d) => st(t, a, b) * (1 - st(t, c, d)), M = V3(), F = V3(), JL = new Float32Array(66);
-const BUSY = new Set(['fall', 'dead', 'getup', 'zombie', 'dying', 'held', 'sick', 'frozen', 'wake']);
+const BUSY = new Set(['woozy', 'fall', 'dead', 'getup', 'zombie', 'dying', 'held', 'sick', 'frozen', 'wake']);
 /** what it does on its knees before it dies, one after the other */
 const CHANGE = ['knees', 'fours', 'arch', 'fours', 'arch'], ONCE = new Set(['cough', 'sneeze', 'vomit', 'knees', 'arch']), LOOP = new Set(['sickbelly', 'sickhead', 'fever', 'chill', 'holdL', 'holdR', 'cramp', 'fours']);
 
@@ -60,7 +60,7 @@ export function sick(U, n, dt) {
 }
 /** every frame, for everybody who has it */
 export function fever(U, n, i, dt) {
-  const G = U.G; if (n.hp <= 0) dead(U, n, i, dt); else i.t += dt * (i.t > i.T * .7 ? Math.max(U.rate, i.T / 280) : U.rate); const f = i.t / i.T, long = i.T / U.rate > 900; if ((i.s = (i.s || 0) - dt) < 0) { i.s = n.d < 9 ? .08 : n.d < 24 ? .16 : .7; skin(G, n); } if (n.state !== 'sick' && n.fc) { n.fc = null; if (!n.wk) n.body.stir = null; n.body.grip?.(0, 0); } if (n.hp <= 0 || !n.inf) return;
+  const G = U.G; if (n.hp <= 0) dead(U, n, i, dt); else i.t += dt * (i.t > i.T * .7 ? Math.max(U.rate, i.T / 280) : U.rate); const f = i.t / i.T, long = i.T / U.rate > 900; if ((i.s = (i.s || 0) - dt) < 0) { i.s = n.d < 9 ? .08 : n.d < 24 ? .16 : .7; skin(G, n); } if (n.state !== 'sick' && n.state !== 'woozy' && n.fc) { n.fc = null; if (!n.wk) n.body.stir = null; n.body.grip?.(0, 0); } if (n.hp <= 0 || !n.inf) return;
   if (i.ep && (f > .3 || !long)) i.ep = 0; if (long && f > .03 && f <= .3) { /* the first ten minutes: it goes on with its day, but it coughs, shivers and has to stop now and then */ if (!BUSY.has(n.state) && (i.q = (i.q ?? rr(6, 20)) - dt) < 0) { i.q = rr(16, 45) * (1.3 - f); if (!n.room && !n.seat && !n.bus && !n.driver && !n.foe_) { i.ep = 1; n.state = 'sick'; act(U, n, pick(f < .12 ? ['sickhead', 'chill', i.at ? i.at > 0 ? 'holdL' : 'holdR' : 'sickbelly', 'cough'] : ['cough', 'cough', 'sneeze', 'chill', 'fever', 'walk'])); } } } else if (f > .1 && !BUSY.has(n.state) && f < .86) { if (n.room) G.rooms.free(n); n.bus = null; n.state = 'sick'; n.sa = 'chill'; n.st = 0; i.next = 1.5; n.time = 1e9; }
   if (f > .12 && f < .85 && n.d < 12 && R() < dt * 5) { lips(n, M, F); G.fx.soft.add({ x: M.x + rr(-.06, .06), y: M.y + rr(.03, .14), z: M.z + rr(-.05, .05) - F.z * .03, vx: 0, vy: 0, vz: 0, life: 1.2, s0: .006, c: [.75, .82, .85], a: .7, type: 3, grav: 6, hit: () => { } }); }
   if (f >= .86) { /* the heart stops: it falls over, every muscle cramps, then the last breath */ G.gore.mouth(n, 10, .6); n.hp = 0; n.asleep = 0; n.fc = null; n.body.stir = null; if (n.rag) n.rag.tone = .1; else G.crowd.throwP(n, V3(0, 0, 0), { quiet: 1 }); n.twitch = 4.6; n.tk = 1; i.e = 0; U.sound(n, 'gasp'); }

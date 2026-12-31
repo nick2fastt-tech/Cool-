@@ -1,0 +1,32 @@
+// A bullet at the head: it grazes the skin, goes through, or takes a part of the face or the skull with it. The head itself stays on.
+import { V3, clamp } from './util.js';
+import { poseOf } from './ragdoll.js';
+import { pin } from './bite.js';
+import { joints } from './guns.js';
+const R = Math.random, rr = (a, z) => a + (z - a) * R(), J = new Float32Array(66), C = V3(), U = V3(), F = V3(), S = V3(), T = V3();
+/** where the head is and which way it looks */
+function frame(n) {
+  const b = n.body; b.body.updateWorldMatrix(true, false); joints(b, J); const q = poseOf(b).q, x = q[20], y = q[21], z = q[22], w = q[23], m = b.body.matrixWorld; U.set(2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)).transformDirection(m); F.set(2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)).transformDirection(m); S.crossVectors(U, F); C.set(J[15], J[16], J[17]).addScaledVector(U, .075 * n.s).addScaledVector(F, .015 * n.s);
+}
+/** g: the gore of the game. says how much of the damage counts: h.k, and what happened: h.mode */
+export function headshot(g, n, h, k, dir, pw, o, at) {
+  const G = g.G, s = n.s, b = n.body, d = T.set(dir.x, dir.y || 0, dir.z).normalize().clone(); frame(n); const r = .098 * s, q = at.clone().sub(C), along = q.dot(d), off = q.clone().addScaledVector(d, -along), side = off.length() / r, up = q.dot(U) / r, lf = Math.sign(q.dot(S)) || 1, face = q.dot(F) / r, into = -d.dot(F), heavy = k > 2.9; h.k = 1; h.mode = 'hole';
+  const spot = (p, out) => pin(b, p, out), rip = (p, out, rad, top, w) => { const a = spot(p, out), l = b.wo ||= []; let o = null, od = 9; for (const e of l) { const z = Math.hypot(e[0] - a.p[0], e[1] - a.p[1], e[2] - a.p[2]); if (z < od) { od = z; o = e; } } if (o && od < Math.abs(o[3]) * .6) o[3] = -Math.min(top, Math.max(Math.abs(o[3]) * 1.12, rad)); else { if (l.length > 9) l.splice(l.findIndex(e => e[3] > 0) >= 0 ? l.findIndex(e => e[3] > 0) : 0, 1); l.push([a.p[0], a.p[1], a.p[2], -rad]); } b.wounds(l); return a; }, bits = (l, p, v, sp = 1.4) => { for (const [kind, z] of l) g.chunk(kind, p, V3(v.x * rr(.6, 3) * pw + rr(-sp, sp), rr(.4, 2.8), v.z * rr(.6, 3) * pw + rr(-sp, sp)), z); };
+  h.wr = 0; h.cap = 1; const skin = C.clone().addScaledVector(q.clone().normalize(), r * .95), nrm = q.clone().normalize();
+  /* it only brushes the head: a furrow in the skin, along the way of the bullet */
+  if (side > .80 || !heavy && side > .42 && R() < .26) { h.mode = 'graze'; if (side > .1) { nrm.copy(off).normalize(); skin.copy(C).addScaledVector(nrm, r * .97); } const t = d.clone().addScaledVector(nrm, -d.dot(nrm)).normalize(); for (const e of [-.026, 0, .026]) b.wound?.(skin.clone().addScaledVector(t, e * s), .017, .8); g.open(n, skin, .22, n.zombie ? 4 : 22, nrm); if (R() < .5) bits([['meat', rr(.25, .4)]], skin, d, .5); h.k = n.zombie ? .012 : .10; h.lost = .02; h.bleed = .008; return h; }
+  G.audio?.noise(G.audio.nb, .16, 1100, 240, .4, 'bandpass', 1, at);
+  /* the front of the head: cheek and jaw, or the eye and the bone around it */
+  const front = into > .15 && face > -.1 || into < -.35, w = into > 0 ? skin : C.clone().addScaledVector(d, r * .95); if (front && (heavy || R() < .46)) {
+    const y = (w.clone().sub(C).dot(U)) / r, z = Math.sign(w.clone().sub(C).dot(S)) || lf; if (y < .02 || y < .3 && R() < .5) { h.mode = 'jaw'; const p = C.clone().addScaledVector(U, -.62 * r).addScaledVector(S, z * .62 * r).addScaledVector(F, .46 * r), out = S.clone().multiplyScalar(z).addScaledVector(F, .5).normalize(), a = rip(p, out, heavy ? .072 : .060, .078); g.inner(n, a, 'jaw'); g.open(n, a, .9, n.zombie ? 9 : 40, out); b.gory?.(Math.max(.75, b.mb || 0)); bits([['meat', .8], ['meat', .5], ['bone', .55], ['bone', .28], ['bone', .24], ['bone', .22], ['bone', .2]], p, d); G.fx.blood(p, d, 20, 1.2, n); /* below the brain */ h.k = heavy ? 1 : n.zombie ? R() < .48 ? .03 : 1 : .35; h.lost = .16; h.bleed = .045; h.alive = h.k < 1; return h; }
+    h.mode = 'eye'; const p = C.clone().addScaledVector(U, clamp(y, .05, .5) * r).addScaledVector(S, z * .46 * r).addScaledVector(F, .84 * r), out = F.clone().addScaledVector(S, z * .4).normalize(), a = rip(p, out, heavy ? .064 : .046, .074); g.eye(n, z > 0 ? 1 : 0, d); if (heavy) g.inner(n, a, 'skull'); g.open(n, a, 1, n.zombie ? 9 : 26, out); bits([['meat', .8], ['bone', .7], ['bone', .4], ['brain', .5], ...(heavy ? [['brain', .8], ['bone', .9], ['meat', 1]] : [])], p, d); G.fx.blood(p, d, 24, 1.4, n); return h;
+  }
+  /* straight through: a small hole here, a big one where it comes out */
+  rip(skin, nrm, .020, .034); g.open(n, skin, .7, n.zombie ? 7 : 24, nrm); const e = C.clone().addScaledVector(off, .5).addScaledVector(d, r * .92), a = rip(e, d, heavy ? .070 : .042, .080); if (heavy) { g.inner(n, a, 'skull'); h.mode = 'skull'; } g.open(n, a, 1, n.zombie ? 9 : 26, d); bits(heavy ? [['bone', 1], ['bone', .8], ['bone', .6], ['brain', 1], ['brain', .8], ['brain', .6], ['meat', .8]] : [['bone', .5], ['brain', .55], ['brain', .35], ['meat', .4]], e, d, 1.1); G.fx.blood(e, d, heavy ? 30 : 18, heavy ? 1.7 : 1.3, n); return h;
+}
+/** an open skull: broken edges, what is inside is dark and wet. looks up (+y) */
+export function skullPart(THREE, paint, join) {
+  const L = [], a = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * .5), p = a.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), n = .5 + .5 * Math.sin(x * 9 + Math.sin(z * 7) * 2.4); p.setXYZ(i, x * .040, y * .013 + n * .005 - .006, z * .036); } L.push(paint(a, (x, y, z) => { const n = .5 + .5 * Math.sin(x * 230 + Math.sin(z * 180) * 2.4), w = Math.hypot(x, z) > .030 ? .4 : 1; return [(.20 + .20 * n) * w, (.035 + .075 * n) * w, (.035 + .07 * n) * w]; }));
+  for (let i = 0; i < 11; i++) { const t = i / 11 * Math.PI * 2, l = .011 + .009 * Math.abs(Math.sin(i * 2.3)), g = new THREE.BoxGeometry(.017, l, .0042, 3, 2, 1), v = g.attributes.position; for (let k = 0; k < v.count; k++) if (v.getY(k) > 0) { v.setY(k, v.getY(k) + .006 * Math.sin(v.getX(k) * 420 + i * 1.7)); v.setX(k, v.getX(k) * .72); } g.rotateX(-.28 - .3 * Math.sin(i * 4.1)); g.translate(0, .001, .0385); g.rotateY(t); L.push(paint(g, (x, y, z) => { const n = .5 + .5 * Math.sin(x * 330 + z * 410), e = clamp((y - .002) / .008); return [.17 + .30 * e * (.6 + .4 * n), .012 + .30 * e * (.5 + .5 * n), .010 + .19 * e * (.5 + .5 * n)]; })); }
+  return join(L);
+}
