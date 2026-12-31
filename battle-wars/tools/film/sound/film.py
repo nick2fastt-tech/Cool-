@@ -3,12 +3,43 @@ import os, json
 from mix import *
 
 SONGS = {'a': ['song_open', 'song_end1', 'song_end2'], 'b': ['own_open', 'own_end1', 'own_end2']}
-if M2: SONGS = {'a': [None, 'new_end1', 'new_end2'], 'b': [None, 'two_end1', 'two_end2']}
+if M2: SONGS = {'a': [None, 'two_end1', 'two_end2'], 'b': [None, 'two_end1', 'two_end2']}
+# movie 2, version a: the songs that were sent for the opening, the title and the last battle (the files are only on the computer that makes the film)
+#        file, scene, second in the scene, from, to, fade in, fade out, how it ends ('tape': stops like a tape, 'room': rings on in a hall)
+SENT = [('new2_open', 'ruin', 0.0, 26.53, 64.18, 0.7, 0.0, 'tape'),            # 60.33: the swell starts with Aaron's fist (33.80), the tape stops when the picture freezes (37.65)
+        ('new2_title', 'title2', 0.0, 2.89, 23.9, 0.03, 2.2, ''),              # 6.00: first chord at 3.11; 11.29: the chord on the slam (8.40)
+        ('new2_battle', 'last1', 0.24, 34.70, 50.7, 0.012, 1.4, ''),           # 49.02: the band stops with the blow (14.56)
+        ('new2_battle', 'last1', 39.16, 0.0, 48.0, 0.0, 0.1, 'room'),          # 7.14: the whole band when the team charges (46.30)
+        ('new2_battle', 'last1', 89.24, 50.98, 61.9, 0.02, 0.4, 'room'),       # 51.94: again at 90.20
+        ('new2_battle', 'last2', 26.20, 98.74, 115.3, 0.012, 0.6, ''),         # 113.45: stops with the car (40.91)
+        ('new2_battle', 'last3', 46.29, 115.40, 159.4, 0.01, 1.0, '')]         # 119.19: the old spark (50.08); 157.53: the last hit is the punch (88.42)
+LEVEL = {'new2_open': -17.0, 'new2_title': -12.4, 'new2_battle': -15.2}
+HUSH = [('ruin', 0, 'ruin', 37.7, 0, 0.02), ('title2', 0, 'bye', 2.4, 0.02, 1.6), ('last1', 0, 'last1', 16.05, 0, 0.1), ('last1', 39.2, 'last1', 100.2, 1.6, 0.05), ('last2', 26.1, 'last2', 42.66, 0.1, 0.05), ('last3', 46.2, 'last3', 89.5, 1.4, 0.02)]  # my own music is silent there
+def sent(M, off):
+    at = lambda id, t: int(round((off[id] / 24 + t) * SR))
+    for a, ta, b, tb, fo, fi in HUSH:
+        i, j = at(a, ta), at(b, tb); n = int(fo * SR); k = int(fi * SR); g = np.zeros(j - i + k, np.float32)
+        if n: g[:n] = np.cos(np.linspace(0, np.pi / 2, n)) ** 2
+        if k: g[-k:] = np.sin(np.linspace(0, np.pi / 2, k)) ** 2
+        M[i:j + k] *= g[:, None]
+    for f, id, t, a, b, fi, fo, end in SENT:
+        x, _ = sf.read(f'{B}/songs/{f}.wav', dtype='float32'); y = x[int(a * SR):int(b * SR)].copy(); ref = x if f == 'new2_battle' else x[int(6 * SR):int(23 * SR)] if f == 'new2_title' else y; y *= np.float32(db(LEVEL[f] - lufs(ref)))
+        if f == 'new2_title': c = np.arange(len(y)) / SR + a; y *= db(np.interp(c, [5.86, 5.97], [11, 0])).astype(np.float32)[:, None]  # the count before the first chord is very soft in the song
+        if fi: k = int(fi * SR); y[:k] *= np.sin(np.linspace(0, np.pi / 2, k))[:, None].astype(np.float32) ** 2
+        if end == 'tape':
+            d = 0.6; n = int(d * SR); u = np.arange(n) / SR; q = (u - u * u / (2 * d)) * SR; src = x[int(b * SR):int(b * SR) + n + 2] * np.float32(db(LEVEL[f] - lufs(ref))); i0 = q.astype(int); w = (q - i0)[:, None].astype(np.float32); z = src[i0] * (1 - w) + src[i0 + 1] * w; z *= np.linspace(1, 0, n)[:, None].astype(np.float32) ** 0.7; y = np.concatenate([y, z])
+        if fo: k = int(fo * SR); y[-k:] *= np.cos(np.linspace(0, np.pi / 2, k))[:, None].astype(np.float32) ** 2
+        add_long(M, y, at(id, t))
+        if end == 'room': r = y[-int(0.8 * SR):]; h = conv(np.concatenate([r, np.zeros((int(2.5 * SR), 2), np.float32)]), answer('castle')) * 0.30; k = len(r); h[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32) ** 3; add_long(M, h.astype(np.float32), at(id, t) + len(y) - k)
+        print(f'{f}: {id} {t:.2f} s, {a:.2f} to {b:.2f}, {lufs(y):.1f} LUFS', flush=True)
 def songfile(ver, i): return f'{B}/songs/{SONGS[ver][i]}.wav'  # 48 kHz stereo, made by songs.py; never in the repository
 H = 480  # ducking works in steps of 10 ms
 
 
-def power(x): k = kweight(np.asarray(x, np.float64)); n = len(k) // H * H; return (k[:n] ** 2).reshape(-1, H, 2).mean(1).sum(1)
+def power(x):  # a minute at a time (a whole film in one piece needs too much memory)
+    o, C = [], 60 * SR
+    for i in range(0, len(x), C): a = max(0, i - SR); k = kweight(np.array(x[a:i + C], np.float64))[i - a:]; n = len(k) // H * H; o.append((k[:n] ** 2).reshape(-1, H, 2).mean(1).sum(1))
+    return np.concatenate(o)
 def ldb(p, w): q = np.convolve(p, np.ones(w) / w, 'same'); return -0.691 + 10 * np.log10(q + 1e-9)
 def hold(x, a, b):  # the loudest value from a steps before to b steps after
     from scipy.ndimage import maximum_filter1d
@@ -37,6 +68,7 @@ def build(ver):
         else: k = int(0.012 * SR); x[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32)
         if s['next'] != 'none': k = min(len(x) - n, int(1.6 * SR)); x = x[:n + k]; x[n:] *= np.linspace(1, 0, k)[:, None].astype(np.float32) ** 1.6
         add_long(M, x, s['a'])
+    if M2 and ver == 'a': sent(M, off)
     # ---- songs: the opening one turns into the sleigh's radio, the last two run under the names
     radio = (0, 0)
     if not M2:
