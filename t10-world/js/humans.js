@@ -77,6 +77,8 @@ export class Place extends THREE.Group {
   constructor() { super(); this.rotation.order = 'YXZ'; this.hx = this.hz = this.sx = this.sz = this.sn = this.lieK = 0; }
   /** somebody who lies or sits on a hill leans with it. standing people bend their legs instead (feet in arms.js) */
   updateMatrix() { super.updateMatrix(); const k = this.lieK, x = this.hx * k, z = this.hz * k; if (k > .01 && (x || z)) { const p = this.position; ND.set(-x, 1, -z).normalize(); NQ.setFromUnitVectors(UPV, ND); NM.makeRotationFromQuaternion(NQ); this.matrix.setPosition(0, 0, 0).premultiply(NM).setPosition(p.x, p.y, p.z); } }
+  /** a crowd has already worked out where everybody is for this picture */
+  updateMatrixWorld(f) { if (this.fresh) { this.fresh = false; return; } super.updateMatrixWorld(f); }
   hill(w, p, dt) { if (--this.sn < 0 || dt > .04) { this.sn = 4; this.sx = this.sz = 0; if (!(w.rooms?.map.size && w.rooms.at(p.x, p.z, p.y + .1)) && Math.abs(p.y - w.height(p.x, p.z)) < .35) { w.slope(p.x, p.z, S0); this.sx = clamp(S0.x, -.7, .7); this.sz = clamp(S0.z, -.7, .7); } } const k = Math.min(1, dt * 8); this.hx += (this.sx - this.hx) * k; this.hz += (this.sz - this.hz) * k; if (Math.abs(this.hx) + Math.abs(this.hz) < .002) this.hx = this.hz = 0; }
 }
 /** a shirt and trousers share the waist: one of them steps back, so neither shows through the other. A, B: points and triangles of the shirt and of the trousers */
