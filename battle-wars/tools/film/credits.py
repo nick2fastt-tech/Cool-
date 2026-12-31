@@ -76,7 +76,7 @@ def frame(k, ver):
     if t >= S2 - 0.4:
         nb = int((t - (S2 + O2)) / B2 + 100) - 100; k8 = max(0, nb // 8); seq = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 2, 2, 0, 0, 4, 4, 1, 1, 5, 5, 3, 3); v = seq[k8 % len(seq)] if t < b2(340 if M2 else 272) else (0 if (k8 % 4) < 2 else 5)
         lp = loops(('r', v), lambda: Loop(f'cred{N_}_row', v, NR, 2560, 760)); ph = ((t - (S2 + O2)) / B2) % 8; f.add(lp.get(int(ph / 8 * NR + 0.5) % NR), 0, ROWY, ss(S2 - 0.2, S2 + 1.2, t) * (1 - ss(END - 2.6, END - 0.4, t)))
-        r = pic('roll' if M2 else 'roll_' + ver); y = 860 - SPEED * int(round((t - ROLL0) * FPS)); f.add(r, 0, y, 1.0, EDGE) if t > ROLL0 else None; e = ROLL0 + (860 + r[0].shape[0]) / SPEED / FPS; f.add(pic('merry'), 0, 20, ss(e + 0.2, e + 1.2, t) * (1 - ss(END - 1.8, END - 0.2, t)))
+        r = pic('roll' if M2 and ver == 'b' else 'roll_' + ver); y = 860 - SPEED * int(round((t - ROLL0) * FPS)); f.add(r, 0, y, 1.0, EDGE) if t > ROLL0 else None; e = ROLL0 + (860 + r[0].shape[0]) / SPEED / FPS; f.add(pic('merry'), 0, 20, ss(e + 0.2, e + 1.2, t) * (1 - ss(END - 1.8, END - 0.2, t)))
     return f
 
 

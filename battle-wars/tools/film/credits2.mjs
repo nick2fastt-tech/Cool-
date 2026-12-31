@@ -12,7 +12,8 @@ export const CAST = [['aaron', 'Aaron', 'Was never really alone', '#5a9aff'], ['
 export const PHOTOS = ['Santa in space. Nine goons. No problem.', 'All of me!', 'Goodbye, Blip! Watch your cookies!', 'Somebody put on a very good Aaron costume', 'New suits! Greg got a sticker.', 'Next stop: another planet', 'It did not want to be petted', 'Hello? Is this a cowboy?', 'Get out of my city', 'A thousand lights went out', 'They all came back', 'One punch. Everybody was in it.', 'Happy New Year!', 'Who washed all these?'];
 const H = (t) => `<div class="B g h">${t}</div>`, R = (...q) => `<div class="r">${q.map(([a, b]) => `<div class="a">${a}</div><div class="b">${b}</div>`).join('')}</div>`, P = (...q) => q.map((t) => `<div class="l">${t}</div>`).join(''), S = (t) => `<div class="s">${t}</div>`, sec = (...q) => `<div>${q.join('')}</div>`;
 let songs = null; try { songs = JSON.parse(fs.readFileSync(path.join(root, 'build/film/credits2/songs.json'), 'utf8')); } catch { /* only the music of the film */ }
-const roll = () => [
+let mh = 0; // both versions keep the same places: the part about the music is equally high in both
+const roll = (v) => [
   sec(`<div class="B y" style="font-size:210px;line-height:1.05">Battle Wars</div>`, `<div class="B" style="font-size:110px;line-height:1.2;color:#c86aff">Soul Stealer’s Annihilation</div>`),
   sec(S('Created by'), `<div class="B" style="font-size:150px;line-height:1.15">Nick</div>`),
   sec(H('The heroes'), R(['One glove, a thousand sparks', 'Aaron'], ['Fire. Also coffee.', 'Flare'], ['Tiger, storm and a big heart', 'Eric'], ['Yesterday, today and tomorrow', 'Leon'], ['The lid (the big one)', 'Greg'])),
@@ -25,7 +26,7 @@ const roll = () => [
   sec(H('Weather'), R(['Fire', 'Flare'], ['Ice', 'Baron Bleak'], ['Small tornadoes', 'Eric'], ['Rainbows', 'Prisma'])),
   sec(H('Found in the closet'), R(['Socks', 'Forty-one'], ['The old chore wheel', 'Spinning'], ['Tuesday’s spaghetti', 'It has a name now'])),
   sec(H('Space department'), R(['Rocket fuel', 'Cocoa'], ['Snacks', 'Gone in nine minutes'], ['Are we there yet?', 'No.'], ['Are we there yet?', 'Eric. No.'])),
-  songs ? sec(H('Songs'), ...songs.flatMap(([t, by]) => [P(`“${t}”`), S(by)]), P('All other music was written for this movie.')) : sec(H('Music'), P('Every note of music was written for this movie.')),
+  v === 'a' ? sec(H('Songs'), ...songs.flatMap(([t, by]) => [P(`“${t}”`), S(by)]), P('All other music was written for this movie.')).replace('<div>', '<div id="mus">') : sec(H('Music'), P('Every note of music was written for this movie.')).replace('<div>', `<div id="mus" style="min-height:${mh}px">`),
   sec(H('How it was made'), P('More than sixty thousand pictures, drawn one by one by a computer', 'All voices were made with a computer, too.')),
   sec(H('No one was hurt'), P('The big clock is right again. Twice a day it always was.', 'The bricks remember where they belong.', 'The Behemoth misses its crown.')),
   sec(H('Things we learned'), P('Nobody has to do everything alone.', 'You can say sorry, even when it is late.', 'What you give away comes back.')),
@@ -37,5 +38,6 @@ await shot('by', `<div class="c" style="width:2560px;height:1440px"><div style="
 await shot('merry', `<div class="c" style="width:2560px;height:760px"><div class="B y" style="font-size:330px;line-height:1.05">Happy New Year!</div><div style="font-size:100px;color:#e8eefc">from everyone in Battle City</div></div>`, 2560, 760);
 for (const [id, n, l, c] of CAST) await shot('cast_' + id, `<div class="c" style="width:1240px;height:900px"><div class="B" data-fit="1200" style="font-size:300px;line-height:1.02;color:${c};white-space:${n.length > 12 ? 'normal' : 'nowrap'};${n.length > 12 ? 'font-size:190px' : ''}">${n}</div><div data-fit="1200" style="font-size:96px;line-height:1.2;margin-top:24px;white-space:nowrap">${l}</div></div>`, 1240, 900);
 for (let i = 0; i < PHOTOS.length; i++) await shot('photo_' + i, `<div class="c" style="width:1700px;height:200px;background:#fbf8f0;color:#20242e"><div data-fit="1600" style="font-size:112px;white-space:nowrap">${PHOTOS[i]}</div></div>`, 1700, 200);
-const RH = +(process.argv[2] ?? 8600); await shot('roll', `<div id="roll" style="width:2560px;height:${RH}px">${roll()}</div>`, 2560, RH);
+const RH = +(process.argv[2] ?? 8600), at = () => p.evaluate(() => { const m = document.getElementById('mus'), r = m.getBoundingClientRect(); return [r.top, r.height]; }); if (songs) { await shot('roll_a', `<div id="roll" style="width:2560px;height:${RH}px">${roll('a')}</div>`, 2560, RH); const q = await at(); mh = q[1]; console.log('songs at', ...q); }
+await shot('roll', `<div id="roll" style="width:2560px;height:${RH}px">${roll('b')}</div>`, 2560, RH); console.log('music at', ...(await at()));
 const nat = await p.evaluate(() => { const r = document.getElementById('roll'); r.style.height = 'auto'; return r.scrollHeight; }); console.log('text needs', nat, 'of', RH, 'pixels'); await b.close();
