@@ -80,8 +80,12 @@ def build(ver):
     for i, t in enumerate(cr['songs']): x, _ = sf.read(songfile(ver, i + 1), dtype='float32'); x = x[:int((cr['dur'] - t + 1.0) * SR)].copy(); x *= db(-14.8 - lufs(x)).astype(np.float32); k = int(0.02 * SR); x[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32); add_long(X, x, off['credits'] * FR + int(t * SR))
     # ---- make room for the voices
     pv, pm, pf, px = (power(t) for t in (V, M, F, X)); act = hold((ldb(pv, 20) > -42).astype(float), 22, 34) > 0; lv = hold(ldb(pv, 40), 60, 60); n = len(pv)
+    talk = np.zeros(n, bool)  # somebody says a line there. Shouts in a fight may lower the music only a little
+    for id in ORDER:
+        if id in off and id != 'credits':
+            for q in (load(id).get('lines') or {}).values(): o = off[id] * FR / H; talk[max(0, int(o + q['t0'] * 100 - 25)):int(o + q['t1'] * 100 + 35)] = True
     def duck(p, margin, floor, at=0.10, rl=0.55): l = ldb(p, 60); g = np.where(act, np.clip(lv - margin - l, floor, 0), 0.0); return glide(g, at, rl)
-    gm, gf, gx = duck(pm, 9.5, -14.0), duck(pf, 5.5, -7.5, 0.05, 0.3), np.where(np.arange(n) < radio[1] / H, duck(px, 12, -14), 0.0); print(f'music is lowered in {(gm < -1).mean() * 100:.0f} % of the film, by {gm[gm < -1].mean():.1f} dB on average', flush=True)
+    gm, gf, gx = duck(pm, 9.5, np.where(talk, -14.0, -5.0)), duck(pf, 5.5, -7.5, 0.05, 0.3), np.where(np.arange(n) < radio[1] / H, duck(px, 12, -14), 0.0); print(f'music is lowered in {(gm < -1).mean() * 100:.0f} % of the film, by {gm[gm < -1].mean():.1f} dB on average', flush=True)
     out = np.lib.format.open_memmap(f'{OUT}/_{ver}_mix.npy', 'w+', np.float32, (N, 2)); C = 30 * SR
     for i in range(0, N, C):
         j = min(N, i + C); ix = np.arange(i, j) / H - 0.5; G = [db(np.interp(ix, np.arange(n), g)).astype(np.float32)[:, None] for g in (gm, gf, gx)]; out[i:j] = V[i:j] + M[i:j] * G[0] + F[i:j] * G[1] + X[i:j] * G[2]
