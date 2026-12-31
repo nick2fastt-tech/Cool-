@@ -9,12 +9,14 @@ if M2: SONGS = {'a': [None, 'two_end1', 'two_end2'], 'b': [None, 'two_end1', 'tw
 SENT = [('new2_open', 'ruin', 0.0, 26.53, 64.18, 0.7, 0.0, 'tape'),            # 60.33: the swell starts with Aaron's fist (33.80), the tape stops when the picture freezes (37.65)
         ('new2_title', 'title2', 0.0, 2.89, 23.9, 0.03, 2.2, ''),              # 6.00: first chord at 3.11; 11.29: the chord on the slam (8.40)
         ('new2_battle', 'last1', 0.24, 34.70, 50.7, 0.012, 1.4, ''),           # 49.02: the band stops with the blow (14.56)
-        ('new2_battle', 'last1', 39.16, 0.0, 48.0, 0.0, 0.1, 'room'),          # 7.14: the whole band when the team charges (46.30)
-        ('new2_battle', 'last1', 89.24, 50.98, 61.9, 0.02, 0.4, 'room'),       # 51.94: again at 90.20
+        ('new2_battle', 'last1', 39.48, 0.0, 48.06, 0.0, 0.04, ''),            # 7.14: the whole band when the team charges (46.62)
+        ('new2_battle', 'last1', 87.53, 63.56, 73.6, 0.02, 1.0, 'room'),       # 72.04: Greg falls out of the sky and hits the car (96.01)
+        ('new2_battle', 'last1', 109.10, 73.88, 78.72, 0.02, 0.06, 'room'),    # 74.0: he attacks (109.22), and the car door ends it (113.93)
+        ('new2_battle', 'last1', 115.29, 50.98, 61.9, 0.02, 0.4, 'room'),      # 51.94: again at 116.25
         ('new2_battle', 'last2', 26.20, 98.74, 115.3, 0.012, 0.6, ''),         # 113.45: stops with the car (40.91)
         ('new2_battle', 'last3', 46.29, 115.40, 159.4, 0.01, 1.0, '')]         # 119.19: the old spark (50.08); 157.53: the last hit is the punch (88.42)
 LEVEL = {'new2_open': -17.0, 'new2_title': -12.4, 'new2_battle': -15.2}
-HUSH = [('ruin', 0, 'ruin', 37.7, 0, 0.02), ('title2', 0, 'bye', 2.4, 0.02, 1.6), ('last1', 0, 'last1', 16.05, 0, 0.1), ('last1', 39.2, 'last1', 100.2, 1.6, 0.05), ('last2', 26.1, 'last2', 42.66, 0.1, 0.05), ('last3', 46.2, 'last3', 89.5, 1.4, 0.02)]  # my own music is silent there
+HUSH = [('ruin', 0, 'ruin', 37.7, 0, 0.02), ('title2', 0, 'bye', 2.4, 0.02, 1.6), ('last1', 0, 'last1', 16.05, 0, 0.1), ('last1', 39.2, 'last1', 126.25, 1.6, 0.05), ('last2', 26.1, 'last2', 42.66, 0.1, 0.05), ('last3', 46.2, 'last3', 89.5, 1.4, 0.02)]  # my own music is silent there
 def sent(M, off):
     at = lambda id, t: int(round((off[id] / 24 + t) * SR))
     for a, ta, b, tb, fo, fi in HUSH:

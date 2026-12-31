@@ -391,11 +391,19 @@ function buildGregHead(head, cfg) {
   const M = new THREE.MeshPhysicalMaterial({ color: 0xf3f3f6, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0.2 });
   const g = new THREE.SphereGeometry(1.03, 96, 72), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i); const k = y < 0 ? 1 - 0.07 * (y * y) : 1; a.setXYZ(i, a.getX(i) * k * 0.985, y * 1.05, a.getZ(i) * k); } g.computeVertexNormals(); mk(g, M, head);
   const black = new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03 });
+  // back from space: soot and cracks on the mask, and for the first time he has eyebrows
+  const brows = []; if (cfg.torn) { const c = document.createElement('canvas'), W = 2048, H = 1024; c.width = W; c.height = H; const x = c.getContext('2d'), h = (i) => { const q = S(i * 91.7 + 1.3) * 43758.5; return q - Math.floor(q); }; x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); const at = (u, v) => [W * (0.25 + u * 0.16), H * (0.5 - v * 0.32)];
+    for (let i = 0; i < 70; i++) { const [px, py] = i < 34 ? at(-0.95 + 0.5 * h(i), 0.5 * h(i * 3) + 0.35) : i < 52 ? at(0.55 + 0.6 * h(i), -0.75 + 0.5 * h(i * 3)) : [W * h(i * 5), H * h(i * 7)], r = 26 + 74 * h(i * 11), g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(38,32,34,${0.16 + 0.14 * h(i * 13)})`); g.addColorStop(1, 'rgba(38,32,34,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
+    const crackL = (l, w) => { x.strokeStyle = '#1c1a20'; x.lineCap = 'round'; for (let i = 0; i < l.length - 1; i++) { x.lineWidth = w * (1 - 0.75 * i / (l.length - 1)); x.beginPath(); x.moveTo(...at(...l[i])); x.lineTo(...at(...l[i + 1])); x.stroke(); } };
+    crackL([[0.95, 1.5], [0.78, 1.12], [0.86, 0.9], [0.62, 0.66], [0.7, 0.45]], 13); crackL([[0.78, 1.12], [0.5, 1.02], [0.42, 0.86]], 8); crackL([[0.62, 0.66], [0.9, 0.52], [1.05, 0.3]], 7); crackL([[-1.3, -0.4], [-0.95, -0.52], [-0.86, -0.72], [-0.6, -0.8]], 9); crackL([[-0.95, -0.52], [-0.75, -0.36]], 6);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; M.map = t; M.roughness = 0.34; M.clearcoat = 0.7;
+    for (const s of [1, -1]) { const b = grp(head, s * 0.33, 0.44, 0.93); b.rotation.set(-0.42, s * 0.33, 0); const k = grp(b), sh = new THREE.CapsuleGeometry(0.062, 0.36, 8, 20); sh.rotateZ(P / 2); mk(sh, black, k, [0, 0, 0], [0, 0, 0], [1, 1, 0.5], false); brows.push([b, k, s]); } }
   const eyes = [1, -1].map((s) => { const e = grp(head, s * 0.3, 0.1, 0.955); e.rotation.set(-0.08, s * 0.31, 0); const k = grp(e); mk(new THREE.CapsuleGeometry(0.075, 0.34, 10, 24), black, k, [0, 0, 0], [0, 0, 0], [1, 1, 0.75], false); mk(new THREE.SphereGeometry(0.022, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.6) }), k, [-0.02, 0.15, 0.05], [0, 0, 0], [1, 1.5, 0.5], false); return { e, k }; });
   let hat = null, hatPiv = null; if (cfg.gear === 'santa') { hatPiv = grp(head, 0, 0.42, -0.04); hatPiv.rotation.set(-0.16, 0, 0.05); hat = santaHat({ r: 0.985, side: 1 }); hatPiv.add(hat); }
   return {
     head, R0: head.scale.x, hat, hatPiv,
-    set(o) { eyes.forEach((e, i) => { const op = clamp((o.up[i] - o.lo[i]) / 62, 0.07, 1.25); e.k.scale.set(lerp(1.25, 1, Math.min(1, op)), op, 1); e.k.rotation.z = (i ? -1 : 1) * o.browT[i] * 0.5; e.e.position.x = (i ? -0.3 : 0.3) + S(o.gy) * 0.16; e.e.position.y = 0.1 - S(o.gp) * 0.16; e.e.position.z = 0.955 - Math.abs(S(o.gy)) * 0.03; }); },
+    set(o) { for (const [b, k, sd] of brows) { const i = sd > 0 ? 0 : 1, m = o.browT[i] ?? 0; k.rotation.z = sd * (0.06 + clamp(m * 1.1, -0.25, 0.8)); b.position.x = sd * 0.33 + S(o.gy) * 0.16; b.position.y = 0.44 - S(o.gp) * 0.16 - 0.06 * Math.abs(m); }
+     eyes.forEach((e, i) => { const op = clamp((o.up[i] - o.lo[i]) / 62, 0.07, 1.25); e.k.scale.set(lerp(1.25, 1, Math.min(1, op)), op, 1); e.k.rotation.z = (i ? -1 : 1) * o.browT[i] * 0.5; e.e.position.x = (i ? -0.3 : 0.3) + S(o.gy) * 0.16; e.e.position.y = 0.1 - S(o.gp) * 0.16; e.e.position.z = 0.955 - Math.abs(S(o.gy)) * 0.03; }); },
     sway(v) { if (hat) hat.userData.set(v.x * 1.6, v.z * 1.6); },
   };
 }

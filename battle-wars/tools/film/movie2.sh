@@ -1,7 +1,7 @@
 #!/bin/bash
 # Movie 2: sound of every scene, music, the whole sound track, credits, all parts joined to one file. Steps that are done are skipped.  movie2.sh <python> [sound|join]
 cd "$(dirname "$0")/../.."; PY=$1; DO=${2:-all}; export MOVIE=2; V=${V:-b}; E=${E:-build/film/enc_two}; say() { echo "$(date -u +%H:%M:%S) $*"; }
-A="ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call bombs dog alone rescue last1 last2 last3 newyear wash mars2 party"; Z=mask; M="nice -n 5 $PY mix.py"
+A="ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party"; Z=mask; M="nice -n 5 $PY mix.py"
 if [ $DO != join ]; then
   mix1() { for s in "$@"; do [ -f build/film/cues/$s.json ] || { say "no cue list: $s"; continue; }; if [ ! -f build/film/mix/${s}_f.wav ] || [ build/film/cues/$s.json -nt build/film/mix/${s}_f.wav ]; then (cd tools/film/sound; $M scene $s); fi; done; }
   set -- $A $Z; one=(); two=(); for s in "$@"; do [ ${#one[@]} -gt ${#two[@]} ] && two+=($s) || one+=($s); done; mix1 "${one[@]}" & mix1 "${two[@]}" & wait; say scenes mixed

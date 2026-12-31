@@ -1,7 +1,7 @@
 """Movie 2: subtitles (.srt) and the YouTube text, with the right times: python3 tools/film/texts2.py"""
 import json, os, textwrap
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{R}/build/film/cues/'; NAME = 'Battle_Wars_Soul_Stealers_Annihilation'
-ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
+ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
 WHO = dict(aaron='Aaron', fake='"Aaron"', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Kid', soul='Soul Stealer', pip='Pip the elf', prisma='Prisma', umbra='General Umbra', nina='Nina', cog='Cog', fred='Fred Yeehaw', man='Coffee man', goon='Goon', pa='Loudspeaker', everyone='Everyone', all='Everyone')
 j = {s: json.load(open(C + s + '.json')) for s in ORDER if s != 'credits'}; at = {}; t = 0
 for s in ORDER: at[s] = t / 24; t += j[s]['frames'] if s != 'credits' else round(json.load(open(f'{R}/build/film/credits2.json')).get('dur', 462.0) * 24)
@@ -16,7 +16,7 @@ with open(f'{R}/output/{NAME}.srt', 'w') as f:
         parts = textwrap.wrap(f"{WHO.get(who, who.title())}: {x}", 84); e = min(b + 0.35, L[i + 1][0] - 0.02 if i + 1 < len(L) and L[i + 1][0] > b - 0.3 else b + 0.35); tot = sum(map(len, parts)); p = a
         for q in parts:
             d = (max(e, a + 0.5) - a) * len(q) / tot; n += 1; f.write(f'{n}\n{tc(p)} --> {tc(p + d)}\n' + '\n'.join(textwrap.wrap(q, 42)) + '\n\n'); p += d
-CH = [('ruin', 'How did it get this bad?'), ('bye', 'Goodbye, Blip!'), ('brief', 'Santa got took'), ('zerog', 'Fight 1: Santa in space'), ('prisma', 'Prisma'), ('frame', 'It was not Aaron!'), ('boo', 'The city says boo'), ('split', 'Somebody has to stay'), ('voyage', 'To another planet'), ('behemoth', 'Fight 2: the Behemoth'), ('call', 'A mysterious call'), ('bombs', 'The city in danger'), ('alone', 'Fight 3: Aaron alone'), ('rescue', 'Breaking out'), ('last1', 'The final battle'), ('last3', 'One minute to midnight'), ('newyear', 'A new year'), ('party', 'The party'), ('credits', 'Credits'), ('mask', 'Wait... what is that?')]
+CH = [('ruin', 'How did it get this bad?'), ('bye', 'Goodbye, Blip!'), ('brief', 'Santa got took'), ('zerog', 'Fight 1: Santa in space'), ('prisma', 'Prisma'), ('frame', 'It was not Aaron!'), ('boo', 'The city says boo'), ('split', 'Somebody has to stay'), ('voyage', 'To another planet'), ('behemoth', 'Fight 2: the Behemoth'), ('call', 'A mysterious call'), ('grab', 'Greg gets thrown into space'), ('bombs', 'The city in danger'), ('alone', 'Fight 3: Aaron alone'), ('rescue', 'Breaking out'), ('last1', 'The final battle'), ('last3', 'One minute to midnight'), ('newyear', 'A new year'), ('party', 'The party'), ('credits', 'Credits'), ('mask', 'Wait... what is that?')]
 songs = 'songs2.txt'; p = f'{R}/build/film/{songs}'; SONGS = open(p).read().strip() if os.path.exists(p) else 'All music was written for this movie.'
 D = f"""TITLE:
 BATTLE WARS: Soul Stealer's Annihilation | Animated Superhero Movie ⚡💜

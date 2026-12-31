@@ -251,6 +251,20 @@ export const SCRIPT = {
     ['ca1', 'greg', 'It is me. Yes. It is as bad as we thought.', 'n'],
     ['ca2', 'greg', 'Bring the horse.', 'n'],
   ],
+  // ---- 14b. The Soul Stealer visits the castle
+  grab: [
+    ['gb1', 'greg', 'You missed a spot.', 'n'],
+    ['gb2', 'bleak', 'I am a count. I stopped Christmas. The whole world was afraid of me.', 'm'],
+    ['gb3', 'greg', 'You missed two spots.', 'n'],
+    ['gb4', 'bleak', 'Why is the bucket flying?', 'm'],
+    ['gb5', 'greg', 'That is not me.', 'n'],
+    ['gb6', 'soul', 'So. You are the one who called the rider.', 'm'],
+    ['gb7', 'greg', 'Wrong number.', 'n'],
+    ['gb8', 'soul', 'You could survive in the air, right?', 'm'],
+    ['gb9', 'greg', 'Not really.', 'n'],
+    ['gb10', 'soul', 'What a shame.', 'm'],
+    ['gb11', 'bleak', 'That roof was new.', 'm'],
+  ],
   // ---- 15. New Year's Eve
   bombs: [
     ['bb1', 'nina', "Nina Vale, live in Battle Square, where it is forty minutes to midnight. There is no tree this year. But we still have the clock, and we still have each other.", 'n'],
@@ -321,8 +335,12 @@ export const SCRIPT = {
     ['rs28', 'fred', "Told you I would. Look for the blue light, I said.", 'n'],
     ['rs29', 'leon', 'Fred, who called you?', 'n'],
     ['rs30', 'fred', 'Quiet fella. Big sponge.', 'n'],
-    ['rs31', 'greg', 'Hi.', 'n'],
-    ['rs32', 'bleak', 'He made me come. I was not finished with the stairs.', 'm'],
+    ['rs36', 'flare', "That's Greg! Where is he?", 's'],
+    ['rs37', 'bleak', 'The purple one threw him into space. I was not even finished with the stairs.', 'm'],
+    ['rs38', 'flare', 'He threw Greg into SPACE?', 's'],
+    ['rs39', 'prisma', "Then he needs a light. A really big one!", 'n'],
+    ['rs40', 'prisma', "Oh no! Are you okay?", 's'],
+    ['rs41', 'prisma', "I think he's okay.", 'n'],
     ['rs33', 'fred', "This door goes straight to Battle City. Now, who's ready to ride?", 'n'],
     ['rs34', 'cog', 'May I come, too? I have packed my rock.', 'n'],
     ['rs35', 'eric', "Cog, you're not waiting here anymore. You're with us.", 'q'],
@@ -337,10 +355,15 @@ export const SCRIPT = {
     ['xa6', 'fred', 'Yee-haw!', 's'],
     ['xa7', 'flare', 'Hey, ugly! Did you miss us?', 's'],
     ['xa8', 'aaron', "You guys are late.", 'n'],
-    ['xa9', 'greg', 'Traffic.', 'n'],
+    ['xa20', 'flare', 'Blame the horse.', 's'],
     ['xa10', 'aaron', 'Battle Wars! Be ready!', 's'],
     ['xa11', 'eric', 'He is so fast!', 'w'],
     ['xa12', 'flare', 'That is Santa\'s power! He is everywhere at once!', 's'],
+    ['xa21', 'soul', 'No more tricks, clock boy!', 'r'],
+    ['xa22', 'leon', 'Greg? Where did you come from?', 's'],
+    ['xa23', 'greg', 'Space.', 'r'],
+    ['xa24', 'soul', 'You? I threw you off this planet!', 'r'],
+    ['xa25', 'greg', 'I know. And now I am very mad.', 'r'],
     ['xa13', 'prisma', 'And that one is MINE!', 's'],
     ['xa14', 'fred', "Hold still, you overgrown bat!", 's'],
     ['xa15', 'soul', 'Such pretty gifts. And you brought them all to ME.', 'm'],
@@ -435,4 +458,4 @@ export const SCRIPT = {
   ],
 };
 export const words = () => Object.values(SCRIPT).flat().reduce((s, l) => s + l[2].split(/\s+/).length, 0);
-export const SHOUTS = { prisma: ['Hah!', 'Whoa!', 'Aaah!', 'Hyah!'], umbra: ['Hah!', 'No!', 'Aaah!'], fred: ['Yee-haw!', 'Whoa there!', 'Hah!'], goon: ['Aaah!', 'Ow!', 'Whoa!', 'Uh oh.'], cog: ['Oh!', 'Oh dear.', 'Hooray!'], soul: ['Hah!', 'Rraaagh!', 'Aaaargh!'], kid: ['Aaah!', 'Whoa!'], nina: ['Aaah!'], man: ['Whoa!', 'Help!'], pip: ['Yay!', 'Aaah!'] };
+export const SHOUTS = { greg: ['Hah!', 'Rraaagh!', 'Aaaah!'], prisma: ['Hah!', 'Whoa!', 'Aaah!', 'Hyah!'], umbra: ['Hah!', 'No!', 'Aaah!'], fred: ['Yee-haw!', 'Whoa there!', 'Hah!'], goon: ['Aaah!', 'Ow!', 'Whoa!', 'Uh oh.'], cog: ['Oh!', 'Oh dear.', 'Hooray!'], soul: ['Hah!', 'Rraaagh!', 'Aaaargh!'], kid: ['Aaah!', 'Whoa!'], nina: ['Aaah!'], man: ['Whoa!', 'Help!'], pip: ['Yay!', 'Aaah!'] };
