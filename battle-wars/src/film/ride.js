@@ -25,7 +25,7 @@ export function ride(film, st, o = {}) {
     api.set(t, keyed(R.power, t), keyed(R.thrust, t), R.star(t)); api.wheel.rotation.z = keyed(R.steer, t) + k * 0.12 * S(t * 0.83 + 0.4);
   });
   // seat people: row 0 front, x to the side (+ is their left); h: height of the cushion
-  R.seat = (id, x, row, c = {}) => { const a = st.cast(id, x, SEAT.rows[row] + (c.dz ?? 0), c.yaw ?? 0, { y: SEAT.y, here: c.here }); a.sit(-9, c.h ?? SEAT.h, { now: true, back: c.back ?? 0.14, lean: c.lean ?? -0.05, L: c.L, R: c.R }); if (c.L || c.R) a.rest = [c.L ?? 'knee', c.R ?? 'knee']; a.wind = (t) => { const v = keyed(R.spd, t) / 36; return V3(0, R.lift ? R.lift(t) : 0.006, -0.05 * Math.min(1.8, v)); }; R.crew[id] = a; return a; };
+  R.seat = (id, x, row, c = {}) => { const a = st.cast(id, x, SEAT.rows[row] + (c.dz ?? 0), c.yaw ?? 0, { y: SEAT.y, here: c.here, ...(c.suit ? { suit: c.suit } : {}) }); a.sit(-9, c.h ?? SEAT.h, { now: true, back: c.back ?? 0.14, lean: c.lean ?? -0.05, L: c.L, R: c.R }); if (c.L || c.R) a.rest = [c.L ?? 'knee', c.R ?? 'knee']; a.wind = (t) => { const v = keyed(R.spd, t) / 36; return V3(0, R.lift ? R.lift(t) : 0.006, -0.05 * Math.min(1.8, v)); }; R.crew[id] = a; return a; };
   R.pilot = () => { const g = R.seat('juniper', SEAT.x, 0, { dz: 0.2, h: 0.5, L: 'wheel', R: 'wheel' }); return g; };
   return R;
 }

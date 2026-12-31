@@ -31,7 +31,7 @@ export class Stage {
   say(id, o = {}) {
     const q = ALL[id], m = this.tm[id], who = o.who ?? q.who, t0 = o.at ?? this.T + (o.wait ?? 0), dur = m?.d ?? guess(q.text), l = { id, who, text: q.text, mood: o.mood ?? q.mood, t0, t1: t0 + dur, words: m?.w, loud: m?.l }; this.L[id] = l; this.voice.push({ id, t: t0, who, ...(o.fx ? { fx: o.fx } : {}), ...(o.gain ? { gain: o.gain } : {}), ...(o.off ? { off: o.off } : {}) });
     if (o.at == null || o.move) this.T = l.t1 + (o.gap ?? 0.26); const list = who === 'everyone' ? this.here.filter((k) => this.A[k]) : [who], sp = list.map((k) => this.A[k]).filter(Boolean), to = o.to ? (typeof o.to === 'string' ? this.A[o.to] ?? o.to : o.to) : null;
-    if (!o.off) for (const a of sp) { a.speak({ ...l, words: list.length > 1 ? null : l.words }, o); if (to) a.eye(t0 - 0.15 + this.R() * 0.2, to, o.w ?? 0.9); }
+    if (!o.off) for (const a of sp) { a.speak({ ...l, words: list.length > 1 ? null : l.words }, o); if (to) a.eye(t0 - 0.15 + this.R() * 0.2, to, o.w ?? 0.9); else if (o.look && !['ruin', 'took', 'bye', 'mars', 'ring'].includes(this.id)) { a.look(t0 - 0.2, o.look, o.w ?? 0.92); a.looks.sort((p, q) => p.t - q.t); } }
     if (!o.solo && sp.length === 1) for (const k of this.here) { const a = this.A[k]; if (!a || k === who || a.deaf) continue; if (to === a || this.R() < 0.8) a.eye(t0 + 0.1 + this.R() * 0.35, sp[0], 0.72 + 0.2 * this.R()); }
     if (o.shot !== false && !o.off) { if (o.shot) this.shot(t0 - (o.pre ?? o.shot.pre ?? 0.16), typeof o.shot === 'string' ? { type: o.shot, who } : { who, ...o.shot }); else if (this.auto) this.cover(l, to); }
     return l;

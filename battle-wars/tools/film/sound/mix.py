@@ -9,12 +9,15 @@ from dsp import *
 import sfx
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')); B = os.path.join(ROOT, 'build/film'); OUT = os.path.join(B, 'mix'); os.makedirs(OUT + '/music', exist_ok=True)
 ORDER = 'op1 op2 op3 op4 sky hq1 mall1 dusk clean blip mall2 fight1 low flight lair chase robot throne free deliver morning credits post base city home signal'.split()
+M2 = os.environ.get('MOVIE') == '2'; N_ = '2' if M2 else ''  # MOVIE=2: the second movie
+if M2: ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
 FR = SR // 24; TAIL = 5.0
 db = lambda x: 10 ** (np.asarray(x, float) / 20)
 
 # ---- rooms: how a place answers, and how much of it is heard
 ROOMS = {'hq': (0.45, 0.006, 8200, 21, 0.4, 16, -14), 'mall': (1.9, 0.03, 7200, 22, 1.3, 14, -13), 'castle': (3.0, 0.035, 6200, 23, 1.6, 12, -11.5), 'street': (0.5, 0.02, 5200, 24, 1.4, 8, -20), 'open': (0.3, 0.012, 5200, 25, 0.6, 5, -25), 'yard': (1.1, 0.045, 5200, 26, 1.8, 8, -16)}
 WHERE = dict(sky='open', hq1='hq', mall1='mall', dusk='street', clean='hq', blip='hq', mall2='mall', fight1='mall', low='mall', flight='open', lair='castle', chase='open', robot='yard', throne='castle', free='castle', deliver='open', morning='hq', post='castle', base='street', city='open', home='yard', signal='hq', op1='open', op2='street', op3='hq', op4='open')
+WHERE.update(ruin='street', took='hq', title2='open', bye='street', mars='open', ring='hq', brief='hq', suits='hq', fort='open', zerog='castle', cage='castle', prisma='castle', frame='street', bridge='yard', plot='castle', boo='street', split='hq', start='street', voyage='open', planet='open', behemoth='open', call='yard', bombs='street', dog='open', alone='street', rescue='castle', last1='street', last2='street', last3='street', newyear='street', wash='hq', mars2='open', party='hq', mask='open')
 _R = {}
 def answer(k): rt, pre, br, seed, size, early, _ = ROOMS[k]; return _R.setdefault(k, None) if _R.get(k) is not None else _R.__setitem__(k, room(rt, pre, br, seed, size, early)) or _R[k]
 def put(buf, x, t, g=1.0):
@@ -114,7 +117,7 @@ def offsets():
         o[id] = t; t += load(id)['frames']
     return o, t
 def CREDITS():
-    p = f'{B}/credits.json'; return json.load(open(p))['dur'] if os.path.exists(p) else 388.0
+    p = f'{B}/credits{N_}.json'; return json.load(open(p))['dur'] if os.path.exists(p) else 388.0
 SONGIN = 15.0  # the opening song becomes the sleigh's radio in the first scene and ends here (seconds into 'sky')
 def sheet():
     o, end = offsets(); q = []

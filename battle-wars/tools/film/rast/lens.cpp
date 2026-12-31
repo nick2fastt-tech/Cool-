@@ -13,8 +13,10 @@ Lens::Im& Lens::get(int i, int w, int h, int c, int p) { while ((int)im.size() <
 typedef Lens::Im Im;
 FI F ld(const float* p) { return _mm512_loadu_ps(p); }
 FI void st(float* p, F v) { _mm512_storeu_ps(p, v); }
+// numbers that got too big (infinite) become very bright, broken ones become black: otherwise the glow spreads them as a black square
+static inline __m256i okHalf(__m256i v) { const __m256i e = _mm256_set1_epi16(0x7C00); const __mmask16 bad = _mm256_cmpeq_epi16_mask(_mm256_and_si256(v, e), e); if (!bad) return v; const __mmask16 nan = _mm256_mask_test_epi16_mask(bad, v, _mm256_set1_epi16(0x03FF)); return _mm256_mask_mov_epi16(_mm256_mask_mov_epi16(v, bad, _mm256_set1_epi16(0x5380)), nan, _mm256_setzero_si256()); }
 FI void rgba16(const uint16_t* p, F& r, F& g, F& b, F& a, int n) { // sixteen half-float pixels to four colour lanes
-  __m512 q[4]; for (int i = 0; i < 4; i++) { int m = min(4, max(0, n - i * 4)) * 4; q[i] = _mm512_cvtph_ps(_mm256_maskz_loadu_epi16((__mmask16)((1u << m) - 1), p + i * 16)); }
+  __m512 q[4]; for (int i = 0; i < 4; i++) { int m = min(4, max(0, n - i * 4)) * 4; q[i] = _mm512_cvtph_ps(okHalf(_mm256_maskz_loadu_epi16((__mmask16)((1u << m) - 1), p + i * 16))); }
   __m512 t0 = _mm512_unpacklo_ps(q[0], q[1]), t1 = _mm512_unpackhi_ps(q[0], q[1]), t2 = _mm512_unpacklo_ps(q[2], q[3]), t3 = _mm512_unpackhi_ps(q[2], q[3]);
   // t0: r0 r4 g0 g4 | r1 r5 ...  put the lanes in order
   const I pr = _mm512_setr_epi32(0, 4, 8, 12, 1, 5, 9, 13, 16, 20, 24, 28, 17, 21, 25, 29), pg = _mm512_setr_epi32(2, 6, 10, 14, 3, 7, 11, 15, 18, 22, 26, 30, 19, 23, 27, 31);

@@ -3,15 +3,17 @@ Needs build/film/credits/*.png (credits.mjs), the dancers (render.mjs cred --as 
 import sys, os, glob, json, subprocess
 import numpy as np
 from PIL import Image, ImageFilter
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{ROOT}/build/film/credits'; W, H, FPS = 2560, 1440, 24
+M2 = os.environ.get('MOVIE') == '2'; N_ = '2' if M2 else ''  # MOVIE=2: the names of the second movie
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{ROOT}/build/film/credits{N_}'; W, H, FPS = 2560, 1440, 24
 # ---- the clock: both songs run at a steady beat
 S1, B1, O1 = 1.0, 0.68178, 0.3639  # start of the song in the credits, seconds a beat, first beat inside the song
 S2, B2, O2 = 197.2, 0.62524, 0.1544
 DUR = 390.0; END = 389.3
+if M2: S1, B1, O1, S2, B2, O2, DUR, END = 1.0, 60 / 88, 0.0, 219.0, 0.625, 0.0, 462.0, 461.3
 b1 = lambda n: S1 + O1 + n * B1
 b2 = lambda n: S2 + O2 + n * B2
-CAST = 'aaron flare eric leon greg santa juniper blip quozz bleak kid'.split(); NS, NR = 131, 120
-json.dump({'songs': [S1, S2], 'dur': DUR}, open(f'{ROOT}/build/film/credits.json', 'w'))
+CAST = ('aaron flare eric leon greg santa juniper prisma cog bleak fred nina umbra kid' if M2 else 'aaron flare eric leon greg santa juniper blip quozz bleak kid').split(); NS, NR = 131, 120
+json.dump({'songs': [S1, S2], 'dur': DUR}, open(f'{ROOT}/build/film/credits{N_}.json', 'w'))
 
 
 def to_yuv(rgb):  # float planes, black is zero everywhere: layers on black can simply be added
@@ -28,7 +30,7 @@ class Loop:  # a dance: 131 or 120 pictures from the renderer
             if 'part' in f or a >= (i + 1) * n or a + 240 <= i * n: continue
             p = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', f, '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], capture_output=True).stdout; q = np.frombuffer(p, np.uint8).reshape(-1, w * h * 3 // 2); out.append(q[max(0, i * n - a):(i + 1) * n - a])
         s.f = np.concatenate(out); s.w, s.h = w, h; assert len(s.f) == n, (folder, i, len(s.f))
-        f = lambda x: x * x * (3 - 2 * x); e = f(np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / 230, 0, 1)); b = f(np.clip((h - 4 - np.arange(h)) / 120, 0, 1)); s.m = (np.outer(b, e) if folder == 'cred_solo' else np.ones((h, w))).astype(np.float32); s.m2 = s.m[::2, ::2]  # the light on the floor ends softly
+        f = lambda x: x * x * (3 - 2 * x); e = f(np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / 230, 0, 1)); b = f(np.clip((h - 4 - np.arange(h)) / 120, 0, 1)); s.m = (np.outer(b, e) if folder.endswith('_solo') else np.ones((h, w))).astype(np.float32); s.m2 = s.m[::2, ::2]  # the light on the floor ends softly
     def get(s, k):
         q = s.f[k % len(s.f)]; w, h = s.w, s.h; y = q[:w * h].reshape(h, w).astype(np.float32) - 16; u = q[w * h:w * h * 5 // 4].reshape(h // 2, w // 2).astype(np.float32) - 128; v = q[w * h * 5 // 4:].reshape(h // 2, w // 2).astype(np.float32) - 128; return y * s.m, u * s.m2, v * s.m2
 class Cache:
@@ -53,7 +55,7 @@ ss = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) /
 win = lambda t, a, b, i=0.35, o=0.35: ss(a, a + i, t) * (1 - ss(b - o, b, t))
 
 # ---- when things happen
-T_TITLE = (b1(2), b1(11)); T_BY = (b1(11), b1(19)); C0 = 19; CARD = [(b1(C0 + 16 * i), b1(C0 + 16 * (i + 1))) for i in range(11)]; PH0 = CARD[-1][1]; NP = 12; PH = [(PH0 + (S2 - 1.2 - PH0) * i / NP, PH0 + (S2 - 1.2 - PH0) * (i + 1) / NP) for i in range(NP)]
+T_TITLE = (b1(2), b1(11)); T_BY = (b1(11), b1(19)); C0 = 19; CARD = [(b1(C0 + 16 * i), b1(C0 + 16 * (i + 1))) for i in range(len(CAST))]; PH0 = CARD[-1][1]; NP = 14 if M2 else 12; PH = [(PH0 + (S2 - 1.2 - PH0) * i / NP, PH0 + (S2 - 1.2 - PH0) * (i + 1) / NP) for i in range(NP)]
 ROLL0 = b2(8); SPEED = 2; EDGE = np.interp(np.arange(H), [0, 60, 700, 830], [0, 1, 1, 0]).astype(np.float32); ROWY = 680
 def photo(i):  # white card with a picture and a line of handwriting, already turned a little
     im = Image.open(f'{C}/still_{i}.png').convert('RGB').resize((1600, 900), Image.LANCZOS); cap = Image.open(f'{C}/photo_{i}.png').convert('RGB'); card = Image.new('RGB', (1700, 1150), (251, 248, 240)); card.paste(im, (50, 50)); card.paste(cap, (0, 950)); return card
@@ -67,14 +69,14 @@ def frame(k, ver):
     if T_BY[0] - 0.1 < t < T_BY[1] + 0.1: f.add(pic('by'), 0, 0, win(t, *T_BY, 0.3, 0.4))
     for i, (a, b) in enumerate(CARD):
         if a - 0.05 <= t < b + 0.05:
-            lp = loops(('s', i), lambda: Loop('cred_solo', i, NS, 1120, 1300)); ph = ((t - (S1 + O1)) / B1 - C0) % 8; n = int(ph / 8 * NS + 0.5) % NS; g = win(t, a, b, 0.22, 0.28); left = i % 2 == 0
+            lp = loops(('s', i), lambda: Loop(f'cred{N_}_solo', i, NS, 1120, 1300)); ph = ((t - (S1 + O1)) / B1 - C0) % 8; n = int(ph / 8 * NS + 0.5) % NS; g = win(t, a, b, 0.22, 0.28); left = i % 2 == 0
             f.add(lp.get(n), 130 if left else W - 1120 - 130, 130, g); q = ss(a + 0.15, a + 0.6, t); f.add(pic('cast_' + CAST[i]), (1200 if left else 120) + int(round((1 - q) * (60 if left else -60) / 2)) * 2, 250, g * q)
     for i, (a, b) in enumerate(PH):
         if a - 0.05 <= t < b + 0.05: f.add(photo_frame(i, (t - a) / (b - a)), 280, 0, win(t, a, b, 0.3, 0.3))
     if t >= S2 - 0.4:
-        nb = int((t - (S2 + O2)) / B2 + 100) - 100; k8 = max(0, nb // 8); seq = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 2, 2, 0, 0, 4, 4, 1, 1, 5, 5, 3, 3); v = seq[k8 % len(seq)] if t < b2(272) else (0 if (k8 % 4) < 2 else 5)
-        lp = loops(('r', v), lambda: Loop('cred_row', v, NR, 2560, 760)); ph = ((t - (S2 + O2)) / B2) % 8; f.add(lp.get(int(ph / 8 * NR + 0.5) % NR), 0, ROWY, ss(S2 - 0.2, S2 + 1.2, t) * (1 - ss(END - 2.6, END - 0.4, t)))
-        r = pic('roll_' + ver); y = 860 - SPEED * int(round((t - ROLL0) * FPS)); f.add(r, 0, y, 1.0, EDGE) if t > ROLL0 else None; e = ROLL0 + (860 + r[0].shape[0]) / SPEED / FPS; f.add(pic('merry'), 0, 20, ss(e + 0.2, e + 1.2, t) * (1 - ss(END - 1.8, END - 0.2, t)))
+        nb = int((t - (S2 + O2)) / B2 + 100) - 100; k8 = max(0, nb // 8); seq = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 2, 2, 0, 0, 4, 4, 1, 1, 5, 5, 3, 3); v = seq[k8 % len(seq)] if t < b2(340 if M2 else 272) else (0 if (k8 % 4) < 2 else 5)
+        lp = loops(('r', v), lambda: Loop(f'cred{N_}_row', v, NR, 2560, 760)); ph = ((t - (S2 + O2)) / B2) % 8; f.add(lp.get(int(ph / 8 * NR + 0.5) % NR), 0, ROWY, ss(S2 - 0.2, S2 + 1.2, t) * (1 - ss(END - 2.6, END - 0.4, t)))
+        r = pic('roll' if M2 else 'roll_' + ver); y = 860 - SPEED * int(round((t - ROLL0) * FPS)); f.add(r, 0, y, 1.0, EDGE) if t > ROLL0 else None; e = ROLL0 + (860 + r[0].shape[0]) / SPEED / FPS; f.add(pic('merry'), 0, 20, ss(e + 0.2, e + 1.2, t) * (1 - ss(END - 1.8, END - 0.2, t)))
     return f
 
 
@@ -83,7 +85,7 @@ if __name__ == '__main__':
     if '--check' in sys.argv:
         for j, t in enumerate(arg('check', '').split(',')): p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', f'{W}x{H}', '-colorspace', 'bt709', '-i', '-', '-vf', 'scale=960:-1:in_color_matrix=bt709', f'{ROOT}/tmp/credit_{j:02d}.jpg'], stdin=subprocess.PIPE); p.communicate(frame(int(float(t) * FPS), ver).bytes())
         sys.exit()
-    n = int(DUR * FPS); a, z = int(float(arg('from', 0)) * FPS), min(n, int(float(arg('to', 1e6)) * FPS)); out = f'{ROOT}/build/film/out/credits_{ver}'; os.makedirs(out, exist_ok=True); dst = f'{out}/{a:06d}.mkv'
+    n = int(DUR * FPS); a, z = int(float(arg('from', 0)) * FPS), min(n, int(float(arg('to', 1e6)) * FPS)); out = f'{ROOT}/build/film/out/credits{N_}_{ver}'; os.makedirs(out, exist_ok=True); dst = f'{out}/{a:06d}.mkv'
     p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', f'{W}x{H}', '-r', str(FPS), '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', '-crf', '15', '-g', '48', '-bf', '2', '-pix_fmt', 'yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', dst + '.part.mkv'], stdin=subprocess.PIPE)
     for k in range(a, z): p.stdin.write(frame(k, ver).bytes())
     p.stdin.close(); p.wait(); os.replace(dst + '.part.mkv', dst); open(f'{out}/frames.txt', 'w').write(str(n)); print(f'credits {ver}: {z - a} pictures from {a}', flush=True)
