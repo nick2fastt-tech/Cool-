@@ -376,6 +376,11 @@ export const SCRIPT = {
     ['xb23', 'soul', 'What is... what is happening to me?', 'm'],
     ['xb24', 'santa', 'Giving, my boy. It wants to give it all back. It only needs a way out.', 'g'],
     ['xb25', 'aaron', "The crack in his chest. That's the way out.", 'v'],
+    // Eric saves the kid from the flying car
+    ['xb26', 'eric', 'Look out!', 's'],
+    ['xb27', 'eric', "I got you! I got you. Are you okay?", 'w'],
+    ['xb28', 'kid', 'We were so mean to you.', 'q'],
+    ['xb29', 'eric', "I know. That's okay. That's the job.", 'q'],
   ],
   // ---- 20. The last battle, part three: midnight
   last3: [
@@ -430,4 +435,4 @@ export const SCRIPT = {
   ],
 };
 export const words = () => Object.values(SCRIPT).flat().reduce((s, l) => s + l[2].split(/\s+/).length, 0);
-export const SHOUTS = { prisma: ['Hah!', 'Whoa!', 'Aaah!', 'Hyah!'], umbra: ['Hah!', 'No!', 'Aaah!'], fred: ['Yee-haw!', 'Whoa there!', 'Hah!'], goon: ['Aaah!', 'Ow!', 'Whoa!', 'Uh oh.'], cog: ['Oh!', 'Oh dear.', 'Hooray!'], soul: ['Hah!', 'Rraaagh!', 'Aaaargh!'], nina: ['Aaah!'], man: ['Whoa!', 'Help!'], pip: ['Yay!', 'Aaah!'] };
+export const SHOUTS = { prisma: ['Hah!', 'Whoa!', 'Aaah!', 'Hyah!'], umbra: ['Hah!', 'No!', 'Aaah!'], fred: ['Yee-haw!', 'Whoa there!', 'Hah!'], goon: ['Aaah!', 'Ow!', 'Whoa!', 'Uh oh.'], cog: ['Oh!', 'Oh dear.', 'Hooray!'], soul: ['Hah!', 'Rraaagh!', 'Aaaargh!'], kid: ['Aaah!', 'Whoa!'], nina: ['Aaah!'], man: ['Whoa!', 'Help!'], pip: ['Yay!', 'Aaah!'] };
