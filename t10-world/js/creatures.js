@@ -11,7 +11,7 @@ export class Beasts {
   constructor(G) { this.G = G; this.t = 0; }
   k(n) { return KIND[n.t?.cr] || KIND.grey; }
   /** a giant is stronger, a tiny one is weaker */
-  str(n) { const h = n.h; return clamp(this.k(n)[0] + (h > 4.5 ? 1 : h > 9 ? 2 : 0) - (h < .9 ? 2 : 0), 0, 5); }
+  str(n) { const h = n.h; return clamp(this.k(n)[0] + (h > 4.5 ? 1 : h > 9 ? 2 : 0) - (h < .9 ? 2 : 0) + (n.pw || 0), 0, 5); }
   tough(n) { return TOUGH[Math.min(4, this.str(n))] * Math.max(1, n.h / 2.6); }
   dry(n) { const m = n.t?.cr && KIND[n.t.cr]?.[2]; return m && m.length > 1 ? m : null; }
   alien(n) { return n.t?.cr && KIND[n.t.cr]?.[2] === 'g'; }
@@ -21,7 +21,7 @@ export class Beasts {
   /** before everything else, every frame: is one of the dead close, or did somebody hurt it */
   watch(n, dt) {
     if (n.bl > 0 && n.hp > 0) { n.hp -= n.bl * dt / this.tough(n); n.bl = Math.max(0, n.bl - dt * .012); n.body.setBlood(clamp(Math.max(n.body.blood, (1 - n.hp) * .55))); if (n.hp <= 0) { this.fall(n); return true; } }
-    if (n.state === 'beast' || !FREE.has(n.state) || n.asleep > 0) return false; if (n.t.cr === 'statue' && (n.state === 'walk' || n.state === 'stand') && n.time < 1e8) return this.still(n, dt); n.bw = (n.bw ?? R() * .4) - dt; if (n.bw > 0) return false; n.bw = .35; if (this.str(n) < 1) return false; const f = n.foe && this.alive(n.foe) && this.t < n.foeT ? n.foe : this.find(n, 10 + n.h); if (!f) return false; this.start(n, f); return true;
+    if (n.state === 'beast' || !FREE.has(n.state) || n.asleep > 0) return false; if (n.t.cr === 'statue' && (n.state === 'walk' || n.state === 'stand') && n.time < 1e8) return this.still(n, dt); n.bw = (n.bw ?? R() * .4) - dt; if (n.bw > 0) return false; n.bw = .35; if (this.str(n) < 1 || n.nice && !(n.foe && this.t < n.foeT)) return false; const f = n.foe && this.alive(n.foe) && this.t < n.foeT ? n.foe : this.find(n, 10 + n.h); if (!f) return false; this.start(n, f); return true;
   }
   alive(f) { const P = this.G.player; return f === P ? !P.dead && !P.car && !P.bus && !P.fly : !f.gone && f.hp > 0 && !f.hidden; }
   find(n, r) { let b = null, bd = r; for (const m of this.G.crowd.list) { if (!m.zombie || m.hp <= 0 || m.hidden || m.gone || m.state === 'lifted' || m.room || m === n) continue; const d = Math.hypot(m.p.x - n.p.x, m.p.z - n.p.z) + Math.abs(m.p.y - n.p.y) * 1.5 + (m.rag ? 1.5 : 0); if (d < bd) { bd = d; b = m; } } return b; }
@@ -73,7 +73,7 @@ export class Beasts {
   slip(n) { const f = this.let(n); if (f && !f.gone && !f.rag) this.G.crowd.throwP(f, V3(0, 0, 0), { quiet: 1, lie: 1 }); }
   /** state 'lifted' without anybody who holds it: falls */
   up(n, dt) { const b = n.lf?.by; if (b && !b.gone && b.hp > 0 && b.state === 'beast' && b.be?.up === n) { if (n.d < 30 && R() < dt * .7) this.G.undead.sound(n, 'growl'); return; } n.lf = null; n.state = n.zombie ? 'zombie' : 'walk'; this.G.crowd.throwP(n, V3(0, 0, 0), { quiet: 1 }); }
-  stop(n) { const b = n.b0 || { s: 'walk', t: 0 }; this.slip(n); n.be = null; n.state = b.s === 'greet' || b.s === 'talk' || b.s === 'phone' ? 'walk' : b.s; n.time = b.t; n.clip = b.c; n.path = null; n.body.play('stand', .4); }
+  stop(n) { const b = n.b0 || { s: 'walk', t: 0 }; this.slip(n); n.be = null; n.state = b.s === 'greet' || b.s === 'talk' || b.s === 'phone' ? 'walk' : b.s; if (n.guard) n.state = 'follow'; n.time = b.t; n.clip = b.c; n.path = null; n.body.play('stand', .4); }
   /** hurt by a person: a strong one comes for whoever did it */
   angry(n, o) { if (this.str(n) < 1 || n.gone || n.hp <= 0 || !this.G.crowd.list.includes(n)) return; const f = o.beast || (o.foe ? null : this.G.player); if (!f || f === n) return; n.foe = f; n.foeT = this.t + 14; if (n.state === 'beast') { if (n.be && !n.be.up) n.be.f = f; } else if (FREE.has(n.state) && !n.rag) this.start(n, f); }
   /** two creatures against each other */

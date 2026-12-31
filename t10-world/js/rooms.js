@@ -74,11 +74,11 @@ export class Rooms {
   /** gets a building ready: rooms first, then the hole in the wall, hidden behind the closed door */
   open(b, D0, sync) {
     let I = this.map.get(b); if (!I) { I = this.plan(b); if (!I) { b.shut = b._sk; return null; } this.map.set(b, I); this.far.add(I.grp, I.wg); I.grp.updateMatrixWorld(true); I.wg.updateMatrixWorld(true); }
-    if (D0 && !D0.unit && !sync && !this.ahead(I, D0.ef, true)) return I; if (D0 && !D0.unit) { const F = this.floor(I, D0.ef), q = F.rooms.find(q => q.fd === D0) || F.rooms[0]; D0.unit = this.unit(I, D0.ef, q.u); D0.room = q; } if (D0) this.want(D0.unit, sync); if (sync) { this.run(1e9); this.cut(I); } return I;
+    if (D0 && !D0.unit && !sync && !this.ahead(I, D0.ef, true)) return I; if (D0 && !D0.unit) { const F = this.floor(I, D0.ef), q = F.rooms.find(q => q.fd === D0) || F.rooms[0]; D0.unit = this.unit(I, D0.ef, q.u); D0.room = q; } if (D0) this.want(D0.unit, sync); if (sync) { this.run(1e9); this.cut(I, true); } return I;
   }
   /** the hole for the door */
-  cut(I) {
-    const G = this.G, b = I.b, e = G.near.map.get(b); if (b.open) return true; if (!e || G.near.busy === b) { if (G.near.busy !== b) { const j = G.near.make(b); while (!j.next().done); G.near.q = G.near.q.filter(q => q !== b); } else return false; } b.open = 1; LITE.on ? G.bld.redo(b) : G.bld.rebuild(G.bld.chunks.get(b.ck)); this.leaves(I); return true;
+  cut(I, now) {
+    const G = this.G, b = I.b, e = G.near.map.get(b); if (b.open) return true; if (!e || G.near.busy === b) { if (G.near.busy !== b) { const j = G.near.make(b); while (!j.next().done); G.near.q = G.near.q.filter(q => q !== b); } else if (now && G.near.work) { while (!G.near.work.next().done); /* somebody goes in this moment: finish the front of the house first */ } else return false; } b.open = 1; LITE.on ? G.bld.redo(b) : G.bld.rebuild(G.bld.chunks.get(b.ck)); this.leaves(I); return true;
   }
   /** the street doors get hinges */
   leaves(I) {
@@ -167,7 +167,7 @@ export class Rooms {
   /** the building is taken away or changed */
   shut(b) { const I = this.map.get(b); if (!I) return; if (this.I === I) this.kick(I); this.close(I); }
   save() { const g = {}; let n = 0; for (const b of this.G.bld.list) if (b.gone_ && !b.gone) { g[b.id] = Object.keys(b.gone_); n++; } const I = this.I; return I || n ? { b: I?.b.id, d: I ? I.D.indexOf(I.D.find(D => D.ef === I.f) || I.D[0]) : 0, u: this.uIn > 0 ? this.uIn : 0, f: I?.f || 0, g } : undefined; }
-  restore(o) { const G = this.G, L = new Map(G.bld.list.map(b => [String(b.id), b])); for (const k in o.g || {}) { const b = L.get(k); if (b) b.gone_ = Object.fromEntries(o.g[k].map(q => [q, 1])); } if (o.b === undefined) return; const b = L.get(String(o.b)); if (!b || b.gone || b.free) return; const I = this.open(b, null, true); if (!I) return; this.open(b, I.D[o.d] || I.D[0], true); I.f = clamp(o.f, 0, I.nf - 1); for (const u of o.u ? [0, o.u] : [0]) { const n = this.unit(I, I.f, u); if (n.rooms.length) this.want(n, true); } this.run(1e9); this.cut(I); I.seen = G.time + 5; }
+  restore(o) { const G = this.G, L = new Map(G.bld.list.map(b => [String(b.id), b])); for (const k in o.g || {}) { const b = L.get(k); if (b) b.gone_ = Object.fromEntries(o.g[k].map(q => [q, 1])); } if (o.b === undefined) return; const b = L.get(String(o.b)); if (!b || b.gone || b.free) return; const I = this.open(b, null, true); if (!I) return; this.open(b, I.D[o.d] || I.D[0], true); I.f = clamp(o.f, 0, I.nf - 1); for (const u of o.u ? [0, o.u] : [0]) { const n = this.unit(I, I.f, u); if (n.rooms.length) this.want(n, true); } this.run(1e9); this.cut(I, true); I.seen = G.time + 5; }
   // ------------------------------------------------------------ lines of sight
   /** follows a line through the rooms. returns the free length; set() gets what was hit */
   cast(I, o, d, max, set, cam) {

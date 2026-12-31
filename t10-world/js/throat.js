@@ -70,6 +70,8 @@ const MAKE = {
 };
 const SEX = /^(ow|scream|groan|cough|sneeze|vomit|pant|breath|gasp|rattle|gurgle|laugh|talk)$/;
 /** how loud each one is, and how much of a street gives it back */
+/** which volume each sound belongs to */
+const CH = { ow: 'p', scream: 's', growl: 'z', tear: 'e', groan: 'p', moan: 'z', snarl: 'z', bite: 'e', chew: 'e', cough: 'p', sneeze: 'p', vomit: 'p', pant: 'b', breath: 'b', gasp: 'p', rattle: 'z', gurgle: 'e', laugh: 'p', talk: 'p', roar: 'c', alien: 'c' };
 const LOUD = { ow: .5, scream: .85, growl: .62, tear: .6, groan: .42, moan: .5, snarl: .75, bite: .7, chew: .34, cough: .55, sneeze: .6, vomit: .6, pant: .24, breath: .16, gasp: .42, rattle: .38, gurgle: .5, laugh: .42, talk: .34, roar: 1, alien: .5 }, ECHO = { scream: .5, roar: .6, snarl: .2, moan: .25, growl: .12, laugh: .15, ow: .2 };
 
 export class Throat {
@@ -81,8 +83,8 @@ export class Throat {
   }
   /** false: not ready yet, or too far away to be worth it */
   play(n, sex, p, g = 1, rate = 1, delay = 0) {
-    const L = this.B[n + (SEX.test(n) && sex === 'f' ? 'f' : 'm')], A = this.A; if (!L) return false; const [k, pan] = A.at(p), v = g * k * (LOUD[n] || .5); if (v < .006 || this.live > 24 || this.live > 14 && v < .12) return true; const c = A.c, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(); s.buffer = L[R() * L.length | 0]; s.playbackRate.value = rate * rr(.94, 1.06); f.type = 'lowpass'; f.Q.value = .3; f.frequency.value = Math.min(11000, 1400 + 11000 * k); a.gain.value = v; s.connect(f); f.connect(a); let o = a; if (c.createStereoPanner) { o = c.createStereoPanner(); o.pan.value = pan; a.connect(o); } o.connect(A.out);
-    if (ECHO[n] && v > .04) { const e = c.createGain(); e.gain.value = ECHO[n] * (A.G.rooms?.I ? .5 : 1); a.connect(e); e.connect(this.echo()); } this.live++; s.onended = () => this.live--; s.start(t); return true;
+    const L = this.B[n + (SEX.test(n) && sex === 'f' ? 'f' : 'm')], A = this.A; if (!L) return false; const M = A.mix; if (M) g *= M[CH[n]] ?? 1; const [k, pan] = A.at(p), v = g * k * (LOUD[n] || .5); if (v < .006 || this.live > 24 || this.live > 14 && v < .12) return true; const c = A.c, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(); s.buffer = L[R() * L.length | 0]; s.playbackRate.value = rate * rr(.94, 1.06); f.type = 'lowpass'; f.Q.value = .3; f.frequency.value = Math.min(11000, 1400 + 11000 * k); a.gain.value = v; s.connect(f); f.connect(a); let o = a; if (c.createStereoPanner) { o = c.createStereoPanner(); o.pan.value = pan; a.connect(o); } o.connect(A.out);
+    if (ECHO[n] && v > .04) { const e = c.createGain(); e.gain.value = ECHO[n] * (A.G.rooms?.I ? .5 : 1) * (M?.o ?? 1); a.connect(e); e.connect(this.echo()); } this.live++; s.onended = () => this.live--; s.start(t); return true;
   }
   /** houses give a loud voice back twice, softer and duller */
   echo() { if (this.e) return this.e; const c = this.A.c, i = this.e = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 1500; i.connect(l); for (const [d, g] of [[.13, .30], [.24, .20], [.41, .11]]) { const y = c.createDelay(1), a = c.createGain(); y.delayTime.value = d; a.gain.value = g; l.connect(y); y.connect(a); a.connect(this.A.out); } return i; }

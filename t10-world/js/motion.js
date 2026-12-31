@@ -28,7 +28,9 @@ export function root(c, time, fps, o) {
   const n = c.n, p = c.p; let f = c.loop ? time * fps % n : Math.min(time * fps, n - 1.001); if (f < 0) f = c.loop ? f + n : 0; const a = Math.min(f | 0, n - 1), b = c.loop ? (a + 1) % n : Math.min(a + 1, n - 1), k = f - a, z = c.loop ? (a + n - 1) % n : Math.max(a - 1, 0), e = c.loop ? (a + 2) % n : Math.min(a + 2, n - 1), k2 = k * k, k3 = k2 * k, h0 = -.5 * k3 + k2 - .5 * k, h1 = 1.5 * k3 - 2.5 * k2 + 1, h2 = -1.5 * k3 + 2 * k2 + .5 * k, h3 = .5 * k3 - .5 * k2; for (let i = 0; i < 3; i++) o[i] = (p[z * 3 + i] * h0 + p[a * 3 + i] * h1 + p[b * 3 + i] * h2 + p[e * 3 + i] * h3) * .001; return o;
 }
 /** starts a movement. steps go on with the same leg, everything else starts at its beginning */
+export const LIFE = { lean: 1, breath: 1, speed: 1, fade: 1 };
 export function start(b, c, fade, speed, restart) {
+  fade *= LIFE.fade; if (c.ph === undefined) speed *= LIFE.speed;
   const a = b.anim, F = b.H.fps, o = a.a; if (!c.sm) even(c, F); if (a.a === c && !restart) { a.sp = speed; return c; }
   let t = c.loop && !restart && c.name === 'stand' ? Math.random() * c.dur : 0; if (c.ph !== undefined && !restart) t = (o && o.ph !== undefined ? ((a.at * F / o.n - o.ph + c.ph) % 1 + 1) % 1 : (c.ph + .25) % 1) * c.dur;
   if (o) { a.b = o; a.bt = a.at; a.w = 0; a.fade = fade; a.bs = a.sp; const f = b.fl; if (f) { if (o.n === 1) f.on = 0; f.go = fade > .015 ? fade : 0; if (!f.go) f.t = 9; } else if (fade > .015) b.fg = fade; } else a.w = 1; a.a = c; a.at = t; a.sp = speed; return c;
@@ -55,6 +57,6 @@ const turn = (Q, i, x, y, z) => { /* a small turn in the space of the parent */ 
 export function life(b, Q, dt) {
   if (b.calm || !(dt > 0) || dt > .2) return; const R = b.root, p = R.position, ry = R.rotation.y; let s = b.lv; if (!s) { b.lv = { x: p.x, z: p.z, r: ry, vx: 0, vz: 0, f: 0, s: 0, y: 0, e: 0, t: Math.random() * 6 }; return; }
   let vx = (p.x - s.x) / dt, vz = (p.z - s.z) / dt; s.x = p.x; s.z = p.z; let dr = ry - s.r; s.r = ry; dr -= Math.round(dr / 6.2832) * 6.2832; const v2 = vx * vx + vz * vz; if (v2 > 900) { vx = s.vx; vz = s.vz; } const k = 1 - Math.exp(-dt * 11), ox = s.vx, oz = s.vz; s.vx += (vx - ox) * k; s.vz += (vz - oz) * k; const C = Math.cos(ry), S = Math.sin(ry), ax = (s.vx - ox) / dt, az = (s.vz - oz) / dt, h = 1 / Math.max(.4, R.scale.x), af = clamp((ax * S + az * C) * h, -7, 7), sp = Math.min(6, Math.sqrt(s.vx * s.vx + s.vz * s.vz) * h), tr = clamp(dr / dt, -5, 5), q = 1 - Math.exp(-dt * 7);
-  s.f += (af * .019 - s.f) * q; s.y += (clamp(tr * sp * .017, -.15, .15) - s.y) * q; s.e += ((sp > 2.6 ? 1 : 0) - s.e) * (1 - Math.exp(-dt * (sp > 2.6 ? .22 : .09))); s.t += dt * (1.45 + 2.6 * s.e); const br = Math.sin(s.t) * (.0055 + .017 * s.e), f = s.f * .5, y = -s.y * .5;
+  s.f += (af * .019 - s.f) * q; s.y += (clamp(tr * sp * .017, -.15, .15) - s.y) * q; s.e += ((sp > 2.6 ? 1 : 0) - s.e) * (1 - Math.exp(-dt * (sp > 2.6 ? .22 : .09))); s.t += dt * (1.45 + 2.6 * s.e); const br = Math.sin(s.t) * (.0055 + .017 * s.e) * LIFE.breath, f = s.f * .5 * LIFE.lean, y = -s.y * .5 * LIFE.lean;
   /* half the angle, in the space of the hip */ turn(Q, 4, f * .45, 0, y * .45); turn(Q, 8, f * .35, 0, y * .35); turn(Q, 12, f * .2 - br, 0, y * .2); turn(Q, 16, br * .7 - f * .6, 0, -y * .5); turn(Q, 24, 0, 0, br * .8); turn(Q, 40, 0, 0, -br * .8);
 }

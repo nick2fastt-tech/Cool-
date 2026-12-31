@@ -49,7 +49,7 @@ export function start(renderer) {
 }
 // ------------------------------------------------------------------ the shader every surface shares
 export const HEAD = `
-uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason,uSunK; uniform int uLn; uniform sampler2D uNz,uLampMap,uAO,uRef; uniform highp sampler2DShadow uS0,uS1,uS2; uniform vec4 uLampBox,uAOb,uDL[4],uDC[4]; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol,uGrd,uAm0,uAmX,uAmY,uAmZ,uDD[4]; uniform vec2 uLampH;
+uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason,uSunK; uniform int uLn; uniform sampler2D uNz,uLampMap,uAO,uRef; uniform highp sampler2DShadow uS0,uS1,uS2; uniform float uShw; uniform vec4 uLampBox,uAOb,uDL[4],uDC[4]; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol,uGrd,uAm0,uAmX,uAmY,uAmZ,uDD[4]; uniform vec2 uLampH;
 precision highp sampler2DArray;
 varying vec3 vW; varying vec3 vWN; varying vec3 vS0; varying vec3 vS1; varying vec3 vS2;
 #if defined(CUT_)||!defined(STATIC_)
@@ -64,7 +64,7 @@ struct RL_{ vec3 directDiffuse; }; RL_ reflectedLight; float gWet=0.,gSnow=0.;
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #define fb(p) texture2D(uNz,(p)*.015625).r
 #define vn(p) texture2D(uNz,(p)*.015625).g
-float sun_(){ vec2 a=abs(vS0.xy-.5); float s=1.; if(max(a.x,a.y)<.494) s=texture(uS0,vS0+vec3(.00021,.00012,0.))*.5+texture(uS0,vS0-vec3(.00012,.00021,0.))*.5; else { a=abs(vS1.xy-.5); if(max(a.x,a.y)<.495) s=texture(uS1,vS1); } a=abs(vS2.xy-.5); if(max(a.x,a.y)<.49) s=min(s,texture(uS2,vS2)); return s; }
+float sun_(){ vec2 a=abs(vS0.xy-.5); float s=1.; if(max(a.x,a.y)<.494) s=texture(uS0,vS0+vec3(.00021,.00012,0.))*.5+texture(uS0,vS0-vec3(.00012,.00021,0.))*.5; else { a=abs(vS1.xy-.5); if(max(a.x,a.y)<.495) s=texture(uS1,vS1); } a=abs(vS2.xy-.5); if(max(a.x,a.y)<.49) s=min(s,texture(uS2,vS2)); return max(0.,1.-(1.-s)*uShw); }
 #ifndef AOK
 #define AOK vec2(.17,0.)
 #endif
