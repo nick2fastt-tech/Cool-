@@ -4,6 +4,7 @@ import { poseOf } from './ragdoll.js';
 import { jawMap, browMap, lipsAt, ball, JAW, LID, PULL, HOLE, FLESH, BRUISE } from './bite.js';
 import { DT, deadPic, DEADH, DBUMP, GRIME, MIMIC, teeth, teethOf } from './dead.js';
 import { haul, arms, stir, gaze, feet, nibble } from './arms.js';
+import { skel4 } from './arms4.js';
 import { knock, sway } from './weight.js';
 import { patch, U } from './mat.js';
 import { feetOf, eachFoot, oneSide, footFx, fitFoot, under0, footPic, FT, FOOTH, BUMP, GLOSS } from './feet.js';
@@ -57,9 +58,19 @@ export function fresh(t) { if (!t?.player || t.lv === PLAYER.lv) return t; const
 export const PALM = (c, top) => `{ float L_=${top}*1.25+.14,m_=max(${c}.r,max(${c}.g,${c}.b)),s_=L_*.55; if(m_>s_) ${c}*=(s_+(L_-s_)*(1.-exp((s_-m_)/(L_-s_))))/m_; }`;
 const HGRIME = 'diffuseColor.rgb*=mix(1.,.62+.3*fb(vB.xy*26.),uZ.x); ';
 /** surfaces of creatures. t: 0 skin, 1 fur, 2 scales, 3 bone, 4 wet eye, 5 stone, 6 moss, 7 bandage */
-export const CRF = `vec3 cr_(vec3 c,float t,vec3 p){ float n=fb(p.xy*9.+p.z*7.),m=fb(p.yz*31.+p.x*23.); if(t<.5) return c*(.76+.40*n+.18*m); if(t<1.5) return c*(.45+.75*fb(vec2(p.x*42.+p.z*37.,p.y*6.)*1.6)+.45*n);
+export const CRF = `vec3 cr_(vec3 c,float t,vec3 p){ float n=fb(p.xy*9.+p.z*7.),m=fb(p.yz*31.+p.x*23.); if(t>15.5) t=2.; if(t<.5) return c*(.76+.40*n+.18*m); if(t<1.5) return c*(.45+.75*fb(vec2(p.x*42.+p.z*37.,p.y*6.)*1.6)+.45*n);
  if(t<2.5){ vec2 q=vec2(atan(p.x,p.z+.02)*8.,p.y*46.); q.x+=.5*step(.5,fract(q.y*.5)); float d=length((fract(q)-.5)*vec2(1.,.9)); return c*(.42+.85*smoothstep(.62,.12,d))*(.7+.6*n); } if(t<3.5) return c*(.62+.5*n+.22*m); if(t<4.5) return c; if(t<5.5) return c*(.5+.6*n+.4*m);
- if(t<6.5) return mix(c,c*vec3(1.7,1.3,.7),smoothstep(.4,.6,n))*(.45+.9*m); float b=fract(p.y*27.+.6*fb(p.xz*9.)+atan(p.x,p.z)*.4); return c*(.5+.62*smoothstep(0.,.25,b)*smoothstep(1.,.88,b))*(.75+.4*n); }`;
+ if(t<6.5) return mix(c,c*vec3(1.7,1.3,.7),smoothstep(.4,.6,n))*(.45+.9*m);
+ if(t>7.5){ float fw_=fwidth(p.y)+fwidth(p.x)+fwidth(p.z);
+  if(t<8.5){ float w=1.-smoothstep(.0012,.0035,fw_); return c*(.62+.55*n)*(.86+.28*w*(sin((p.x+p.z)*900.)*.5+.5)*(sin(p.y*900.)*.5+.5)+.12*m); }
+  if(t<9.5){ float u=(p.x+p.z*.6)*46.,v=p.y*46.; float a_=smoothstep(.42,.5,abs(fract(u*.5)-.5)),b_=smoothstep(.42,.5,abs(fract(v*.5)-.5)),k_=step(.5,fract(u*.25)),h_=step(.5,fract(v*.25)); vec3 d=mix(c,vec3(.022,.020,.022),(k_*.5+h_*.5)*.82); d=mix(d,vec3(.46,.40,.28),max(a_,b_)*.28); return d*(.62+.5*n+.2*m); }
+  if(t<10.5){ float v=abs(fb(p.xy*5.+p.z*4.)-.5),q=abs(fb(p.yz*11.+p.x*9.+3.)-.5); vec3 d=mix(c*vec3(.50,.52,.56),c,smoothstep(.0,.035,v)*.55+.45); d*=.84+.20*n; d=mix(d,c*.38,(1.-smoothstep(.004,.016,q))*smoothstep(.52,.66,fb(p.xy*2.7+7.))); return mix(d,c*vec3(.46,.49,.36),smoothstep(.56,.8,fb(p.xz*6.+p.y*3.))*.55); }
+  if(t<11.5) return c*(.40+1.0*fb(vec2((p.x+p.z)*120.,p.y*26.)))*(.8+.4*n);
+  if(t<12.5){ float v=abs(fb(p.xy*13.+p.z*10.)-.5); return mix(c*vec3(.50,.52,.82),c*(.84+.26*n+.10*m),smoothstep(.0,.04,v)*.5+.5); }
+  if(t<13.5){ float w=1.-smoothstep(.001,.003,fw_); return mix(c,vec3(dot(c,vec3(.33)))*1.7,smoothstep(.55,.8,n)*.45)*(.66+.42*n+.16*w*sin((p.x+p.y+p.z)*1100.)); }
+  if(t<14.5){ vec3 a3=vec3(abs(p.x)-.02,p.y,p.z)*26.; float g_=abs(sin(a3.x*1.1+2.2*sin(a3.z*.9+a3.y*.5)+1.4*fb(a3.xz*.7))*sin(a3.z*1.0+1.9*sin(a3.y*1.1+a3.x*.7))),h_=abs(fb(p.xy*15.+p.z*vec2(13.,-11.)+5.)-.5); vec3 d=c*(.34+.72*smoothstep(.0,.30,g_)); return mix(vec3(.23,.04,.10),d,smoothstep(.004,.028,h_)*.55+.45); }
+  float b_=smoothstep(.045,.115,p.z+.03*n)*smoothstep(.135,.075,abs(p.x))*smoothstep(.62,.5,abs(p.y-.30)),s_=smoothstep(.35,.62,sin(p.y*44.+6.*fb(p.xz*6.+p.y*2.))*.5+.5); vec3 d=mix(c*(.45+.75*n),vec3(.52,.44,.34)*(.7+.4*n),b_*.62); return d*(1.-.55*s_*(1.-b_))*(.82+.34*m); }
+ float b=fract(p.y*27.+.6*fb(p.xz*9.)+atan(p.x,p.z)*.4); return c*(.5+.62*smoothstep(0.,.25,b)*smoothstep(1.,.88,b))*(.75+.4*n); }`;
 /** where a body stands. on a hill both feet follow the slope while the body stays upright */
 const S0 = { x: 0, z: 0 }, UPV = V3(0, 1, 0), ND = V3(), NQ = new THREE.Quaternion(), NM = new THREE.Matrix4();
 export class Place extends THREE.Group {
@@ -193,7 +204,7 @@ export class Person {
   hide() {
     const { H, t } = this, C = H.cr[t.cr], old = this.meshes; this.meshes = []; let hi = -9; C.z.forEach((z, zi) => { const P = new Float32Array(z.np * 3), Cc = new Uint8Array(z.np * 4).fill(255), I0 = z.I.reduce((a, l) => a + l.length, 0), all = new Uint16Array(I0); let o = 0; for (const l of z.I) { all.set(l, o); o += l.length; } for (let i = 0; i < P.length; i++) P[i] = z.P[i] * S16; for (let i = 1; i < P.length; i += 3) if (P[i] > hi) hi = P[i]; for (let i = 0; i < z.np; i++) Cc[i * 4 + 3] = z.K[i];
       const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(P, 3)); g0.setIndex(new THREE.BufferAttribute(all, 1)); g0.computeVertexNormals(); const A = { position: g0.attributes.position, normal: g0.attributes.normal, skinIndex: new THREE.BufferAttribute(z.S, 4), skinWeight: new THREE.BufferAttribute(z.Q, 4, true), aCol: new THREE.BufferAttribute(Cc, 4, true) }, geos = z.I.slice(0, 3).map(l => { const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.setIndex(new THREE.BufferAttribute(l, 1)); g.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 2); return g; });
-      const m = new THREE.SkinnedMesh(geos[0], H.mat('cr', null, zi ? z.c : t.col || z.c, z)); m.userData.geos = geos; m.userData.kind = 'cr'; m.bind(this.skel, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 2); m.castShadow = m.receiveShadow = true; this.body.add(m); this.meshes.push(m); }); this.skin = this.meshes[0];
+      const m = new THREE.SkinnedMesh(geos[0], H.mat('cr', null, zi ? z.c : t.col || z.c, z)); m.userData.geos = geos; m.userData.kind = 'cr'; m.bind(C.x ? this.sk4 ||= skel4(this, C.x, this.jp) : this.skel, new THREE.Matrix4()); m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 2); m.castShadow = m.receiveShadow = true; this.body.add(m); this.meshes.push(m); }); this.skin = this.meshes[0];
     this.floor = C.floor; this.k = t.height / (hi - C.floor); this.body.scale.setScalar(this.k); this.setBlood(this.blood); const l = this.lod; this.lod = -1; this.setLod(Math.max(l, 0)); this.drop(old);
   }
   /** (re)builds body + clothes from this.t */
