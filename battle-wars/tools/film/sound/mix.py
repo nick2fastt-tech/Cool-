@@ -2,7 +2,7 @@
   mix.py scene <id> [id…]   voices, effects and room sound of single scenes  -> build/film/mix/<id>_v.wav, <id>_f.wav
   mix.py music [a|b]        every piece of music, cut to the length of its place
   mix.py film a|b           the finished sound track (a: with Nick's three songs, b: only music made for this film)"""
-import re, sys, os, json, hashlib, warnings, time
+import glob, re, sys, os, json, hashlib, warnings, time
 warnings.filterwarnings('ignore')
 import soundfile as sf
 from dsp import *
@@ -30,11 +30,18 @@ def turn(x, p):  # a stereo effect moved to one side
 
 # ---- voices
 def level(x): return np.sqrt((x ** 2).mean() + 1e-12)
+def crowd(L):  # a line that everybody shouts together: all the single voices, spread out, plus a second, softer row behind them
+    for v in L:
+        g = [] if os.path.exists(f"{B}/voice/{v['id']}.wav") else sorted(glob.glob(f"{B}/voice/{v['id']}-*.wav"))
+        if not g: yield v; continue
+        for r in range(2):
+            for i, p in enumerate(g): h = (sfx.hash_(f"{v['id']}{i}{r}") % 1000) / 1000; yield {**v, 'id': os.path.basename(p)[:-4], 't': v['t'] + (0.05 * h if r == 0 else 0.05 + 0.1 * h), 'pan': -0.75 + 1.5 * ((i * 5 + r * 3) % len(g)) / max(1, len(g) - 1), 'dist': 2.6 if r == 0 else 6, 'gain': (0.4 if r == 0 else 0.25) * (v.get('gain') or 1), 'tune': 0 if r == 0 else (h - 0.5) * 0.14}
 def talk(v, sc):
     p = os.path.join(B, 'voice', v['id'] + '.wav'); goon = None if os.path.exists(p) else re.match(r'ex_g(\d+)_(\d)$', v['id'])  # every goon shouts with the goon voice, each a little higher or lower
     if goon: p = os.path.join(B, 'voice', f'ex_goon_{goon[2]}.wav')
     if not os.path.exists(p): print('   no voice', v['id']); return None
     x, sr = sf.read(p, dtype='float64'); x = x if x.ndim == 1 else x.mean(1); assert sr == SR
+    if v.get('tune'): x = np.interp(np.arange(0, len(x) - 1, 1 + v['tune']), np.arange(len(x)), x)
     if goon: x = np.interp(np.arange(0, len(x) - 1, 1 + 0.045 * ((int(goon[1]) * 3) % 5 - 2)), np.arange(len(x)), x)
     r0 = level(x); fx = v.get('fx'); x = hp(x, 85); extra = 0.0; R = Rand(abs(sfx.hash_(v['id'])) % 99991)
     if fx in ('pa', 'phone', 'radio', 'horn'):
@@ -82,7 +89,7 @@ def effect(name, seed, d, floor):
     return _F[k]
 def scene(id):
     t0 = time.time(); j = load(id); dur = j['frames'] / 24; n = int((dur + TAIL) * SR); rm = WHERE.get(id, 'open'); send = db(ROOMS[rm][6]); V, VS, F, FS = (np.zeros((n, 2), np.float32) for _ in range(4)); miss = set(); song = id.startswith('op')
-    for v in j['voice']:
+    for v in crowd(j['voice']):
         q = talk(v, id)
         if q is None: miss.add(v['id']); continue
         x, p, ex = q; s = panned(x, p); put(V, s, v['t']); put(VS, s, v['t'], ex)
