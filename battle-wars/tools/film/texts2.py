@@ -1,7 +1,7 @@
 """Movie 2: subtitles (.srt) and the YouTube text, with the right times: python3 tools/film/texts2.py"""
 import json, os, textwrap
 R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..')); C = f'{R}/build/film/cues/'; NAME = 'Battle_Wars_Soul_Stealers_Annihilation'
-ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
+ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits wish mask'.split()
 WHO = dict(aaron='Aaron', fake='"Aaron"', flare='Flare', eric='Eric', leon='Leon', greg='Greg', santa='Santa', juniper='Juniper', blip='Blip', quozz='Commander Quozz', bleak='Baron Bleak', kid='Kid', soul='Soul Stealer', pip='Pip the elf', prisma='Prisma', umbra='General Umbra', nina='Nina', cog='Cog', fred='Fred Yeehaw', man='Coffee man', goon='Goon', pa='Loudspeaker', everyone='Everyone', all='Everyone')
 j = {s: json.load(open(C + s + '.json')) for s in ORDER if s != 'credits'}; at = {}; t = 0
 for s in ORDER: at[s] = t / 24; t += j[s]['frames'] if s != 'credits' else round(json.load(open(f'{R}/build/film/credits2.json')).get('dur', 462.0) * 24)

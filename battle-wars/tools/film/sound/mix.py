@@ -10,7 +10,7 @@ import sfx
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../..')); B = os.path.join(ROOT, 'build/film'); OUT = os.path.join(B, 'mix'); os.makedirs(OUT + '/music', exist_ok=True)
 ORDER = 'op1 op2 op3 op4 sky hq1 mall1 dusk clean blip mall2 fight1 low flight lair chase robot throne free deliver morning credits post base city home signal'.split()
 M2 = os.environ.get('MOVIE') == '2'; N_ = '2' if M2 else ''  # MOVIE=2: the second movie
-if M2: ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits mask'.split()
+if M2: ORDER = 'ruin took title2 bye mars ring brief suits fort zerog cage prisma frame bridge plot boo split start voyage planet behemoth call grab bombs dog alone rescue last1 last2 last3 newyear wash mars2 party credits wish mask'.split()
 FR = SR // 24; TAIL = 5.0
 db = lambda x: 10 ** (np.asarray(x, float) / 20)
 

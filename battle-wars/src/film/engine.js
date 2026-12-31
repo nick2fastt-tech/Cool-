@@ -114,7 +114,7 @@ export class Film {
       if (S.mirror && j === 0) { const m = this.mirrorCam(S), w = Math.round(W / 4), h = Math.round(H / 4); G.uMirI.value = 0; R.view(3, w, h, mirL, 0, 1, true, false, 1, m, true); G.uMirI.value = S.mirror.i; R.cmd.begin(15).u(3).end(); }
       const lastJ = j === N - 1, ovB = lastJ && !!(last & tag.bg), ovF = lastJ && fg && !!(last & tag.fg), ovN = lastJ && near && !!(last & tag.ne);
       if (nBg < bgN || ovB) { this.place(cam, S, bgW, bgH, jx, jy); R.view(0, bgW, bgH, glB, 0, 1, nBg === 0, ovB, 1 / bgN, cam); nBg++; }
-      if (fg) { const oc = S.occ || (S.occ == null && stage.hasOcc) ? bit(L.OCC) | (S.occ === 'all' ? bit(L.SET) : 0) : 0; this.place(cam, S, W, H, jx, jy); R.view(1, W, H, glF, oc, 0, j === 0, ovF, 1 / N, cam); }
+      if (fg) { const oc = bit(L.MID) | (S.occ || (S.occ == null && stage.hasOcc) ? bit(L.OCC) | (S.occ === 'all' ? bit(L.SET) : 0) : 0); this.place(cam, S, W, H, jx, jy); R.view(1, W, H, glF, oc, 0, j === 0, ovF, 1 / N, cam); }
       if (near) { this.place(cam, S, W / 2, H / 2, jx, jy); R.view(2, W / 2, H / 2, bit(L.NEAR), 0, 0, j === 0, ovN, 1 / N, cam); }
       if (lastJ) { if (ovB) deps.push([0, W / 2, H / 2]); if (ovF) deps.push([1, W / 2, H / 2]); if (ovN) deps.push([2, W / 2, H / 2]); for (const [q] of deps) R.cmd.begin(17).u(q, W / 2, H / 2).end(); if (!deps.length) { if (video) this.words(stage, t); this.lensFast(S, t, fg, near, video ? 8 : 4); } } this.tPose += performance.now() - tp; job = R.flush();
     }
