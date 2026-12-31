@@ -26,7 +26,7 @@ const SAYO = { tshirt: 'a t-shirt', polo: 'a polo shirt', gym: 'gym clothes', ov
 const sox = t => { if (t.shoes && t.shoes !== 'socks') t.shoes0 = t.shoes; t.shoes = 'socks'; };
 /** in words */
 const worn = t => { const id = wearOf(t).map(w => w.n).join(), o = OUTFITS.find(o => o[t.sex]?.map(p => p[0]).join() === id), n = (o || (t.wear ? null : OUTFITS[t.outfit]))?.n?.[0]; return t.player && /baggy/.test(id) ? 'a t-shirt, baggy jeans' : !n ? 'everyday clothes' : SAYO[n] || (/[^s]s$/.test(n) ? n : 'a ' + n); };
-const ON = { '': 'no shoes', socks: 'socks', flats: 'flats', ankleboots: 'ankle boots', sneakers: 'sneakers', hightops: 'high tops', runners: 'running shoes', dress: 'dress shoes', asics: 'black ASICS' };
+const ON = { '': 'no shoes', socks: 'socks', flats: 'flats', ankleboots: 'ankle boots', sneakers: 'sneakers', hightops: 'high tops', runners: 'running shoes', court: 'ZOOP sneakers', wobl: 'WOBL running shoes', blorp: 'BLORP skate shoes', bonk: 'BONK sneakers', dress: 'dress shoes', asics: 'black ASICS' };
 export const FEET = [
   // ---- questions
   [X(`(?:what|what's|whats|tell me|how big|which)(?: is| are)?(?: the)? ?(?:size )?(?:is |are )?${OWN} (?:shoe size|foot size|feet size|feet|foot|shoes?)(?: size)?(?: is| are)?`), function (m, s) { if (!/size|big/.test(s)) return false; const n = whom(this, m[1])[0]; if (!n?.t?.sex || n.t.cr || !n.t.foot) return false; this.G.say(`Size ${n.t.foot}.`); return true; }],
