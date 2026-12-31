@@ -4,6 +4,7 @@ import { b, c, s, t, l, ex, KIT } from './lib.js';
 import { LOOKS, FACE, sign, def, say, fill, AR, SE } from './streets.js';
 import { pane } from './homes.js';
 import { LAND } from './elm_land.js';
+import { stand } from './lots.js';
 const { W, ring } = KIT, A = n => [...Array(Math.max(0, n | 0)).keys()], S2 = [-1, 1], PI = Math.PI, NAME = '81 Oak Street';
 /** the open bay: middle, width, height of the straight part, floor */
 const U = 3.0, BW = 3.5, BH = 3.34, FL = .12, K = .92, R = BW / 2, Y = FL + BH, FH = 5.75, DX = 6.03;
@@ -73,6 +74,6 @@ const init = G => {
   if (base.ok !== undefined) return base.ok; const B = G.bld.list.find(q => q.look === NAME || q.addr === NAME || q.gate); base.ok = null; if (!B) return null; const Lt = G.bld.layout(B), w = Lt.W.find(q => q.front); if (!w) return null; g_ = G; let zc = 6.2; for (let z = 3.4; z < 9; z += .1) if (G.world.type(w.p[0] + w.t[0] * U + w.n[0] * z, w.p[1] + w.t[1] * U + w.n[1] * z) === 1) { zc = z; break; }
   Object.assign(base, { B, x: w.p[0], z: w.p[1], tx: w.t[0], tz: w.t[1], nx: w.n[0], nz: w.n[1], L: w.w, zc, y: G.world.land(w.p[0], w.p[1]), ry: Math.atan2(-w.t[1], w.t[0]) }); base.fl = Lt.y0 + FL - base.y; const at = (x, z) => [w.p[0] + w.t[0] * x + w.n[0] * z, w.p[1] + w.t[1] * x + w.n[1] * z], I = G.items;
   for (const e of [...I.all.values()]) { if (e.kind !== 'car' || e.made) continue; const dx = e.x - w.p[0], dz = e.z - w.p[1], u = dx * w.t[0] + dz * w.t[1], v = dx * w.n[0] + dz * w.n[1]; if (u > -3.4 && u < w.w + 3.4 && v > 1 && v < zc + 7) I.remove(e); } // nobody parks in front of the doors
-  const [x, z] = at(U, -6.05); I.add('engine', { id: 'fe306', x, z, y: Lt.y0 + FL, ry: Math.atan2(-w.n[1], w.n[0]), rx: 0, rz: 0, color: '#b5121b' }); return base.ok = { x: base.x, z: base.z, ry: base.ry };
+  const [x, z] = at(U, -6.05); if (!G.edit?.base?.fe306?.gone) I.add('engine', { id: 'fe306', x, z, y: Lt.y0 + FL, ry: Math.atan2(-w.n[1], w.n[0]), rx: 0, rz: 0, color: '#b5121b' }); stand(G); return base.ok = { x: base.x, z: base.z, ry: base.ry };
 };
 LAND.push({ type: '~firehouse drive', init }, { type: '~keep clear', init });
