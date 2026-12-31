@@ -16,7 +16,7 @@ with open(f'{R}/output/{NAME}.srt', 'w') as f:
         parts = textwrap.wrap(f"{WHO.get(who, who.title())}: {x}", 84); e = min(b + 0.35, L[i + 1][0] - 0.02 if i + 1 < len(L) and L[i + 1][0] > b - 0.3 else b + 0.35); tot = sum(map(len, parts)); p = a
         for q in parts:
             d = (max(e, a + 0.5) - a) * len(q) / tot; n += 1; f.write(f'{n}\n{tc(p)} --> {tc(p + d)}\n' + '\n'.join(textwrap.wrap(q, 42)) + '\n\n'); p += d
-CH = [('ruin', 'How did it get this bad?'), ('bye', 'Goodbye, Blip!'), ('brief', 'Santa got took'), ('zerog', 'Fight 1: Santa in space'), ('prisma', 'Prisma'), ('frame', 'It was not Aaron!'), ('boo', 'The city says boo'), ('split', 'Somebody has to stay'), ('voyage', 'To another planet'), ('behemoth', 'Fight 2: the Behemoth'), ('call', 'A mysterious call'), ('grab', 'Greg gets thrown into space'), ('bombs', 'The city in danger'), ('alone', 'Fight 3: Aaron alone'), ('rescue', 'Breaking out'), ('last1', 'The final battle'), ('last3', 'One minute to midnight'), ('newyear', 'A new year'), ('party', 'The party'), ('credits', 'Credits'), ('mask', 'Wait... what is that?')]
+CH = [('ruin', 'How did it get this bad?'), ('bye', 'Goodbye, Blip!'), ('brief', 'Santa got took'), ('zerog', 'Fight 1: Santa in space'), ('prisma', 'Prisma'), ('frame', 'It was not Aaron!'), ('boo', 'The city says boo'), ('split', 'Somebody has to stay'), ('voyage', 'To another planet'), ('behemoth', 'Fight 2: the Behemoth'), ('call', 'A mysterious call'), ('grab', 'Greg gets thrown into space'), ('bombs', 'The city in danger'), ('alone', 'Fight 3: Aaron alone'), ('rescue', 'Breaking out'), ('last1', 'The final battle'), ('last3', 'One minute to midnight'), ('newyear', 'A new year'), ('party', 'The party'), ('credits', 'Credits'), ('wish', 'Happy New Year 2027! 🎆'), ('mask', 'Wait... what is that?')]
 songs = 'songs2.txt'; p = f'{R}/build/film/{songs}'; SONGS = open(p).read().strip() if os.path.exists(p) else 'All music was written for this movie.'
 D = f"""TITLE:
 BATTLE WARS: Soul Stealer's Annihilation | Animated Superhero Movie ⚡💜
@@ -53,3 +53,5 @@ TAGS:
 battle wars, battle wars movie, soul stealer, soul stealers annihilation, animated movie, superhero movie, superhero animation, 3d animation, kids animation, animated short film, santa, new years eve, original series
 """
 open(f'{R}/output/{NAME}_YouTube_Description.txt', 'w').write(D); print(n, 'subtitles, film length', mm(t / 24))
+# the spare copy has only my own music
+OWN = D.replace(SONGS, 'All music was written for this movie.'); open(f'{R}/output/{NAME}_own_music_YouTube_Description.txt', 'w').write(OWN)
