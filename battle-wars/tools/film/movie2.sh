@@ -8,5 +8,5 @@ if [ $DO != join ]; then
   (cd tools/film/sound; $M music 0 3 & $M music 1 3 & $M music 2 3 & wait); say music ready; (cd tools/film/sound; $M film $V); say sound track ready
 fi
 [ $DO = sound ] && exit
-for s in $A credits2_$V $Z; do echo "file '$PWD/$E/$s.mp4'"; done > $E/list.txt; for f in $(cut -d"'" -f2 $E/list.txt); do while [ ! -f $f ]; do sleep 5; done; done
+for s in $A endroll1 endroll2$V endroll3 $Z; do echo "file '$PWD/$E/$s.mp4'"; done > $E/list.txt; for f in $(cut -d"'" -f2 $E/list.txt); do while [ ! -f $f ]; do sleep 5; done; done
 o=${O:-output/Battle_Wars_Soul_Stealers_Annihilation.mp4}; ffmpeg -loglevel error -y -f concat -safe 0 -i $E/list.txt -i build/film/mix/film2_$V.wav -map 0:v -map 1:a -c:v copy -tag:v hvc1 -c:a aac -b:a ${AB:-160k} -movflags +faststart "$o"; say "MOVIE 2 READY $o $(stat -c %s "$o") bytes (limit 419430400) $(ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration -of csv=p=0 "$o" | paste -sd' ')"
