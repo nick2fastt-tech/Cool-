@@ -24,6 +24,7 @@ import * as W from './words.js';
 import { SKY } from './events.js';
 import { SIZES } from './sizes.js';
 import { AVATAR } from './avatar.js';
+import { NET } from './net.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R(), pick = l => l[R() * l.length | 0];
 // ------------------------------------------------------------------ every noun
 const N = new Map(), put = (k, v) => k.split(',').forEach(q => N.set(q, v));
@@ -82,7 +83,7 @@ export class T10 {
   beam(x, z, ry) { const G = this.G, P = G.player; if (P.bus) G.buses.off(true); if (P.car || P.rail) { P.hop = true; P.leave(); P.hop = false; } if (P.seat) P.stand(); const I = G.rooms?.I; if (I) { G.rooms.kick(I); G.rooms.enter(null); } this.fxOn(P, 1); P.p.set(x, G.phys.ground(x, z) + .05, z); P.v.set(0, 0, 0); P.head = null; P.cd = undefined; if (ry !== undefined) { P.face = ry; P.cy = Math.PI - ry; } this.fxOn(P, 1); G.audio?.whoosh(); return true; }
   /** a question is answered out loud and never builds anything. null = not a question */
   ask(s) {
-    if (this.world(s.replace(/[?!.,]+$/, '').trim(), false, [AVATAR])) return true;
+    if (this.world(s.replace(/[?!.,]+$/, '').trim(), false, [AVATAR, NET])) return true;
     { const r = this.raw, w = talk(this, r); if (w) { this.G.say(w); return true; } if (window.claude?.use && chatty(r) && !this.quiet && !this.world(s, true)) { chat(this, r).then(x => { if (x) this.G.say(x); else this.G.say("I'm listening. Tell me more."); }); return true; } }
     const t = s.replace(/[?!.,]+$/, '').replace(/\b(what|where|who|how|when)(?:'?s| is)\b/g, '$1 is').replace(/^(hey|so|and|ok|okay|yo) /, '').trim();
     if (!/^(how(?! about)|what(?! about| if)|who|whose|when|where|why|which|is|are|am i|do (you|i|we|they|people|animals)|does|did|was|were|will (it|there|you be|i)|should|have you|tell me (a|an|about|something|the|how|what|why|who|where|when)|say something|good ?(morning|night|evening|afternoon|bye)|bye|see you|help$)\b/.test(t) || /^where is my /.test(t) && 0) return null;
@@ -111,7 +112,7 @@ export class T10 {
   wearing(s) { return /\b(wear|dress|clothes|outfit|hoodie|shirt|pants|jeans|shorts|suit|shoes|sneakers|sweater|jacket|jersey|joggers|boots|polo|tank)\b/.test(s); }
   one(s) { this.s = s; if (this.world(s)) return true; return this.act(s); }
   // ------------------------------------------------------------------ things about the whole world
-  world(s, test, all = [AVATAR, XMAS, BLOOD, POLICE, LIVE, DARK, FEET, POWER, NEW, RULES]) {
+  world(s, test, all = [AVATAR, NET, XMAS, BLOOD, POLICE, LIVE, DARK, FEET, POWER, NEW, RULES]) {
     const G = this.G, E = G.edit, V = G.events, P = G.player; for (const L of all) for (const [re, f] of L) { if (test && (L === POWER || L === FEET) && wide(re)) continue; const m = s.match(re); if (m) { if (test) return true; const r = f.call(this, m, s, G, E, V, P); if (r !== false) return true; } } return false;
   }
   gunMod(t) { return gunMod(this, t); }
