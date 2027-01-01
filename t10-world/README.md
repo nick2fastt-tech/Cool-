@@ -8,6 +8,7 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Every building opens: apartments with furniture and neighbours who take their shoes and socks off at home, stairs and lifts, shops with goods.
 - Five city buses on four routes that stop, open their doors and take you along. After ten to twelve stops the driver walks to a bathroom and comes back.
 - Falls, crashes, explosions and blood come from one physics engine: people go limp with joints that bend only as far as real ones, they can be dragged by an arm, things tumble and stack. Blood flies in drops, splashes, runs down walls and hills, spreads in pools, dries, and sticks to shoes.
+- Every wound looks like what made it: a small hole where a bullet goes in and a torn star where it comes out, long scratches, bites with teeth marks and flesh hanging in strips, cuts that drip, bruises. They sit on skin and cloth and stay there.
 - Arms, legs, heads and eyes can come off, wounds bleed and spurt with the heartbeat exactly where they are, and there are 21 ways to die.
 - Run near a zombie and it comes after you: it leaps, catches an arm, pulls you back and eats the arm. Hit it, pull away, jump or shoot to get free. With five or more, two hold and eat the arms, two go for the legs, and one opens the stomach from behind. People on the street get the same.
 - The dead look dead: pale dry skin with real vein branches under it, cracked pale lips, single brown teeth, sunken cloudy eyes. They have weight: they bump, stumble, topple and beat against doors.
@@ -17,7 +18,8 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - 21 creatures: aliens, bigfoot, yeti, werewolf, mothman, trolls and more. They fight back, get hurt and never turn.
 - 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
 - An avatar editor: say `T10 avatar editor` and pick clothes, colors, shoes, height, skin color and a name in a grey studio. T10 says how it looks.
-- Play together: say `T10 I wanna join a server` and you stand next to somebody who is playing right now. Players cannot hurt each other. There is no chat and no account; say `T10 nobody can join me` to switch it off.
+- A picture like from a camera: light that glows, sun rays, soft shadows, and windows, cars and wet streets that mirror the real street around them. It gets as sharp as the phone can take at 60 pictures a second, up to 2560 pixels wide.
+- Play together: say `T10 I wanna join a server` and you stand next to somebody who is playing right now. Everybody sees live what the others make, change and do. Up to five players are in one world; the sixth lands in the next one. Players cannot hurt each other. There is no chat and no account; say `T10 nobody can join me` to switch it off.
 - More than a thousand T10 commands: [COMMANDS.md](COMMANDS.md).
 - Make, change, copy, move and remove anything. Progress saves by itself.
 
@@ -60,9 +62,9 @@ Sentences the game does not know by itself are handed to Claude when the page is
 ## Files
 
 - `index.html`, `js/` – the game (three.js, no build step)
-  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js`, clothes that move `cloth.js` (made by `tools/wear.py`, then `tools/lining.py`), feet and shoes `feet.js`, `barefoot.js`, `relax.js` (made by `tools/feet.py`) · wounds, sickness and creatures: `gore.js`, `undead.js`, `grab.js` (an arm caught, a whole crowd), `fever.js` (from the first chill to the last breath), `dead.js` (what the dead look like, veins made by `tools/make_veins.py`), `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js`, `weight.js` (pushes, blows, bumps) · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
-  - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`, `breaks.js` (the driver's break), `tires.js`
-  - you and others: `avatar.js` (the editor), `net.js` (playing together: public MQTT relays, or the meeting room of a Claude artifact)
+  - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js`, clothes that move `cloth.js` (made by `tools/wear.py`, then `tools/lining.py`), feet and shoes `feet.js`, `barefoot.js`, `relax.js` (made by `tools/feet.py`) · wounds, sickness and creatures: `gore.js`, `undead.js`, `grab.js` (an arm caught, a whole crowd), `fever.js` (from the first chill to the last breath), `dead.js` (what the dead look like, veins made by `tools/make_veins.py`), `wake.js`, `dark.js` (made by `tools/build_creatures.py`), `wounds.js` (holes, scratches, bites on skin and cloth) · physics: `phys.js`, `rigid.js`, `solids.js`, `weight.js` (pushes, blows, bumps) · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
+  - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`, `breaks.js` (the driver's break), `tires.js`, `carface.js` (lamps, grilles, plates) · the picture: `lite.js`, `shade.js`, `lens.js` (glow, film colors, sharpness), `mirror.js` (reflections), `pace.js` (always on time)
+  - you and others: `avatar.js` (the editor), `share.js` (what the others made), `net.js` (playing together: public MQTT relays, or the meeting room of a Claude artifact)
   - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js` · Christmas: `xmas.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts
