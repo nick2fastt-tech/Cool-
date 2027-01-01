@@ -16,6 +16,8 @@ An open world that does whatever you say. Say or type **T10** followed by anythi
 - Police on the street with vest, belt, pistol and taser: they shoot the dead and use the taser on people who fight.
 - 21 creatures: aliens, bigfoot, yeti, werewolf, mothman, trolls and more. They fight back, get hurt and never turn.
 - 69 guns, from a pistol to a snowball gun, and food, tools and furniture you can use with your hands.
+- An avatar editor: say `T10 avatar editor` and pick clothes, colors, shoes, height, skin color and a name in a grey studio. T10 says how it looks.
+- Play together: say `T10 I wanna join a server` and you stand next to somebody who is playing right now. Players cannot hurt each other. There is no chat and no account; say `T10 nobody can join me` to switch it off.
 - More than a thousand T10 commands: [COMMANDS.md](COMMANDS.md).
 - Make, change, copy, move and remove anything. Progress saves by itself.
 
@@ -60,6 +62,7 @@ Sentences the game does not know by itself are handed to Claude when the page is
 - `index.html`, `js/` – the game (three.js, no build step)
   - people: `humans.js`, `folk.js`, `npcs.js`, `ragdoll.js`, `poses.js`, clothes that move `cloth.js` (made by `tools/wear.py`, then `tools/lining.py`), feet and shoes `feet.js`, `barefoot.js`, `relax.js` (made by `tools/feet.py`) · wounds, sickness and creatures: `gore.js`, `undead.js`, `grab.js` (an arm caught, a whole crowd), `fever.js` (from the first chill to the last breath), `dead.js` (what the dead look like, veins made by `tools/make_veins.py`), `wake.js`, `dark.js` (made by `tools/build_creatures.py`) · physics: `phys.js`, `rigid.js`, `solids.js`, `weight.js` (pushes, blows, bumps) · guns and hands: `arms.js`, `armory.js`, `guns.js`, `hands.js`
   - buildings: `buildings.js`, `near.js`, `streets.js`, `plan.js`, `rooms.js`, `roommesh.js`, `home.js` · cars and buses: `traffic.js`, `bus.js`, `breaks.js` (the driver's break), `tires.js`
+  - you and others: `avatar.js` (the editor), `net.js` (playing together: public MQTT relays, or the meeting room of a Claude artifact)
   - T10: `words.js`, `t10.js`, `talk.js` (small talk, answered out loud), `edit.js`, `power.js`, `power2.js`, `scenes.js` · things it can make: `lib.js`, `lib2.js`, `lib3.js`, `more.js` · music: `tunes.js` · Christmas: `xmas.js`
 - `assets/` – models, people, map and textures made by the scripts in `tools/`
 - `tools/` – Blender (`bpy`), map and texture scripts

@@ -27,7 +27,8 @@ export const DYE = { baggy: [11, .021], jeans: [11, .031], hoodie: [11, .125], s
 /** what the cloth shader gets: a pattern, or a real dye when somebody picked that color (d) */
 export const dyed = (n, fx, d) => d && DYE[n] && !(fx && (fx[0] || fx[1])) ? [DYE[n][0], 0, DYE[n][1], fx?.[3] || 0] : fx;
 /** marks a piece of clothing: its color was picked, so it has to look exactly like that */
-export const dye = w => { if (w) { if (w.c && !/^#fff(fff)?$/i.test(w.c)) w.d = 1; else delete w.d; } return w; };
+const denim = c => { const v = parseInt(c.slice(1), 16), r = v >> 16, g = v >> 8 & 255, b = v & 255; return c.length === 7 && b > r * 1.5 && b > g * 1.15 && b > 60; };
+export const dye = w => { if (w) { if ((w.n === 'jeans' || w.n === 'denim') && w.c && denim(w.c)) w.c = '#ffffff'; /* blue jeans are blue by themselves */ if (w.c && !/^#fff(fff)?$/i.test(w.c)) w.d = 1; else delete w.d; } return w; };
 const DYES = `vec3 dye_(vec3 t,vec3 c,float k,float m){ float l=dot(t,vec3(.3,.59,.11)),g=clamp(l/m,0.,2.4),b=t.b/(t.r+t.g+t.b+.0008); vec3 o=c*mix(.16,1.,min(g,1.))+c*max(g-1.,0.)*.45; if(k>13.5) return mix(o,t,smoothstep(.24,.42,l)); if(k>12.5) return mix(t,o,max(smoothstep(.37,.43,b),1.-smoothstep(.006,.02,l))); if(k>11.5) return mix(o,t,smoothstep(.352,.392,b)*smoothstep(.01,.03,l)); return o; }
 `;
 /** patterns 6 plaid, 7 flowers, 8 dots, 9 thin stripes, 10 tweed. p: place on the body in metres */
