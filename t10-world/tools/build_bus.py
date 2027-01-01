@@ -1,20 +1,23 @@
 """The city bus: a shell with real door and window openings, everything inside, see-through glass, and light versions for far away.
-usage: build_bus.py <assets/cars>   (replaces 'bus' in cars.json / cars.bin and draws bus.webp)"""
+usage: build_bus.py <assets/cars> [pictures]   (only the pictures, or also replaces 'bus' in cars.json / cars.bin and draws bus.webp)"""
 import sys, json, math, os
-import numpy as np, bpy
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import numpy as np
+from bigpaint import Image, ImageDraw, ImageFont
+ONLY = sys.argv[2:3] == ['pictures']
+if not ONLY:
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
 OUT = sys.argv[1]; J = json.load(open(f'{OUT}/cars.json')); OLD = open(f'{OUT}/cars.bin', 'rb').read()
 L, W, H, R = 12.0, 2.55, 3.08, .48; X0, X1, ZW = -6.0, 6.0, W / 2; FL, FR, INZ, CEIL = .36, .70, 1.215, 2.72; WF, WR = 3.35, -2.95
 FD, RD = (4.50, 5.70), (-.55, .85); DT = 2.42; WB, WT = 1.22, 2.42
 WINR = [(2.75, 4.30), (1.02, 2.58), (-2.35, -.75), (-3.95, -2.50), (-5.40, -4.10)]; WINL = [(4.55, 5.55), (2.75, 4.30), (1.15, 2.60), (-.45, 1.0), (-2.05, -.60), (-3.62, -2.20), (-5.28, -3.77)]
-# ------------------------------------------------------------ picture: 1024 x 1024, alpha 255 = takes the paint colour
+# ------------------------------------------------------------ picture: laid out as 1024 x 1024, saved as 2048 x 2048, alpha 255 = takes the paint colour
 S = 1024; im = Image.new('RGBA', (S, S), (250, 250, 250, 255)); d = ImageDraw.Draw(im); k = S / L; hp = 269
 BLUE, SKY, YEL, INK, RED = (17, 50, 122, 0), (64, 158, 226, 0), (246, 184, 28, 0), (15, 17, 19, 0), (206, 12, 10, 0); F = '/usr/share/fonts/truetype/'
 def font(px, it=False):
     for n in (['liberation/LiberationSans-BoldItalic.ttf', 'dejavu/DejaVuSans-BoldOblique.ttf'] if it else []) + ['liberation/LiberationSans-Bold.ttf', 'dejavu/DejaVuSans-Bold.ttf']:
-        if os.path.exists(F + n): return ImageFont.truetype(F + n, int(px))
+        if os.path.exists(F + n): return ImageFont.truetype(F + n, px)
     return ImageFont.load_default()
 def side(y0, right):
     q = lambda x, y: ((.5 + (x if right else -x) / L) * S, y0 + (1 - y / 3.15) * hp); im.paste((250, 250, 250, 255), (0, y0, S, y0 + hp)); clip = Image.new('RGBA', (S, hp), (0, 0, 0, 0)); g = ImageDraw.Draw(clip); p = lambda x, y: (q(x, y)[0], q(x, y)[1] - y0)
@@ -36,14 +39,17 @@ def face(reg, fn):
     x0, y0, w, h = reg; b = Image.new('RGBA', (w, h), (250, 250, 250, 255)); g = ImageDraw.Draw(b); p = lambda z, y: ((.5 + z / W) * w, (1 - y / 3.15) * h)                    # z: to the right as you look at it
     def rect(z0, a, z1, c, col, r=3): u, v = p(z0, c); s, t = p(z1, a); g.rounded_rectangle((u, v, s, t), r, fill=col)
     fn(g, p, rect); im.paste(b, (x0, y0))
+def lens(g, p, z, y):
+    for r, c in ((.088, (62, 65, 70)), (.080, (176, 180, 186)), (.071, (96, 100, 106)), (.064, (206, 210, 214)), (.046, (246, 248, 246)), (.020, (255, 255, 252))): u, v = p(z, y); a = r / W * FX[2]; b = r / 3.15 * FX[3]; g.ellipse((u - a, v - b, u + a, v + b), fill=c + (0,))
+def lamp(rect, a, y, b, t, c): rect(a, y, b, t, tuple(int(v * .42) for v in c[:3]) + (0,), 3); rect(a + .012, y + .014, b - .012, t - .014, c, 2); [rect(a + .03, h, b - .03, h + .012, tuple(min(255, int(v * 1.12 + 14)) for v in c[:3]) + (0,), 0) for h in np.arange(y + .035, t - .03, .034)]
 def front(g, p, rect):
     rect(-1.3, 0, 1.3, .60, BLUE, 0); rect(-1.3, .60, 1.3, .67, YEL, 0); rect(-1.17, .98, 1.17, 2.93, INK, 12); rect(-1.0, 2.53, 1.0, 2.84, (8, 8, 8, 0), 3); rect(-.62, .22, .62, .50, (22, 24, 27, 0), 4)
-    for s in (-1, 1): rect(min(s * 1.17, s * .74), .66, max(s * 1.17, s * .74), .88, (20, 22, 25, 0), 5); rect(min(s * 1.12, s * .97), .69, max(s * 1.12, s * .97), .85, (250, 250, 246, 0), 7); rect(min(s * .93, s * .79), .69, max(s * .93, s * .79), .85, (250, 250, 246, 0), 7); rect(min(s * 1.2, s * 1.06), .52, max(s * 1.2, s * 1.06), .60, (232, 130, 20, 0), 2)
+    for s in (-1, 1): rect(min(s * 1.17, s * .74), .66, max(s * 1.17, s * .74), .88, (20, 22, 25, 0), 5); [lens(g, p, s * z, .77) for z in (1.045, .86)]; rect(min(s * 1.2, s * 1.06), .52, max(s * 1.2, s * 1.06), .60, (232, 130, 20, 0), 2)
     u, v = p(0, .80); g.text((u, v), 'T10 LINE', font=font(17, True), fill=BLUE, anchor='mm')
 def rear(g, p, rect):
     rect(-1.3, 0, 1.3, .95, BLUE, 0); rect(-1.3, .95, 1.3, 1.02, YEL, 0); rect(-.86, .42, .86, .88, (20, 22, 24, 0), 3); [rect(-.80, y, .80, y + .03, (52, 56, 60, 0), 0) for y in np.arange(.48, .86, .075)]; rect(-1.0, 1.34, 1.0, 2.24, (238, 239, 240, 255), 4); g.line([p(-1, 1.34), p(1, 1.34)], fill=(150, 152, 155, 0)); rect(-.95, 2.36, .95, 2.86, SKY, 6)
     u, v = p(0, 2.675); g.text((u, v), 'T10 LINE', font=font(27, True), fill=(250, 250, 250, 0), anchor='mm'); u, v = p(0, 1.80); g.text((u, v), 'YONKERS', font=font(21), fill=BLUE, anchor='mm'); u, v = p(0, 1.52); g.text((u, v), 'RIDE WITH US', font=font(12), fill=BLUE, anchor='mm'); rect(-.18, .24, .18, .38, (236, 236, 230, 0), 1); u, v = p(0, .31); g.text((u, v), 'T10-B', font=font(9), fill=BLUE, anchor='mm')
-    for s in (-1, 1): [rect(min(s * 1.2, s * 1.04), a, max(s * 1.2, s * 1.04), a + .20, c, 3) for a, c in ((1.10, RED), (1.34, (232, 130, 20, 0)), (1.58, RED))]; rect(min(s * 1.2, s * 1.0), 2.60, max(s * 1.2, s * 1.0), 2.72, RED, 2)
+    for s in (-1, 1): [lamp(rect, min(s * 1.2, s * 1.04), a, max(s * 1.2, s * 1.04), a + .20, c) for a, c in ((1.10, RED), (1.34, (232, 130, 20, 0)), (1.58, RED))]; rect(min(s * 1.2, s * 1.0), 2.60, max(s * 1.2, s * 1.0), 2.72, RED, 2)
 face(FX, front); face(RX, rear)
 PAL = dict(wall=(203, 206, 208), wall2=(176, 181, 186), ceil=(228, 230, 231), floor=(58, 61, 66), floor2=(74, 77, 82), yel=(246, 184, 28), steel=(176, 180, 184), black=(19, 20, 22), dash=(33, 35, 38), seat=(24, 62, 138), seat2=(18, 44, 104), shell=(148, 154, 160), light=(255, 252, 240), red=(196, 24, 18), blue=(17, 50, 122), green=(24, 150, 70), white=(240, 241, 242), grey=(118, 122, 127), box=(66, 92, 134), screen=(60, 170, 220), rub=(12, 12, 13), tan=(150, 118, 82)); CELL = {}
 for i, (n, c) in enumerate(PAL.items()): x, y = 440 + (i % 20) * 28, CY + i // 20 * 28; d.rectangle((x, y, x + 27, y + 27), fill=c + (0,)); CELL[n] = ((x + 14) / S, (y + 14) / S)
@@ -72,12 +78,13 @@ def yellow():
         u, v = q(1.9, 2.72); g.text((u, v), 'YONKERS SCHOOLS', font=font(17), fill=INK2, anchor='mm'); u, v = q(-3.6, 2.72); g.text((u, v), '27', font=font(17), fill=INK2, anchor='mm'); rect(-5.72, .92, -5.52, 1.02, RED, 1)
     def fr(g, p, rect):
         rect(-1.17, .98, 1.17, 2.42, INK2, 12); rect(-1.3, .20, 1.3, .58, INK2, 0); rect(-1.0, 2.53, 1.0, 2.84, (246, 184, 28, 0), 3); u, v = p(0, 2.69); g.text((u, v), 'SCHOOL BUS', font=font(25), fill=INK2, anchor='mm')
-        for s in (-1, 1): rect(min(s * 1.17, s * .80), .66, max(s * 1.17, s * .80), .88, INK2, 5); rect(min(s * 1.12, s * .88), .69, max(s * 1.12, s * .88), .85, (250, 250, 246, 0), 7); rect(min(s * 1.2, s * 1.06), 2.86, max(s * 1.2, s * 1.06), 2.98, (232, 130, 20, 0), 2)
+        for s in (-1, 1): rect(min(s * 1.17, s * .80), .66, max(s * 1.17, s * .80), .88, INK2, 5); lens(g, p, s * 1.0, .77); rect(min(s * 1.2, s * 1.06), 2.86, max(s * 1.2, s * 1.06), 2.98, (232, 130, 20, 0), 2)
     def rr(g, p, rect):
         rect(-1.3, .20, 1.3, .58, INK2, 0); [rect(-1.3, y, 1.3, y + .06, INK2, 0) for y in (.80, 1.08)]; rect(-.95, 1.30, .95, 2.24, INK2, 6); rect(-.88, 1.36, .88, 2.18, (38, 46, 52, 0), 4); u, v = p(0, 2.62); g.text((u, v), 'SCHOOL BUS', font=font(27), fill=INK2, anchor='mm')
-        for s in (-1, 1): [rect(min(s * 1.2, s * 1.04), a, max(s * 1.2, s * 1.04), a + .18, c, 3) for a, c in ((.88, RED), (1.20, (232, 130, 20, 0)))]; rect(min(s * 1.2, s * 1.0), 2.80, max(s * 1.2, s * 1.0), 2.94, RED, 2)
+        for s in (-1, 1): [lamp(rect, min(s * 1.2, s * 1.04), a, max(s * 1.2, s * 1.04), a + .18, c) for a, c in ((.88, RED), (1.20, (232, 130, 20, 0)))]; rect(min(s * 1.2, s * 1.0), 2.80, max(s * 1.2, s * 1.0), 2.94, RED, 2)
     face(FX, fr); face(RX, rr); im.save(f'{OUT}/school.webp', quality=88, method=5, exact=True)
 yellow()
+if ONLY: sys.exit()
 # ------------------------------------------------------------ shapes. game axes: x forward, y up, z right
 T = []                                                                                 # corner lists: (p, n, uv, kind, door)
 def quad(ps, n, uv, mt=0, door=0, two=False):

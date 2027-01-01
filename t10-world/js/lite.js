@@ -45,11 +45,11 @@ function noise() {
    void main(){ vec2 p=vUv*64.; gl_FragColor=vec4(fb(p,0.),vn(p,64.,0.),fb(p,71.),1.); }`); blit(m, rt); m.dispose(); return rt.texture;
 }
 export function start(renderer) {
-  LITE.r = renderer; LITE.on = true; const c = () => ({ value: new THREE.Vector3() }), m = () => ({ value: new THREE.Matrix4() }); Object.assign(U, { uNz: { value: noise() }, uVP: m(), uSM0: m(), uSM1: m(), uSM2: m(), uS0: { value: null }, uS1: { value: null }, uS2: { value: null }, uSunK: { value: 0 }, uAO: { value: null }, uAOb: { value: new THREE.Vector4(0, 0, 0, 0) }, uRef: { value: null }, uGrd: c(), uAm0: c(), uAmX: c(), uAmY: c(), uAmZ: c(), uLn: { value: 0 }, uTc: { value: new THREE.Vector4(0, 0, 58, 63) } });
+  LITE.r = renderer; LITE.on = true; const c = () => ({ value: new THREE.Vector3() }), m = () => ({ value: new THREE.Matrix4() }); Object.assign(U, { uNz: { value: noise() }, uVP: m(), uSM0: m(), uSM1: m(), uSM2: m(), uS0: { value: null }, uS1: { value: null }, uS2: { value: null }, uSunK: { value: 0 }, uSq: { value: new THREE.Vector3(0, 2048, 1024) }, uAO: { value: null }, uAOb: { value: new THREE.Vector4(0, 0, 0, 0) }, uRef: { value: null }, uGrd: c(), uAm0: c(), uAmX: c(), uAmY: c(), uAmZ: c(), uLn: { value: 0 }, uTc: { value: new THREE.Vector4(0, 0, 58, 63) } });
 }
 // ------------------------------------------------------------------ the shader every surface shares
 export const HEAD = `
-uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason,uSunK; uniform int uLn; uniform sampler2D uNz,uLampMap,uAO,uRef; uniform highp sampler2DShadow uS0,uS1,uS2; uniform float uShw; uniform vec4 uLampBox,uAOb,uDL[4],uDC[4]; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol,uGrd,uAm0,uAmX,uAmY,uAmZ,uDD[4]; uniform vec2 uLampH;
+uniform float uTime,uWet,uSnow,uNight,uFogDen,uSeason,uSunK; uniform int uLn; uniform sampler2D uNz,uLampMap,uAO,uRef; uniform highp sampler2DShadow uS0,uS1,uS2; uniform float uShw; uniform vec3 uSq; uniform vec4 uLampBox,uAOb,uDL[4],uDC[4]; uniform vec3 uLampCol,uFogCol,uFogSun,uSunDir,uSunCol,uGrd,uAm0,uAmX,uAmY,uAmZ,uDD[4]; uniform vec2 uLampH;
 precision highp sampler2DArray;
 varying vec3 vW; varying vec3 vWN; varying vec3 vS0; varying vec3 vS1; varying vec3 vS2;
 #if defined(CUT_)||!defined(STATIC_)
@@ -64,7 +64,9 @@ struct RL_{ vec3 directDiffuse; }; RL_ reflectedLight; float gWet=0.,gSnow=0.,gP
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 #define fb(p) texture2D(uNz,(p)*.015625).r
 #define vn(p) texture2D(uNz,(p)*.015625).g
-float sun_(){ vec2 a=abs(vS0.xy-.5); float s=1.; if(max(a.x,a.y)<.494) s=texture(uS0,vS0+vec3(.00021,.00012,0.))*.5+texture(uS0,vS0-vec3(.00012,.00021,0.))*.5; else { a=abs(vS1.xy-.5); if(max(a.x,a.y)<.495) s=texture(uS1,vS1); } a=abs(vS2.xy-.5); if(max(a.x,a.y)<.49) s=min(s,texture(uS2,vS2)); return max(0.,1.-(1.-s)*uShw); }
+/* soft edge without steps: nine points of the map, read with four looks */
+float soft_(highp sampler2DShadow m,highp vec3 c,float sz){ highp vec2 u=c.xy*sz,b=floor(u+.5); vec2 s=u+.5-b; b-=.5; vec2 w0=3.-2.*s,w1=1.+2.*s,p0=(2.-s)/w0-1.,p1=s/w1+1.; float q=1./sz; return (w0.x*w0.y*texture(m,vec3((b+p0)*q,c.z))+w1.x*w0.y*texture(m,vec3((b+vec2(p1.x,p0.y))*q,c.z))+w0.x*w1.y*texture(m,vec3((b+vec2(p0.x,p1.y))*q,c.z))+w1.x*w1.y*texture(m,vec3((b+p1)*q,c.z)))*.0625; }
+float sun_(float ds){ vec2 a=abs(vS0.xy-.5); float s=1.; if(ds<uSq.x&&max(a.x,a.y)<.49){ s=soft_(uS0,vS0,uSq.y); a=abs(vS2.xy-.5); if(max(a.x,a.y)<.49) s=min(s,soft_(uS2,vS2,uSq.z)); return max(0.,1.-(1.-s)*uShw); } if(max(a.x,a.y)<.494) s=texture(uS0,vS0+vec3(.00021,.00012,0.))*.5+texture(uS0,vS0-vec3(.00012,.00021,0.))*.5; else { a=abs(vS1.xy-.5); if(max(a.x,a.y)<.495) s=texture(uS1,vS1); } a=abs(vS2.xy-.5); if(max(a.x,a.y)<.49) s=min(s,texture(uS2,vS2)); return max(0.,1.-(1.-s)*uShw); }
 #ifndef AOK
 #define AOK vec2(.17,0.)
 #endif
@@ -82,7 +84,7 @@ vec3 light_(vec3 dc,vec3 N,vec3 V,float dist,float ro,float me,vec3 em){
 #ifndef STATIC_
  if(vIn_>.98){ vec3 o=reflectedLight.directDiffuse+dc*(1.-me*.6)*uInC*(.84+.24*N.y)+em; if(uLn>0) o+=dc*(1.-me)*glow_(N); if(ro<.66||me>.1){ float f=1.-max(dot(N,V),0.); f*=f; f*=f; o+=mix(vec3(.04),dc,me)*uInC*(1.-ro)*(.7+.6*reflect(-V,N).y)+uInC*f*.12*(1.-ro); } return o; }
 #endif
- float nl=dot(N,uSunDir),sh=0.; if(nl>0.&&uSunK>.01) sh=sun_(); float ao=ao_(N); vec3 A=amb_(N)*ao,dd=dc*(1.-me);
+ float nl=dot(N,uSunDir),sh=0.; if(nl>0.&&uSunK>.01) sh=sun_(dist); float ao=ao_(N); vec3 A=amb_(N)*ao,dd=dc*(1.-me);
 #ifndef STATIC_
  sh*=1.-vIn_; A=mix(A,uInC*(.84+.24*N.y),vIn_); ao*=1.-vIn_*.8;
 #endif
