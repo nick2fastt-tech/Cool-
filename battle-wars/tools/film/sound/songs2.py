@@ -1,5 +1,5 @@
 """Two new songs for the names at the end of movie 2, both on the beat of the dancers.
-songs2.py two_end1|two_end2  ->  build/film/songs/<name>.wav"""
+songs2.py two_end1|two_end2|two_end3  ->  build/film/songs/<name>.wav"""
 from songs import *
 VA = 'C5:.5 E5:.5 G5:.5 E5:1 D5:.5 C5:1 D5:.5 F5:.5 A5:.5 F5:1 E5:.5 D5:1 E5:1 G5:.5 A5:1 G5:.5 E5:1 D5:3 r:1 C5:.5 E5:.5 G5:.5 E5:1 D5:.5 C5:1 F5:.5 A5:.5 C6:.5 A5:1 G5:.5 F5:1 E5:1 D5:.5 C5:1 D5:.5 B4:1 C5:3 r:1'; VAH = 'C:4 Dm7:4 C/E:2 Am7:2 G:4 C:4 F:4 C/G:2 G7:2 C:4'
 CH_ = 'G5:1.5 A5:.5 G5:1 E5:1 F5:1.5 G5:.5 F5:1 D5:1 E5:1.5 F5:.5 E5:1 C5:1 D5:2 G5:2 G5:1.5 A5:.5 C6:1 A5:1 G5:1.5 F5:.5 E5:1 D5:1 C5:1 E5:1 D5:1.5 C5:.5 C5:4'; CHH = 'C:4 Dm7:4 Am7:4 G:4 C:2 F:2 C/G:2 Am7:2 F:2 G7:2 C:4'
@@ -30,8 +30,14 @@ def two_end2(c):  # nobody has to be alone: one voice, then two, then everybody
     def hero(h, a, b): c.tr = -2; g = c.H(' '.join([MTH, MAH]), a, b); anthem(c, g, a, b, 0.6); c.mel('hn', ' '.join([MT, MA]), a, 86, oct=-1, t1=b, loop=True); c.pad('v1 v2 va vc', g, 54, 50, 74); c.roll('ti', 43, b - 4, b, 40, 104); c.tr = 0
     t = plan(c, [(16, WAH, lambda h, a, b: (c.osti('pn', h, '0 2 4 2 3 2 4 2', 0.5, 58, 52, 8, 1.4), c.mel('gl', 'G5:1 E5:1 C6:2 B5:1 G5:1 D5:2', a, 52, oct=0, loop=True, t1=b))), (32, WAH, verse(WA, 'cl', 0.1)), (32, WAH, verse(WA, 'sv', 0.5)), (32, WCH, big(WC, 0, 0.8)), (32, WAH, verse(WA, 'fl v1', 0.7)), (32, WCH, big(WC)), (32, MTH, hero), (32, WCH, big(WC, 2)), (32, WAH, big(WA, 2)), (32, HH, big(HM, 2)), (32, WCH, big(WC, 2, 1.1)), (32, WCH, big(WC, 2, 1.1))]); c.tr = 2; ending(c, n - 12); c.tr = 0
 
+def two_end3(c):  # the same song a little shorter and at the speed of the second dance of the new credits (82 beats a minute)
+    n = c.n; c.sw = 0.0
+    def verse(m, k, lv): return lambda h, a, b: (c.osti('pn', h, '0 2 4 2 3 2 4 2', 0.5, 58, 50 + 8 * lv, 8, 1.4), c.bass('fb', h, '1:2 5:1 8:1', 76, 29), anthem(c, h, a, b, lv) if lv > 0.4 else None, c.mel(k, m, a, 80, t1=b), c.pad('v1 v2 va vc', h, 42 + 14 * lv, 50, 74))
+    def big(m, up=0, k=1.0): return lambda h, a, b: (setattr(c, 'tr', up), anthem(c, h, a, b, k), tutti(c, m, h, a, b, 86), c.pad('ch ch oo', h, 68, 55, 77), c.bass('cb', h, '1:2 1:2', 66, 28), setattr(c, 'tr', 0))
+    def hero(h, a, b): c.tr = -2; g = c.H(' '.join([MTH, MAH]), a, b); anthem(c, g, a, b, 0.6); c.mel('hn', ' '.join([MT, MA]), a, 86, oct=-1, t1=b, loop=True); c.pad('v1 v2 va vc', g, 54, 50, 74); c.roll('ti', 43, b - 4, b, 40, 104); c.tr = 0
+    plan(c, [(28, WAH, lambda h, a, b: (c.osti('pn', h, '0 2 4 2 3 2 4 2', 0.5, 58, 52, 8, 1.4), c.mel('gl', 'G5:1 E5:1 C6:2 B5:1 G5:1 D5:2', a, 52, oct=0, loop=True, t1=b))), (32, WAH, verse(WA, 'cl', 0.1)), (32, WAH, verse(WA, 'sv', 0.5)), (32, WCH, big(WC, 0, 0.8)), (32, MTH, hero), (32, WCH, big(WC, 2)), (32, HH, big(HM, 2)), (32, WCH, big(WC, 2, 1.1))]); c.tr = 2; ending(c, n - 12); c.tr = 0
 
-SONG = {'two_end1': (316 * 60 / 88.0, 88.0, 4, 'room', 0.0), 'two_end2': (380 * 0.625, 96.0, 4, 'big', 0.0)}
+SONG = {'two_end1': (316 * 60 / 88.0, 88.0, 4, 'room', 0.0), 'two_end2': (380 * 0.625, 96.0, 4, 'big', 0.0), 'two_end3': (264 * 60 / 82.0, 82.0, 4, 'big', 0.0)}
 if __name__ == '__main__':
     nm = sys.argv[1]; D, bpm, m, hl, off = SONG[nm]; c = Cue(D, bpm, m, seed=78); globals()[nm](c); x = play(c, hall(hl), 5.0); x *= 10 ** ((-14.5 - lufs(x)) / 20); x = limit(x, 0.86).astype(np.float32); os.makedirs(OUTS, exist_ok=True); sf.write(f'{OUTS}/{nm}.wav', x, SR, subtype='FLOAT')
     p = blocks(x); e = -0.691 + 10 * np.log10(np.convolve(p, np.ones(40) / 40, 'valid')[::80] + 1e-9); print(f'{nm}: {len(x) / SR:.1f} s, {c.n} beats at {c.bpm:.1f}, {len(c.ev)} notes, {lufs(x):.1f} LUFS; every 8 s:', ' '.join(f'{v:.0f}' for v in e))

@@ -3,30 +3,34 @@ import os, json
 from mix import *
 
 SONGS = {'a': ['song_open', 'song_end1', 'song_end2'], 'b': ['own_open', 'own_end1', 'own_end2']}
-if M2: SONGS = {'a': [None, 'two_end1', 'two_end2'], 'b': [None, 'two_end1', 'two_end2']}
-# movie 2, version a: the songs that were sent for the opening, the title and the last battle (the files are only on the computer that makes the film)
+if M2: SONGS = {'a': [None, 'new3_end1', 'new3_end2'], 'b': [None, 'new3_end1', 'two_end3']}
+# movie 2: the songs that were sent for the opening and the last battle, and the one made for the title (the files are only on the computer that makes the film)
 #        file, scene, second in the scene, from, to, fade in, fade out, how it ends ('tape': stops like a tape, 'room': rings on in a hall)
-SENT = [('new2_open', 'ruin', 0.0, 26.53, 64.18, 0.7, 0.0, 'tape'),            # 60.33: the swell starts with Aaron's fist (33.80), the tape stops when the picture freezes (37.65)
-        ('new2_title', 'title2', 0.0, 2.89, 23.9, 0.03, 2.2, ''),              # 6.00: first chord at 3.11; 11.29: the chord on the slam (8.40)
-        ('new2_battle', 'last1', 0.24, 34.70, 50.7, 0.012, 1.4, ''),           # 49.02: the band stops with the blow (14.56)
+OPEN = [('new3_open', 'ruin', 1.64, 0.0, 15.80, 0.0, 0.06, ''),               # 5.47: the drums come in with the walk (7.11); on one beat grid from here to the end
+        ('new3_open', 'ruin', 17.43, 154.56, 165.57, 0.03, 0.04, ''),          # two lines of the chorus, over before the first word is spoken (28.50)
+        ('new3_open', 'ruin', 28.44, 10.78, 16.14, 0.02, 0.03, ''),            # only the drums while the two talk
+        ('new3_open', 'ruin', 33.78, 165.57, 169.44, 0.01, 0.0, 'tape')]       # 165.59: the guitars start with Aaron's fist (33.80), the tape stops when the picture freezes (37.65)
+TITLE = [('title27', 'title2', 0.0, 0.0, 19.6, 0.0, 1.2, '')]                  # made for 2027 (title27.py)
+BATTLE = [('new2_battle', 'last1', 0.24, 34.70, 50.7, 0.012, 1.4, ''),           # 49.02: the band stops with the blow (14.56)
         ('new2_battle', 'last1', 39.48, 0.0, 48.06, 0.0, 0.04, ''),            # 7.14: the whole band when the team charges (46.62)
         ('new2_battle', 'last1', 87.53, 63.56, 73.6, 0.02, 1.0, 'room'),       # 72.04: Greg falls out of the sky and hits the car (96.01)
         ('new2_battle', 'last1', 109.10, 73.88, 78.72, 0.02, 0.06, 'room'),    # 74.0: he attacks (109.22), and the car door ends it (113.93)
         ('new2_battle', 'last1', 115.29, 50.98, 61.9, 0.02, 0.4, 'room'),      # 51.94: again at 116.25
         ('new2_battle', 'last2', 26.20, 98.74, 115.3, 0.012, 0.6, ''),         # 113.45: stops with the car (40.91)
         ('new2_battle', 'last3', 46.29, 115.40, 159.4, 0.01, 1.0, '')]         # 119.19: the old spark (50.08); 157.53: the last hit is the punch (88.42)
-LEVEL = {'new2_open': -17.0, 'new2_title': -12.4, 'new2_battle': -15.2}
+SENT = {'a': OPEN + TITLE + BATTLE, 'b': TITLE + BATTLE}  # b: only songs that may be used freely when they are named
+LEVEL = {'new3_open': -16.0, 'title27': -12.6, 'new2_battle': -15.2}
 HUSH = [('ruin', 0, 'ruin', 37.7, 0, 0.02), ('title2', 0, 'bye', 2.4, 0.02, 1.6), ('last1', 0, 'last1', 16.05, 0, 0.1), ('last1', 39.2, 'last1', 126.25, 1.6, 0.05), ('last2', 26.1, 'last2', 42.66, 0.1, 0.05), ('last3', 46.2, 'last3', 89.5, 1.4, 0.02)]  # my own music is silent there
-def sent(M, off):
+def sent(M, off, ver):
     at = lambda id, t: int(round((off[id] / 24 + t) * SR))
     for a, ta, b, tb, fo, fi in HUSH:
+        if a == 'ruin' and ver == 'b': continue
         i, j = at(a, ta), at(b, tb); n = int(fo * SR); k = int(fi * SR); g = np.zeros(j - i + k, np.float32)
         if n: g[:n] = np.cos(np.linspace(0, np.pi / 2, n)) ** 2
         if k: g[-k:] = np.sin(np.linspace(0, np.pi / 2, k)) ** 2
         M[i:j + k] *= g[:, None]
-    for f, id, t, a, b, fi, fo, end in SENT:
-        x, _ = sf.read(f'{B}/songs/{f}.wav', dtype='float32'); y = x[int(a * SR):int(b * SR)].copy(); ref = x if f == 'new2_battle' else x[int(6 * SR):int(23 * SR)] if f == 'new2_title' else y; y *= np.float32(db(LEVEL[f] - lufs(ref)))
-        if f == 'new2_title': c = np.arange(len(y)) / SR + a; y *= db(np.interp(c, [5.86, 5.97], [11, 0])).astype(np.float32)[:, None]  # the count before the first chord is very soft in the song
+    for f, id, t, a, b, fi, fo, end in SENT[ver]:
+        x, _ = sf.read(f'{B}/songs/{f}.wav', dtype='float32'); y = x[int(a * SR):int(b * SR)].copy(); ref = x if f == 'new2_battle' else x[:int(17 * SR)] if f == 'title27' else x[int(154 * SR):int(170 * SR)]; y *= np.float32(db(LEVEL[f] - lufs(ref)))
         if fi: k = int(fi * SR); y[:k] *= np.sin(np.linspace(0, np.pi / 2, k))[:, None].astype(np.float32) ** 2
         if end == 'tape':
             d = 0.6; n = int(d * SR); u = np.arange(n) / SR; q = (u - u * u / (2 * d)) * SR; src = x[int(b * SR):int(b * SR) + n + 2] * np.float32(db(LEVEL[f] - lufs(ref))); i0 = q.astype(int); w = (q - i0)[:, None].astype(np.float32); z = src[i0] * (1 - w) + src[i0 + 1] * w; z *= np.linspace(1, 0, n)[:, None].astype(np.float32) ** 0.7; y = np.concatenate([y, z])
@@ -70,14 +74,14 @@ def build(ver):
         else: k = int(0.012 * SR); x[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32)
         if s['next'] != 'none': k = min(len(x) - n, int(1.6 * SR)); x = x[:n + k]; x[n:] *= np.linspace(1, 0, k)[:, None].astype(np.float32) ** 1.6
         add_long(M, x, s['a'])
-    if M2 and ver == 'a': sent(M, off)
+    if M2: sent(M, off, ver)
     # ---- songs: the opening one turns into the sleigh's radio, the last two run under the names
     radio = (0, 0)
     if not M2:
         x, _ = sf.read(songfile(ver, 0), dtype='float32'); L = int((off['sky'] / 24 + SONGIN) * SR); x = x[:L].copy(); x *= db(-14.6 - lufs(x)).astype(np.float32); a, b = off['sky'] * FR + int(4.6 * SR), off['sky'] * FR + int(6.9 * SR); r = bp(x.astype(np.float64).mean(1), 340, 3400, 2); r = np.tanh(r * 5) / 5; r = np.stack([r, r], 1); r = (r + conv(r, answer('hq')) * 0.2).astype(np.float32); e = np.clip((np.arange(L) - a) / (b - a), 0, 1); z = np.clip((L - np.arange(L)) / (4.5 * SR), 0, 1) ** 1.4
         q = np.cos(e * np.pi / 2)[:, None].astype(np.float32); w = (np.sin(e * np.pi / 2) * z)[:, None].astype(np.float32); add_long(X, x * q + r * w * np.float32(0.55), 0); radio = (a, off['sky'] * FR + int(SONGIN * SR)); del r, x
     cr = json.load(open(f'{B}/credits{N_}.json')) if os.path.exists(f'{B}/credits{N_}.json') else {'songs': [1.0, 198.0], 'dur': 388}
-    for i, t in enumerate(cr['songs']): x, _ = sf.read(songfile(ver, i + 1), dtype='float32'); x = x[:int((cr['dur'] - t + 1.0) * SR)].copy(); x *= db(-14.8 - lufs(x)).astype(np.float32); k = int(0.02 * SR); x[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32); add_long(X, x, off['credits'] * FR + int(t * SR))
+    for i, t in enumerate(cr['songs']): t += 0.115 if M2 and ver == 'b' and i else 0; x, _ = sf.read(songfile(ver, i + 1), dtype='float32'); x = x[:int((cr['dur'] - t + 1.0) * SR)].copy(); x *= db(-14.8 - lufs(x)).astype(np.float32); k = int(0.02 * SR); x[:k] *= np.linspace(0, 1, k)[:, None].astype(np.float32); add_long(X, x, off['credits'] * FR + int(t * SR))
     # ---- make room for the voices
     pv, pm, pf, px = (power(t) for t in (V, M, F, X)); act = hold((ldb(pv, 20) > -42).astype(float), 22, 34) > 0; lv = hold(ldb(pv, 40), 60, 60); n = len(pv)
     talk = np.zeros(n, bool)  # somebody says a line there. Shouts in a fight may lower the music only a little

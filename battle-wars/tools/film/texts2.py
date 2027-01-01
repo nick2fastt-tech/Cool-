@@ -53,5 +53,5 @@ TAGS:
 battle wars, battle wars movie, soul stealer, soul stealers annihilation, animated movie, superhero movie, superhero animation, 3d animation, kids animation, animated short film, santa, new years eve, original series
 """
 open(f'{R}/output/{NAME}_YouTube_Description.txt', 'w').write(D); print(n, 'subtitles, film length', mm(t / 24))
-# the spare copy has only my own music
-OWN = D.replace(SONGS, 'All music was written for this movie.'); open(f'{R}/output/{NAME}_own_music_YouTube_Description.txt', 'w').write(OWN)
+# the spare copy has only music that may be used freely when it is named
+OWN = D.replace(SONGS, open(f'{R}/build/film/songs2_b.txt').read().strip()); open(f'{R}/output/{NAME}_safe_music_YouTube_Description.txt', 'w').write(OWN)

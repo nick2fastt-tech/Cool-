@@ -9,10 +9,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 S1, B1, O1 = 1.0, 0.68178, 0.3639  # start of the song in the credits, seconds a beat, first beat inside the song
 S2, B2, O2 = 197.2, 0.62524, 0.1544
 DUR = 390.0; END = 389.3
-if M2: S1, B1, O1, S2, B2, O2, DUR, END = 1.0, 60 / 88, 0.0, 219.0, 0.625, 0.0, 462.0, 461.3
+CB, N0 = 16, 0  # beats for one person; movie 2: everybody is already in the picture N0 beats after the first song started
+if M2: S1, B1, O1, B2, O2, DUR, END, CB, N0, N2 = 1.0, 60 / 87, 0.17, 60 / 82.01, 0.115, 404.0, 403.3, 12, 260, 300; S2 = S1 + O1 + N2 * B1 - O2  # the second song goes on exactly where the next beat of the first one would be
 b1 = lambda n: S1 + O1 + n * B1
 b2 = lambda n: S2 + O2 + n * B2
-CAST = ('aaron flare eric leon greg santa juniper prisma cog bleak fred nina umbra kid' if M2 else 'aaron flare eric leon greg santa juniper blip quozz bleak kid').split(); NS, NR = 131, 120
+RX = b1(N0) if M2 else S2; rowbeat = lambda t: (t - (S2 + O2)) / B2 + (N2 - N0 if M2 else 0) if not M2 or t >= S2 + O2 else (t - RX) / B1  # beats since everybody came in
+CAST = ('aaron flare eric leon greg santa juniper prisma cog bleak fred nina umbra kid' if M2 else 'aaron flare eric leon greg santa juniper blip quozz bleak kid').split(); NS, NR = 131, 140 if M2 else 120
 json.dump({'songs': [S1, S2], 'dur': DUR}, open(f'{ROOT}/build/film/credits{N_}.json', 'w'))
 
 
@@ -55,8 +57,8 @@ ss = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1.0, max(0.0, (x - a) /
 win = lambda t, a, b, i=0.35, o=0.35: ss(a, a + i, t) * (1 - ss(b - o, b, t))
 
 # ---- when things happen
-T_TITLE = (b1(2), b1(11)); T_BY = (b1(11), b1(19)); C0 = 19; CARD = [(b1(C0 + 16 * i), b1(C0 + 16 * (i + 1))) for i in range(len(CAST))]; PH0 = CARD[-1][1]; NP = 14 if M2 else 12; PH = [(PH0 + (S2 - 1.2 - PH0) * i / NP, PH0 + (S2 - 1.2 - PH0) * (i + 1) / NP) for i in range(NP)]
-ROLL0 = b2(8); SPEED = 2; EDGE = np.interp(np.arange(H), [0, 60, 700, 830], [0, 1, 1, 0]).astype(np.float32); ROWY = 680
+T_TITLE = (b1(2), b1(11)); T_BY = (b1(11), b1(19)); C0 = 19; CARD = [(b1(C0 + CB * i), b1(C0 + CB * (i + 1))) for i in range(len(CAST))]; PH0 = CARD[-1][1]; NP = 14 if M2 else 12; PHE = RX - (0.6 if M2 else 1.2); PH = [(PH0 + (PHE - PH0) * i / NP, PH0 + (PHE - PH0) * (i + 1) / NP) for i in range(NP)]
+ROLL0 = b1(N0 + 4) if M2 else b2(8); SPEED = 2; EDGE = np.interp(np.arange(H), [0, 60, 700, 830], [0, 1, 1, 0]).astype(np.float32); ROWY = 680
 def photo(i):  # white card with a picture and a line of handwriting, already turned a little
     im = Image.open(f'{C}/still_{i}.png').convert('RGB').resize((1600, 900), Image.LANCZOS); cap = Image.open(f'{C}/photo_{i}.png').convert('RGB'); card = Image.new('RGB', (1700, 1150), (251, 248, 240)); card.paste(im, (50, 50)); card.paste(cap, (0, 950)); return card
 def photo_frame(i, x):  # x 0…1: slow push in; edges stay smooth because the card is turned in one go with fine sampling
@@ -69,13 +71,13 @@ def frame(k, ver):
     if T_BY[0] - 0.1 < t < T_BY[1] + 0.1: f.add(pic('by'), 0, 0, win(t, *T_BY, 0.3, 0.4))
     for i, (a, b) in enumerate(CARD):
         if a - 0.05 <= t < b + 0.05:
-            lp = loops(('s', i), lambda: Loop(f'cred{N_}_solo', i, NS, 1120, 1300)); ph = ((t - (S1 + O1)) / B1 - C0) % 8; n = int(ph / 8 * NS + 0.5) % NS; g = win(t, a, b, 0.22, 0.28); left = i % 2 == 0
+            lp = loops(('s', i), lambda: Loop(f'cred{N_}_solo', i, NS, 1120, 1300)); ph = ((t - (S1 + O1)) / B1 - C0 - CB * i) % 8; n = int(ph / 8 * NS + 0.5) % NS; g = win(t, a, b, 0.22, 0.28); left = i % 2 == 0
             f.add(lp.get(n), 130 if left else W - 1120 - 130, 130, g); q = ss(a + 0.15, a + 0.6, t); f.add(pic('cast_' + CAST[i]), (1200 if left else 120) + int(round((1 - q) * (60 if left else -60) / 2)) * 2, 250, g * q)
     for i, (a, b) in enumerate(PH):
         if a - 0.05 <= t < b + 0.05: f.add(photo_frame(i, (t - a) / (b - a)), 280, 0, win(t, a, b, 0.3, 0.3))
-    if t >= S2 - 0.4:
-        nb = int((t - (S2 + O2)) / B2 + 100) - 100; k8 = max(0, nb // 8); seq = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 2, 2, 0, 0, 4, 4, 1, 1, 5, 5, 3, 3); v = seq[k8 % len(seq)] if t < b2(340 if M2 else 272) else (0 if (k8 % 4) < 2 else 5)
-        lp = loops(('r', v), lambda: Loop(f'cred{N_}_row', v, NR, 2560, 760)); ph = ((t - (S2 + O2)) / B2) % 8; f.add(lp.get(int(ph / 8 * NR + 0.5) % NR), 0, ROWY, ss(S2 - 0.2, S2 + 1.2, t) * (1 - ss(END - 2.6, END - 0.4, t)))
+    if t >= RX - 0.4:
+        nb = int(rowbeat(t) + 100) - 100; k8 = max(0, nb // 8); seq = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 2, 2, 0, 0, 4, 4, 1, 1, 5, 5, 3, 3); v = seq[k8 % len(seq)] if k8 < (31 if M2 else 34) else (0 if (k8 % 4) < 2 else 5)
+        lp = loops(('r', v), lambda: Loop('cred2_row82' if M2 else 'cred_row', v, NR, 2560, 760)); ph = rowbeat(t) % 8; f.add(lp.get(int(ph / 8 * NR + 0.5) % NR), 0, ROWY, ss(RX - 0.2, RX + 1.2, t) * (1 - ss(END - 2.6, END - 0.4, t)))
         r = pic('roll' if M2 and ver == 'b' else 'roll_' + ver); y = 860 - SPEED * int(round((t - ROLL0) * FPS)); f.add(r, 0, y, 1.0, EDGE) if t > ROLL0 else None; e = ROLL0 + (860 + r[0].shape[0]) / SPEED / FPS; f.add(pic('merry'), 0, 20, ss(e + 0.2, e + 1.2, t) * (1 - ss(END - 1.8, END - 0.2, t)))
     return f
 

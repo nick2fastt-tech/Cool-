@@ -1,5 +1,5 @@
 // Movie 2, the names at the end: everybody dances on black, eight beats that repeat without a seam.
-// ?set=solo  one person after the other, 131 pictures each   ?set=row  the whole gang in two lines, six dances of 120 pictures
+// ?set=solo  one person after the other, 131 pictures each   ?set=row  the whole gang in two lines, six dances of 140 pictures
 import * as THREE from 'three';
 import { Stage, V3, clamp, lerp } from '../stage.js';
 import { A, B } from '../actor.js';
@@ -7,7 +7,8 @@ import { prop } from '../setb.js';
 import { plain, picture } from '../mats.js';
 import { L } from '../engine.js';
 import * as Tm from '../things.js';
-import { DANCE, NS, NR } from './cred.js';
+import { DANCE, NS } from './cred.js';
+const NR = 140; // eight beats at 82 beats a minute
 const PI = Math.PI, S_ = Math.sin, C_ = Math.cos;
 export const SOLO = ['aaron', 'flare', 'eric', 'leon', 'greg', 'santa', 'juniper', 'prisma', 'cog', 'bleak', 'fred', 'nina', 'umbra', 'kid'];
 const STYLE = { aaron: 'step', flare: 'pump', eric: 'twist', leon: 'cool', greg: 'tiny', santa: 'jolly', juniper: 'jump', prisma: 'sway', cog: 'step', bleak: 'drama', fred: 'kick', nina: 'pump', umbra: 'march', kid: 'jump' };
