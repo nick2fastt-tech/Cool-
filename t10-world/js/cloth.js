@@ -22,8 +22,16 @@ export const NEWFITS = [
 /** dresses are a top and a skirt of the same cloth */
 export const DRESS = { maxidress: ['tuck', 'maxi', [7, 0, 0, 0], PRINT], sundress: ['tuck', 'midi', [8, 0, 0, 0], PRINT], plaindress: ['tuck', 'midi', null, PRINT], gown: ['tuck', 'maxi', null, PRINT], knitdress: ['knit', 'pencil', null, KNIT] };
 export const TOPS = ['cardigan', 'nordic', 'knit', 'lace', 'flannel', 'boho', 'ruffle', 'tunic', 'fisher'], FULLS = ['skirtsuit', 'pantsuit'], SKIRTY = /^(maxi|midi|pencil|skirtsuit|blouse)/;
+/** cloth that is dark or colored to begin with: how it takes a new color, and how bright it is by itself. 11 all of it, 12 not the blue jeans, 13 only what is blue (no shirt, no tie), 14 not the white soles */
+export const DYE = { baggy: [11, .021], jeans: [11, .031], hoodie: [11, .125], sweater: [11, .105], joggers: [11, .195], denim: [11, .066], jacket: [12, .057], stripes: [12, .064], suit: [13, .017], overalls: [13, .27], asics: [14, .017], sneakers: [14, .12], runners: [14, .032], blorp: [14, .12], dress: [14, .017] };
+/** what the cloth shader gets: a pattern, or a real dye when somebody picked that color (d) */
+export const dyed = (n, fx, d) => d && DYE[n] && !(fx && (fx[0] || fx[1])) ? [DYE[n][0], 0, DYE[n][1], fx?.[3] || 0] : fx;
+/** marks a piece of clothing: its color was picked, so it has to look exactly like that */
+export const dye = w => { if (w) { if (w.c && !/^#fff(fff)?$/i.test(w.c)) w.d = 1; else delete w.d; } return w; };
+const DYES = `vec3 dye_(vec3 t,vec3 c,float k,float m){ float l=dot(t,vec3(.3,.59,.11)),g=clamp(l/m,0.,2.4),b=t.b/(t.r+t.g+t.b+.0008); vec3 o=c*mix(.16,1.,min(g,1.))+c*max(g-1.,0.)*.45; if(k>13.5) return mix(o,t,smoothstep(.24,.42,l)); if(k>12.5) return mix(t,o,max(smoothstep(.37,.43,b),1.-smoothstep(.006,.02,l))); if(k>11.5) return mix(o,t,smoothstep(.352,.392,b)*smoothstep(.01,.03,l)); return o; }
+`;
 /** patterns 6 plaid, 7 flowers, 8 dots, 9 thin stripes, 10 tweed. p: place on the body in metres */
-export const PRINTS = `float bd_(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
+export const PRINTS = DYES + `float bd_(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 vec3 prt_(vec3 c,float k,vec3 p){ vec2 s=vec2(p.x*(p.z<0.?-1.:1.)+p.z,p.y),d=vec2(length(vec2(dFdx(p.x)+dFdx(p.z),dFdy(p.x)+dFdy(p.z))),fwidth(p.y));
  if(k<6.5){ vec2 q=s*11.,g=fract(q),w=min(d*11.+.012,.5); float v=bd_(g.x,.08,.50,w.x),h=bd_(g.y,.08,.50,w.y),t=min(1.,bd_(g.x,.72,.765,w.x)+bd_(g.y,.72,.765,w.y)); c*=mix(1.12,.26,.5*(v+h)); return mix(c,vec3(.72,.66,.52),.55*t*(1.-smoothstep(.2,.5,w.y))); }
  if(k<7.5){ for(int l=0;l<2;l++){ float z=l==0?13.:19.; vec2 q=s*z+float(l)*3.7,i=floor(q); float h=h21(i+float(l)*17.),h2=h21(i*1.7+5.); vec2 f=fract(q)-.5-vec2(h-.5,h2-.5)*.38; float r=length(f),a=atan(f.y,f.x),w=min(max(d.x,d.y)*z+.02,.4),fd=1.-smoothstep(.15,.4,w); if(l==0){ if(h<.18) continue; float R=.27*(.72+.28*cos(5.*a+h*6.)); vec3 pc=h2<.35?vec3(.80,.70,.62):h2<.6?vec3(.66,.20,.22):h2<.8?vec3(.76,.50,.13):vec3(.30,.38,.60); pc*=.72+.5*smoothstep(.0,.26,r); c=mix(c,pc,(1.-smoothstep(R-w,R+w,r))*fd); c=mix(c,vec3(.55,.36,.06),(1.-smoothstep(.06-w,.06+w,r))*fd); } else if(h>.45){ vec2 e=vec2(cos(h2*6.3),sin(h2*6.3)); vec2 o=vec2(dot(f,e),dot(f,vec2(-e.y,e.x))*2.7); float r2=length(o); c=mix(c,vec3(.13,.24,.11),(1.-smoothstep(.26-w,.26+w,r2))*fd*.8); } } return c; }
