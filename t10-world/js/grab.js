@@ -1,6 +1,7 @@
 // Caught: one of the dead gets hold of an arm of somebody who runs away, or many of them hold on from all sides and the one behind tears the stomach open.
 import { V3, THREE, clamp, angDiff, damp } from './util.js';
 import { spots, spotAt, inBody } from './bite.js';
+import { claw } from './wounds.js';
 import { pose } from './undead.js';
 const R = Math.random, rr = (a, z) => a + (z - a) * R(), pick = a => a[R() * a.length | 0], st = (x, a, b) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, D2 = Math.PI / 180, near3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const A = V3(), N = V3(), W = V3(), F = V3(), O = { x: 0, z: 0, ry: 0 };
@@ -102,7 +103,7 @@ export function tap(U) {
 }
 /** free again: a push, and they stumble back */
 export function release(U, v) {
-  const G = U.G, P = G.player, me = v === P, m = U.meals.get(v); if (!m) return; let x = 0, z_ = 0; for (const [z, s] of [...m.l]) { const dx = z.p.x - v.p.x, dz = z.p.z - v.p.z, l = Math.hypot(dx, dz) || 1; x += z.p.x; z_ += z.p.z; U.drop(z); m.l.delete(z); z.meal = null; z.lc = rr(1.5, 3); z.skip = { v, t: U.t + 5 }; z.zt = rr(.8, 1.5); if (s.up) { G.crowd.stagger(z, dx / l, dz / l, rr(.9, 1.15)); if (m.g?.mode === 'arm' && R() < .22) G.crowd.throwP(z, V3(dx / l * 1.6, .5, dz / l * 1.6), { quiet: 1 }); } }
+  const G = U.G, P = G.player, me = v === P, m = U.meals.get(v); if (!m) return; let x = 0, z_ = 0; for (const [z, s] of [...m.l]) { const dx = z.p.x - v.p.x, dz = z.p.z - v.p.z, l = Math.hypot(dx, dz) || 1; x += z.p.x; z_ += z.p.z; U.drop(z); m.l.delete(z); z.meal = null; z.lc = rr(1.5, 3); z.skip = { v, t: U.t + 5 }; z.zt = rr(.8, 1.5); if (s.up) { /* the nails go over the skin once more */ if (R() < .65) claw(G, z, v, rr(.05, .07)); G.crowd.stagger(z, dx / l, dz / l, rr(.9, 1.15)); if (m.g?.mode === 'arm' && R() < .22) G.crowd.throwP(z, V3(dx / l * 1.6, .5, dz / l * 1.6), { quiet: 1 }); } }
   const k = Math.max(1, m.t0 || 1); letgo(U, v); G.audio?.thud(.6, v.p); if (me) { P.freeT = 3.2; P.zip = 1.8; P.shake = Math.max(P.shake, .3); P.do('punch', .3); } else { v.state = 'walk'; v.path = null; G.crowd.flee(v, V3(v.p.x + Math.sin(v.ry + Math.PI), 0, v.p.z + Math.cos(v.ry + Math.PI)), 14); } return k;
 }
 /** nobody holds any more */
