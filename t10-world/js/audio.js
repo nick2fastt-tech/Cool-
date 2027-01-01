@@ -6,8 +6,11 @@ export class Audio3 {
   as(k, f) { const o = this.mx; this.mx = this.mix?.[k] ?? 1; try { f(); } finally { this.mx = o; } }
   /** wind, rain and city noise, made while loading */
   hiss() { const n = 96000, d = new Float32Array(n), e = new Float32Array(n); let br = 0; for (let i = 0; i < n; i++) { d[i] = Math.random() * 2 - 1; br = (br + .03 * d[i]) / 1.03; e[i] = br * 3.2; } for (let i = 0; i < 4000; i++) { const k = i / 4000; e[i] = e[i] * k + e[n - 4000 + i] * (1 - k); d[i] = d[i] * k + d[n - 4000 + i] * (1 - k); } return this.raw = [d, e]; }
-  start() {
-    if (this.on) { this.c.resume?.(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); this.on = true; const m = this.out = c.createGain(); m.gain.value = .8 * this.vol; const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; m.connect(lim); lim.connect(c.destination);
+  /** your tap: everything was put together while the game was loading, so now it only has to be let go */
+  start() { if (!this.c) this.open(); if (!this.c) return; this.on = true; if (this.c.state !== 'running') this.c.resume?.()?.catch?.(() => { }); }
+  /** opening the sound of a phone takes a while: done before anybody plays, and silent until then */
+  open() {
+    if (this.c) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A(); if (!this.on) c.suspend?.()?.catch?.(() => { }); const m = this.out = c.createGain(); m.gain.value = .8 * this.vol; const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; m.connect(lim); lim.connect(c.destination);
     const SR = 32000, n = SR * 3, [d, e] = this.raw || this.hiss(), put = a => { const q = c.createBuffer(1, n, SR); q.copyToChannel(a, 0); return q; }, b = this.nb = put(d), bb = this.bb = put(e); this.raw = null;
     const loop = (buf, type, f, q, g = 0) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.loopEnd = 3 - 4000 / SR; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = c.createGain(); gn.gain.value = g; s.connect(fl); fl.connect(gn); gn.connect(m); s.start(0, Math.random() * 2); return { f: fl.frequency, g: gn.gain, s }; };
     this.L = { city: loop(bb, 'lowpass', 220, .3, .10), wind: loop(b, 'bandpass', 420, .7, 0), rain: loop(b, 'highpass', 1800, .3, 0), rain2: loop(b, 'bandpass', 650, .5, 0), fire: loop(bb, 'bandpass', 520, .6, 0), air: loop(b, 'bandpass', 700, .5, 0) };

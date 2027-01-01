@@ -78,8 +78,10 @@ export class Throat {
   constructor(A) { this.A = A; this.B = {}; this.q = []; this.live = 0; const L = Object.entries(MAKE), few = (navigator.deviceMemory || 4) < 4 ? .6 : 1; for (let i = 0; i < 6; i++) for (const [n, [c]] of L) if (i < Math.max(1, c * few)) for (const x of SEX.test(n) ? 'mf' : 'm') this.q.push([n, x]); }
   /** a little more is ready every frame */
   step(ms) {
-    if (!this.q.length || !this.A.on) return; const t = performance.now(); if (!this.g) { const [n, x] = this.q[0]; this.g = MAKE[n][1](x === 'f'); }
-    do { const r = this.g.next(); if (r.done) { this.g = null; const [n, x] = this.q.shift(), a = r.value; let m = 0, e = 0; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > m) m = v; e += v * v; } const s = Math.min(.95 / (m || 1), .2 / (Math.sqrt(e / a.length) || 1)), z = a.length - 1; for (let i = 0; i < a.length; i++) a[i] = Math.tanh(a[i] * s) * Math.min(1, (z - i) / 400, i / 60); const b = this.A.c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); (this.B[n + x] ||= []).push(b); return; } } while (performance.now() - t < ms);
+    if (!this.q.length || !this.A.c) return false; const t = performance.now(); this.g ||= this.make(...this.q[0]); do { if (this.g.next().done) { this.g = null; this.q.shift(); return true; } } while (performance.now() - t < ms); return true;
+  }
+  *make(n, x) {
+    const g = MAKE[n][1](x === 'f'); let r; while (!(r = g.next()).done) yield; const a = r.value; let m = 0, e = 0; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > m) m = v; e += v * v; if (!(i + 1 & 4095)) yield; } const s = Math.min(.95 / (m || 1), .2 / (Math.sqrt(e / a.length) || 1)), z = a.length - 1; for (let i = 0; i < a.length; i++) { a[i] = Math.tanh(a[i] * s) * Math.min(1, (z - i) / 400, i / 60); if (!(i + 1 & 2047)) yield; } yield; const b = this.A.c.createBuffer(1, a.length, SR); b.copyToChannel(a, 0); (this.B[n + x] ||= []).push(b);
   }
   /** false: not ready yet, or too far away to be worth it */
   play(n, sex, p, g = 1, rate = 1, delay = 0) {
