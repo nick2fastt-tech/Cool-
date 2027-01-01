@@ -44,7 +44,7 @@ export class Undead {
   sick(n, dt) { sick(this, n, dt); }
   // ------------------------------------------------------------ every frame
   update(dt) {
-    const G = this.G; this.t = (this.t || 0) + dt; for (const n of G.crowd.list) { if (n.body.gaze && !n.wk && n.state !== 'zombie') n.body.gaze = null; if (n.wk) { if (n.state === 'getup') rising(this, n, dt); else if (n.state !== 'wake') calm(n); } if (n.wq && (n.wq.t -= dt) <= 0) { if (n.hp > 0 || n.gone) n.wq = null; else if (n.wq.t < -6 || !n.rag?.on || n.rag.speed < .35) { this.turn(n, n.wq.k); continue; } } const i = n.inf; if (!i) continue; if (n.gone || n.nohead) { n.inf = null; continue; }
+    const G = this.G; this.t = (this.t || 0) + dt; for (const n of G.crowd.list) { if (n.net) { if (n.wq) n.wq = null; if (n.wk) calm(n); continue; } if (n.body.gaze && !n.wk && n.state !== 'zombie') n.body.gaze = null; if (n.wk) { if (n.state === 'getup') rising(this, n, dt); else if (n.state !== 'wake') calm(n); } if (n.wq && (n.wq.t -= dt) <= 0) { if (n.hp > 0 || n.gone) n.wq = null; else if (n.wq.t < -6 || !n.rag?.on || n.rag.speed < .35) { this.turn(n, n.wq.k); continue; } } const i = n.inf; if (!i) continue; if (n.gone || n.nohead) { n.inf = null; continue; }
       fever(this, n, i, dt); }
     for (const [v, m] of this.meals) { for (const [z] of m.l) if (z.gone || z.state !== 'zombie' || z.meal !== v) m.l.delete(z); if (v.gone || !m.l.size && m.t < this.t - 4) this.meals.delete(v); }
     tick(this, dt); this.apart(dt); bodies(this, dt); tugs(this); this.teeth(dt); const P = G.player; if (P.dead && P.smell > 0 && !P.rag) { P.dead = false; }

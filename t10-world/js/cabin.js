@@ -133,7 +133,7 @@ export class Cabs {
   // ------------------------------------------------------------ every picture
   update(dt) {
     const G = this.G, P = G.player; this.t += dt; this.work(); let near = 0; const r = LITE.on ? 34 : 72; for (const c of G.traffic.list) {
-      if (!this.can(c)) continue; const d = c.dp ?? 99; if (c.ai && !c.bus) { if (!c.occ && d < r) this.man(c); else if (c.occ && d > r * 1.35 && !c.keep) this.empty(c); } if (c.wreck && c.occ) { for (const n of [...c.occ]) { n.hp = 0; n.body.setBlood(.6); this.eject(n, V3(rr(-3, 3), 4, rr(-3, 3))); } c.occ = null; }
+      if (!this.can(c)) continue; const d = c.dp ?? 99; if ((c.ai || c.drv) && !c.bus) { if (!c.occ && d < r) this.man(c); else if (c.occ && d > r * 1.35 && !c.keep) this.empty(c); } if (c.wreck && c.occ) { for (const n of [...c.occ]) { n.hp = 0; n.body.setBlood(.6); this.eject(n, V3(rr(-3, 3), 4, rr(-3, 3))); } c.occ = null; }
       const o = c.do; if (o) { let any = 0; for (const [k, q] of [['r', 'x'], ['l', 'y']]) { if (o['t' + k] < this.t) o['w' + k] = 0; const was = o[k]; o[k] = damp(o[k], o['w' + k], o['w' + k] > o[k] ? 5 : 7, dt); if (was > .06 && o[k] <= .06 && !o['w' + k]) { o[k] = 0; if (d < 35) G.audio?.thud(.35, V3(c.x, c.y + .8, c.z)); } if (o[k] > .001 || o['w' + k]) any = 1; c.mat.userData.uniforms.uDo.value[q] = o[k]; } if (!any) c.do = null; }
       if (c.alarm > 0) { c.alarm -= dt; if (d < 45 && (c.aq = (c.aq || 0) - dt) < 0) { c.aq = .85; G.audio?.horn(V3(c.x, c.y + 1, c.z), 1.05); } }
       if (c.smk > 0) { c.smk -= dt; if (d < 60 && R() < dt * 5) G.fx.smoke(this.at(c, c.m.L * .36, c.m.H * .62, rr(-.3, .3), V3()), 1, .7, [.30, .30, .31], 2.4); }
