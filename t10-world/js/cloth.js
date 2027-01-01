@@ -23,12 +23,15 @@ export const NEWFITS = [
 export const DRESS = { maxidress: ['tuck', 'maxi', [7, 0, 0, 0], PRINT], sundress: ['tuck', 'midi', [8, 0, 0, 0], PRINT], plaindress: ['tuck', 'midi', null, PRINT], gown: ['tuck', 'maxi', null, PRINT], knitdress: ['knit', 'pencil', null, KNIT] };
 export const TOPS = ['cardigan', 'nordic', 'knit', 'lace', 'flannel', 'boho', 'ruffle', 'tunic', 'fisher'], FULLS = ['skirtsuit', 'pantsuit'], SKIRTY = /^(maxi|midi|pencil|skirtsuit|blouse)/;
 /** cloth that is dark or colored to begin with: how it takes a new color, and how bright it is by itself. 11 all of it, 12 not the blue jeans, 13 only what is blue (no shirt, no tie), 14 not the white soles */
+/** a jacket or a shirt that was made together with trousers, without them (tools/halves.py): it wears the same picture */
+export const HALF = ['stripes', 'denim', 'jacket', 'suit', 'tuxedo'], pic = n => n?.endsWith('T') && HALF.includes(n.slice(0, -1)) ? n.slice(0, -1) : n;
 export const DYE = { baggy: [11, .021], jeans: [11, .031], hoodie: [11, .125], sweater: [11, .105], joggers: [11, .195], denim: [11, .066], jacket: [12, .057], stripes: [12, .064], suit: [13, .017], overalls: [13, .27], asics: [14, .017], sneakers: [14, .12], runners: [14, .032], blorp: [14, .12], dress: [14, .017] };
+for (const n of HALF) if (DYE[n]) DYE[n + 'T'] = DYE[n];
 /** what the cloth shader gets: a pattern, or a real dye when somebody picked that color (d) */
 export const dyed = (n, fx, d) => d && DYE[n] && !(fx && (fx[0] || fx[1])) ? [DYE[n][0], 0, DYE[n][1], fx?.[3] || 0] : fx;
 /** marks a piece of clothing: its color was picked, so it has to look exactly like that */
 const denim = c => { const v = parseInt(c.slice(1), 16), r = v >> 16, g = v >> 8 & 255, b = v & 255; return c.length === 7 && b > r * 1.5 && b > g * 1.15 && b > 60; };
-export const dye = w => { if (w) { if ((w.n === 'jeans' || w.n === 'denim') && w.c && denim(w.c)) w.c = '#ffffff'; /* blue jeans are blue by themselves */ if (w.c && !/^#fff(fff)?$/i.test(w.c)) w.d = 1; else delete w.d; } return w; };
+export const dye = w => { if (w) { if ((w.n === 'jeans' || pic(w.n) === 'denim') && w.c && denim(w.c)) w.c = '#ffffff'; /* blue jeans are blue by themselves */ if (w.c && !/^#fff(fff)?$/i.test(w.c)) w.d = 1; else delete w.d; } return w; };
 const DYES = `vec3 dye_(vec3 t,vec3 c,float k,float m){ float l=dot(t,vec3(.3,.59,.11)),g=clamp(l/m,0.,2.4),b=t.b/(t.r+t.g+t.b+.0008); vec3 o=c*mix(.16,1.,min(g,1.))+c*max(g-1.,0.)*.45; if(k>13.5) return mix(o,t,smoothstep(.24,.42,l)); if(k>12.5) return mix(t,o,max(smoothstep(.37,.43,b),1.-smoothstep(.006,.02,l))); if(k>11.5) return mix(o,t,smoothstep(.352,.392,b)*smoothstep(.01,.03,l)); return o; }
 `;
 /** patterns 6 plaid, 7 flowers, 8 dots, 9 thin stripes, 10 tweed. p: place on the body in metres */
@@ -42,7 +45,7 @@ vec3 prt_(vec3 c,float k,vec3 p){ vec2 s=vec2(p.x*(p.z<0.?-1.:1.)+p.z,p.y),d=vec
 /** folds: soft ones everywhere, sharp ones where an arm or a leg is bent. vCr: how much the bones at this place disagree */
 export const CREASE = (on, P, near) => `if(${on}){ float n_=fb(vec2(vB.x*8.+vB.z*6.,vB.y*4.3)),m_=fb(vB.xy*31.+vB.z*27.),b_=min(vCr*.040,.0060),h_=(n_*.026+m_*.0016)*smoothstep(-.74,-.66,vB.y)+sin((abs(vB.x)-vB.y)*104.+n_*10.)*b_; vec3 u_=dFdx(${P}),v_=dFdy(${P}),x_=cross(v_,normal),y_=cross(normal,u_); float t_=dot(u_,x_); vec3 g_=sign(t_)*(dFdx(h_)*x_+dFdy(h_)*y_)*(${near}); normal=normalize(abs(t_)*normal-g_); }`;
 // ------------------------------------------------------------------ what hangs loose
-const LEGW = /^(baggy|harem|bootcut|slacks|joggers|straight|kneeshorts|pantsuit)/, HEM = /^(hoodie|sweater|oldsweater|knit|fisher|nordic|flannel|boho|ruffle|lace|tunic|boxy|teeF|tee|polo|jersey|stripes|denim|jacket|suit|tuxedo|suitF)$/, HAIR = /^(long|pony|braid)/;
+const LEGW = /^(baggy|harem|bootcut|slacks|joggers|straight|kneeshorts|pantsuit)/, HEM = /^(hoodie|sweater|oldsweater|knit|fisher|nordic|flannel|boho|ruffle|lace|tunic|boxy|teeF|tee|polo|jersey|(?:stripes|denim|jacket|suit|tuxedo)T?|suitF)$/, HAIR = /^(long|pony|braid)/;
 /** 0 (tight) .. 127 (hangs free) for every point of a garment or of long hair, +128 where the legs push it. null: nothing of it moves. `own(i)`: false for the lining, which stays on the body */
 export function loose(name, P, own = () => true) {
   const SK = /^(maxi|midi|pencil)/.test(name), CD = name === 'cardigan';
