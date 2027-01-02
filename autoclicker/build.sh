@@ -12,5 +12,5 @@ javac -nowarn -source 11 -target 11 -classpath "$JAR" -d $OUT/classes $(find src
 $BT/d8 --release --min-api 24 --lib "$JAR" --output $OUT/dex $(find $OUT/classes -name '*.class')
 (cd $OUT/dex && zip -q ../base.apk classes.dex)
 $BT/zipalign -f -p 4 $OUT/base.apk $OUT/aligned.apk
-$BT/apksigner sign --ks "$KEYSTORE" --ks-pass env:KEYPASS --out AutoClickerPro.apk $OUT/aligned.apk
+$BT/apksigner sign --v4-signing-enabled false --ks "$KEYSTORE" --ks-pass env:KEYPASS --out AutoClickerPro.apk $OUT/aligned.apk
 $BT/apksigner verify --min-sdk-version 24 AutoClickerPro.apk && ls -la AutoClickerPro.apk
