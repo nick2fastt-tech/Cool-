@@ -2,6 +2,7 @@
 import { THREE, V3 } from './util.js';
 import { jobs } from './lite.js';
 import { wearOf, OUTFITS, Place, traits } from './humans.js';
+import { resea } from './cloth.js';
 import { feetOf } from './feet.js';
 const R = Math.random, rr = (a, b) => a + (b - a) * R(), pick = a => a[R() * a.length | 0], M4 = new THREE.Matrix4(), FR = new THREE.Frustum(), SP = new THREE.Sphere(V3(), 1);
 /** what a body shape depends on: not the colours, not the skin, not how tall */
@@ -43,7 +44,7 @@ const G_WAIT = { f: 0, n: 0 };
 const HAIR = { afr: ['#0b0908', '#14100e', '#1d1512'], asi: ['#0b0908', '#120e0c', '#2a1c14'], cau: ['#1c120c', '#3a2416', '#5a3a20', '#8a6536', '#b08a50', '#5e2a14'] };
 /** somebody new in a shape that is there: other clothes colours, other skin, other hair colour, other size */
 export function kin(t0, seed) {
-  const o = OUTFITS[t0.outfit], race = t0.race, t = { ...t0, m: { ...t0.m }, seed, height: t0.height * rr(.955, 1.045), dark: Math.max(-.75, Math.min(.95, t0.dark + rr(-.35, .35))), gait: R() * 3 | 0, pace: rr(.92, 1.1), voice: rr(.8, 1.25), shoeCol: pick(['#ffffff', '#2a2a2e', '#d8d5cf', '#5a5f68', '#7a2a2a', '#22345a']), eye: race === 'cau' ? R() * 4 | 0 : 0 }; if (t0.m.old < .5) t.hairCol = pick(HAIR[race] || HAIR.cau); if (!t0.wear && o?.[t0.sex]) t.cols = o[t0.sex].map((p, i) => p[1] === '=' ? '' : Array.isArray(p[1]) ? pick(p[1]) : t0.cols?.[i]); delete t.tone; return t;
+  const o = OUTFITS[t0.outfit], race = t0.race, t = { ...t0, m: { ...t0.m }, seed, height: t0.height * rr(.955, 1.045), dark: Math.max(-.75, Math.min(.95, t0.dark + rr(-.35, .35))), gait: R() * 3 | 0, pace: rr(.92, 1.1), voice: rr(.8, 1.25), shoeCol: pick(['#ffffff', '#2a2a2e', '#d8d5cf', '#5a5f68', '#7a2a2a', '#22345a']), eye: race === 'cau' ? R() * 4 | 0 : 0 }; if (t0.m.old < .5) t.hairCol = pick(HAIR[race] || HAIR.cau); if (!t0.wear && o?.[t0.sex]) t.cols = o[t0.sex].map((p, i) => p[1] === '=' ? '' : Array.isArray(p[1]) ? pick(p[1]) : t0.cols?.[i]); if (t0.wear?.some(w => w.fx?.[0] >= 15)) t.wear = resea(t0.wear); delete t.tone; return t;
 }
 // ------------------------------------------------------------------ all of them in few draws
 export class Herd {

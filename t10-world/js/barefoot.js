@@ -25,7 +25,7 @@ const SAYO = { tshirt: 'a t-shirt', polo: 'a polo shirt', gym: 'gym clothes', ov
 /** socks, whatever was there before */
 const sox = t => { if (t.shoes && t.shoes !== 'socks') t.shoes0 = t.shoes; t.shoes = 'socks'; };
 /** in words */
-const worn = t => { const id = wearOf(t).map(w => w.n).join(), o = OUTFITS.find(o => o[t.sex]?.map(p => p[0]).join() === id), n = (o || (t.wear ? null : OUTFITS[t.outfit]))?.n?.[0]; return t.player && /baggy/.test(id) ? 'a t-shirt, baggy jeans' : !n ? 'everyday clothes' : SAYO[n] || (/[^s]s$/.test(n) ? n : 'a ' + n); };
+const worn = t => { const id = wearOf(t).map(w => w.n).join(), o = OUTFITS.find(o => o[t.sex]?.map(p => p[0]).join() === id), n = (o || (t.wear ? null : OUTFITS[t.outfit]))?.n?.[0]; return wearOf(t).some(w => w.fx?.[0] >= 15) ? 'beach clothes' : t.player && /baggy/.test(id) ? 'a t-shirt, baggy jeans' : !n ? 'everyday clothes' : SAYO[n] || (/[^s]s$/.test(n) ? n : 'a ' + n); };
 const ON = { '': 'no shoes', socks: 'socks', flats: 'flats', ankleboots: 'ankle boots', sneakers: 'sneakers', hightops: 'high tops', runners: 'running shoes', court: 'ZOOP sneakers', wobl: 'WOBL running shoes', blorp: 'BLORP skate shoes', bonk: 'BONK sneakers', dress: 'dress shoes', asics: 'black ASICS' };
 export const FEET = [
   // ---- questions
