@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
 import android.graphics.PixelFormat;
@@ -52,9 +54,10 @@ public class ClickService extends AccessibilityService {
     private static final int SEGMENT = 200;
     private LinearLayout pad;
     private WindowManager.LayoutParams padLp;
-    private final TextView[] arrows = new TextView[9];
+    private Stick knob;
     private Target stick, look;
-    private int dir = 4, turn;                      // dir: 0-8 across a 3x3 grid, 4 = standing still
+    private float walkX, walkY;                     // which way the joystick is pushed, 0,0 = standing still
+    private float lookX, lookY;                     // a camera swipe waiting to be played, in pixels
     private boolean padHeld;
     private long nextTap;
     private GestureDescription.StrokeDescription held;
@@ -223,6 +226,8 @@ public class ClickService extends AccessibilityService {
         panelLp = window(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
         panelLp.x = screen().x - dp(74);
         panelLp.y = Math.max(0, Math.min(screen().y / 4, screen().y - dp(345)));
+        panelLp.flags |= WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+        panel.setOnTouchListener((v, e) -> { if (e.getActionMasked() == MotionEvent.ACTION_OUTSIDE) playerTouched(e); return false; });
         wm.addView(panel, panelLp);
         draggable(counter, panel, panelLp);
         addTarget();
@@ -305,6 +310,26 @@ public class ClickService extends AccessibilityService {
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
     // ------------------------------------------------------------ tapping
+    private static final int SWIPE_MS = 250, SWIPE_GAP = 700;
+    private boolean swipe;
+    private long quietUntil;
+
+    /* Android lets only one of them touch the screen, the player or a service: a tap sent now would knock the player's finger off.
+       So as soon as a real finger lands on the game, the taps wait. Android doesn't say when that finger lifts, hence a set time. */
+    private void playerTouched(MotionEvent e) {
+        if (!running || e.getDeviceId() < 0) return;            // the app's own taps have no device
+        quietUntil = SystemClock.uptimeMillis() + prefs.touchPause();
+    }
+
+    /** True while the player's own finger has the screen; comes back when the wait is over. */
+    private boolean waitForPlayer() {
+        long left = quietUntil - SystemClock.uptimeMillis();
+        if (left <= 0) return false;
+        held = null;                    // that finger also knocked the joystick loose, so press it afresh afterwards
+        schedule(left);
+        return true;
+    }
+
     boolean isRunning() { return running; }
 
     private void start() {
@@ -320,7 +345,9 @@ public class ClickService extends AccessibilityService {
         look();
         run++;
         held = null;
-        nextTap = 0;
+        nextTap = quietUntil = 0;
+        swipe = prefs.swipe();
+        if (swipe) interval = Math.max(interval, SWIPE_GAP);
         schedule(350);      // let the finger leave the screen and the targets become see-through to taps
     }
 
@@ -330,8 +357,7 @@ public class ClickService extends AccessibilityService {
         main.removeCallbacks(loop);
         letGo();
         run++;
-        dir = 4;
-        turn = 0;
+        walkX = walkY = lookX = lookY = 0;
         padHeld = false;
         look();
     }
@@ -347,10 +373,7 @@ public class ClickService extends AccessibilityService {
         else panelLp.flags &= ~WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         wm.updateViewLayout(panel, panelLp);
         for (View b : editButtons) b.setVisibility(running ? View.GONE : View.VISIBLE);
-        if (pad != null) for (int i = 0; i < 9; i++) {
-            arrows[i].setBackground(shape(i == dir ? GOLD : BUTTON, 12, 0));
-            arrows[i].setTextColor(i == dir ? BLACK : GOLD);
-        }
+        if (knob != null) knob.invalidate();
         for (Target t : circles()) {
             if (running) t.lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
             else t.lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
@@ -360,7 +383,7 @@ public class ClickService extends AccessibilityService {
     }
 
     private void tap(int id) {
-        if (!running || id != run) return;
+        if (!running || id != run || waitForPlayer()) return;
         Target t = targets.get(next % targets.size());
         t.view.getLocationOnScreen(loc);
         float x = loc[0] + t.view.getWidth() / 2f, y = loc[1] + t.view.getHeight() / 2f;
@@ -372,8 +395,10 @@ public class ClickService extends AccessibilityService {
         }
         Path path = new Path();
         path.moveTo(x, y);
+        if (swipe) path.lineTo(x, Math.max(dp(40), y - screen().y * .45f));
+        final int press = swipe ? SWIPE_MS : hold;
         long began = SystemClock.uptimeMillis();
-        GestureDescription g = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, hold)).build();
+        GestureDescription g = new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(path, 0, press)).build();
         boolean sent = dispatchGesture(g, new GestureResultCallback() {
             @Override public void onCompleted(GestureDescription d) {
                 if (!running || id != run) return;
@@ -383,7 +408,7 @@ public class ClickService extends AccessibilityService {
                 long now = SystemClock.uptimeMillis(), took = now - began;
                 if (now - shownAt > 200) { counter.setText(String.valueOf(taps)); shownAt = now; }
                 if (maxTaps > 0 && taps >= maxTaps) { stop(); return; }
-                rest = took > hold + 60 ? Math.min(MAX_REST, rest + 10) : Math.max(0, rest - 2);
+                rest = took > press + 60 ? Math.min(MAX_REST, rest + 10) : Math.max(0, rest - 2);
                 schedule(Math.max(4 + rest, Math.max(interval, MIN_GAP) - took));
             }
             /** Your own finger on the screen cancels a tap: wait a moment, then carry on. */
@@ -405,26 +430,32 @@ public class ClickService extends AccessibilityService {
         pad.setPadding(dp(6), 0, dp(6), dp(6));
         pad.setBackground(shape(DARK, 16, GOLD));
         TextView grip = new TextView(this);
-        grip.setText("\u2261 MOVE");
+        grip.setText("\u2261 FLICK TO WALK");
         grip.setTextColor(GOLD);
         grip.setTextSize(12);
         grip.setGravity(Gravity.CENTER);
         pad.addView(grip, new LinearLayout.LayoutParams(dp(138), dp(26)));
-        String[] face = {"\u2196\uFE0E", "\u2191", "\u2197\uFE0E", "\u2190", "\u25CF", "\u2192", "\u2199\uFE0E", "\u2193", "\u2198\uFE0E"};
-        String[] name = {"Forward left", "Forward", "Forward right", "Left", "Stand still", "Right", "Back left", "Back", "Back right"};
-        for (int r = 0; r < 3; r++) {
-            LinearLayout row = new LinearLayout(this);
-            for (int c = 0; c < 3; c++) {
-                int d = r * 3 + c;
-                arrows[d] = padButton(face[d], name[d], () -> { dir = d; look(); });
-                row.addView(arrows[d], padCell(44));
+        knob = new Stick();
+        knob.setContentDescription("Walk: flick and let go. Tap the middle to stand still");
+        pad.addView(knob, new LinearLayout.LayoutParams(dp(138), dp(138)));
+        TextView swipePad = button("SWIPE TO LOOK", "Look: swipe and let go", BUTTON);
+        swipePad.setTextSize(12);
+        swipePad.setOnTouchListener(new View.OnTouchListener() {
+            float x, y;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                int a = e.getActionMasked();
+                if (a == MotionEvent.ACTION_DOWN) { x = e.getRawX(); y = e.getRawY(); padHeld = running; }
+                else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                    lookX += (e.getRawX() - x) * 1.8f;
+                    lookY += (e.getRawY() - y) * 1.8f;
+                    padLifted();
+                }
+                return true;
             }
-            pad.addView(row);
-        }
-        LinearLayout row = new LinearLayout(this);
-        row.addView(padButton("\u21BA", "Turn left", () -> turn = -1), padCell(67));
-        row.addView(padButton("\u21BB", "Turn right", () -> turn = 1), padCell(67));
-        pad.addView(row);
+        });
+        LinearLayout.LayoutParams sw = new LinearLayout.LayoutParams(dp(138), dp(84));
+        sw.topMargin = dp(4);
+        pad.addView(swipePad, sw);
         padLp = window(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT);
         padLp.x = dp(8);
         padLp.y = dp(40);
@@ -442,31 +473,49 @@ public class ClickService extends AccessibilityService {
         wm.removeView(stick.view);
         wm.removeView(look.view);
         pad = null;
+        knob = null;
         stick = look = null;
     }
 
-    private LinearLayout.LayoutParams padCell(int w) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(w), dp(44));
-        lp.setMargins(dp(1), dp(1), dp(1), dp(1));
-        return lp;
+    /** The finger is off the pad: carry on tapping, now with the new direction or camera swipe. */
+    private void padLifted() {
+        padHeld = false;
+        quietUntil = 0;
+        held = null;
+        if (running) schedule(30); else if (walkX != 0 || walkY != 0 || lookX != 0 || lookY != 0) start();
     }
 
-    /** Acts when the finger lands, then carries on tapping and walking as soon as it lifts. */
-    private TextView padButton(String text, String what, Runnable action) {
-        TextView b = button(text, what, BUTTON);
-        b.setOnTouchListener((v, e) -> {
+    /** Flick it and let go, and it stays pushed that way. Tap the middle to stand still. */
+    private final class Stick extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Stick() { super(ClickService.this); }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked();
-            if (a == MotionEvent.ACTION_DOWN) {
-                if (!running) start();
-                padHeld = running;
-                action.run();
-            } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                padHeld = false;
-                if (running) schedule(30);
-            }
+            if (a == MotionEvent.ACTION_DOWN) padHeld = running;
+            float r = getWidth() / 2f, dx = (e.getX() - r) / (r * .7f), dy = (e.getY() - r) / (r * .7f), far = (float) Math.hypot(dx, dy);
+            if (far < .3f) walkX = walkY = 0;
+            else { walkX = dx / far; walkY = dy / far; }          // always a full push, so you run and don't creep
+            invalidate();
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) padLifted();
             return true;
-        });
-        return b;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float r = getWidth() / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(BUTTON);
+            c.drawCircle(r, r, r - dp(3), paint);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            paint.setColor(GOLD);
+            c.drawCircle(r, r, r - dp(3), paint);
+            paint.setAlpha(90);
+            c.drawCircle(r, r, r * .22f, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(GOLD);
+            c.drawCircle(r + walkX * r * .55f, r + walkY * r * .55f, r * .28f, paint);
+        }
     }
 
     private boolean covered(View w, float x, float y) {
@@ -484,7 +533,7 @@ public class ClickService extends AccessibilityService {
 
     /** A short slice of play: the joystick held, any camera turn, and every tap that is due, all in one gesture. */
     private void segment(int id) {
-        if (!running || id != run || padHeld) return;
+        if (!running || id != run || padHeld || waitForPlayer()) return;
         for (Target t : targets) {
             float[] m = middle(t);
             if (covered(panel, m[0], m[1]) || covered(pad, m[0], m[1])) { stop(); toast("A target is under the buttons. Move it first."); return; }
@@ -494,16 +543,16 @@ public class ClickService extends AccessibilityService {
         long now = SystemClock.uptimeMillis();
         int press = Math.min(hold, 500), length = Math.max(SEGMENT, press + 20), gap = Math.max(Math.max(interval, MIN_GAP), press + 4) + rest;
         if (nextTap < now + 10) nextTap = now + 10;       // never at the very moment the joystick is handed over
-        if (dir == 4 && held == null && turn == 0 && nextTap > now + length) { schedule(Math.min(nextTap - now, 1000)); return; }
+        boolean walking = walkX != 0 || walkY != 0, turning = Math.hypot(lookX, lookY) >= dp(6);
+        if (!walking && held == null && !turning && nextTap > now + length) { schedule(Math.min(nextTap - now, 1000)); return; }
 
         GestureDescription.Builder g = new GestureDescription.Builder();
         int strokes = 0;
         GestureDescription.StrokeDescription holding = null;
         float hx = heldX, hy = heldY;
-        if (dir != 4) {
-            float dx = dir % 3 - 1, dy = dir / 3 - 1, k = dp(56) / (float) Math.hypot(dx, dy);
-            hx = s[0] + dx * k;
-            hy = s[1] + dy * k;
+        if (walking) {
+            hx = Math.max(0, s[0] + walkX * dp(56));
+            hy = Math.max(0, s[1] + walkY * dp(56));
             Path p = held == null ? point(s[0], s[1]) : point(heldX, heldY);
             if (held == null || Math.abs(hx - heldX) > 1 || Math.abs(hy - heldY) > 1) p.lineTo(hx, hy);
             // Android only accepts a handover from the exact point it last used, so ask it where the path ends.
@@ -518,8 +567,14 @@ public class ClickService extends AccessibilityService {
         } else if (held != null) { g.addStroke(held.continueStroke(point(heldX, heldY), 0, 5, false)); strokes++; }
         /* A tap must never start in the same millisecond another press ends: Android (seen on 14) then sends a malformed touch that
            can crash the app underneath. The joystick is let go at 5 ms, taps start at 10 ms or later, and the turn ends on its own. */
-        int turnEnd = turn != 0 ? length - 10 : -1;
-        if (turn != 0) { Path p = point(l[0], l[1]); p.lineTo(l[0] + turn * dp(90), l[1]); g.addStroke(new GestureDescription.StrokeDescription(p, 0, turnEnd)); strokes++; }
+        int turnEnd = turning ? length - 10 : -1;
+        if (turning) {
+            Point edge = screen();
+            Path p = point(l[0], l[1]);
+            p.lineTo(Math.max(1, Math.min(edge.x - 1, l[0] + lookX)), Math.max(1, Math.min(edge.y - 1, l[1] + lookY)));
+            g.addStroke(new GestureDescription.StrokeDescription(p, 0, turnEnd));
+            strokes++;
+        }
         int due = 0;
         long at = nextTap;
         int limit = maxTaps > 0 ? maxTaps - taps : Integer.MAX_VALUE;
@@ -539,7 +594,7 @@ public class ClickService extends AccessibilityService {
         held = holding;                            // known from the start, so stopping half way still lets go of the joystick
         heldX = ex;
         heldY = ey;
-        turn = 0;
+        lookX = lookY = 0;
         boolean sent = dispatchGesture(g.build(), new GestureResultCallback() {
             @Override public void onCompleted(GestureDescription d) {
                 if (!running || id != run) return;

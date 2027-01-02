@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private LinearLayout page, setup;
     private TextView status, floating, rate;
     private EditText every;
-    private final TextView[] units = new TextView[3];
+    private final TextView[] units = new TextView[3], actions = new TextView[2];
     private Prefs prefs;
     private int tries;
     private long first;
@@ -64,6 +64,19 @@ public class MainActivity extends Activity {
         });
         page.addView(floating);
 
+        LinearLayout what = card("What it does");
+        LinearLayout kind = new LinearLayout(this);
+        String[] kinds = {"Tap", "Swipe up"};
+        for (int i = 0; i < 2; i++) {
+            final boolean sw = i == 1;
+            actions[i] = button(kinds[i], DARK, v -> { prefs.swipe(sw); refresh(); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
+            lp.setMargins(dp(3), dp(4), dp(3), dp(4));
+            kind.addView(actions[i], lp);
+        }
+        what.addView(kind);
+        what.addView(text("Tap works in games and apps. Swipe up goes to the next video in TikTok: set the time below to a few seconds.", 14, GREY, false));
+
         LinearLayout speed = card("Speed");
         speed.addView(text("Time between taps", 15, GREY, false));
         every = field("Time between taps", prefs.amount(), InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -94,7 +107,7 @@ public class MainActivity extends Activity {
         speed.addView(row);
         number(speed, "How long each tap is held (ms)", prefs.hold(), prefs::hold);
         number(speed, "Stop after this many taps (0 = never)", prefs.maxTaps(), prefs::maxTaps);
-        number(speed, "Pause when I touch the screen (ms)", prefs.touchPause(), prefs::touchPause);
+        number(speed, "Wait when I touch the game (ms)", prefs.touchPause(), prefs::touchPause);
 
         LinearLayout test = card("Try it here");
         TextView pad = button("TAP AREA", DARK, null);
@@ -110,8 +123,8 @@ public class MainActivity extends Activity {
         test.addView(pad);
         test.addView(button("RESET", DARK, v -> { tries = 0; pad.setText("TAP AREA"); }));
 
-        LinearLayout game = card("Game Mode (Roblox and others)");
-        game.addView(text("Move and look around while it keeps clicking.\n\n1. Open your game, then tap \u271C on the floating buttons.\n2. Drag the MOVE circle onto the game's joystick, and the LOOK circle onto an empty spot that turns the camera.\n3. Put circle 1 on what you want clicked and press \u25B6.\n4. Tap an arrow once to keep walking that way. Tap \u25CF to stand still. Tap \u21BA or \u21BB to turn.\n\nUse these arrows instead of the game's own joystick: Android drops your finger whenever an auto clicker taps.", 15, GREY, false));
+        LinearLayout game = card("Roblox and other games");
+        game.addView(text("Walk and look around while it keeps clicking.\n\n1. Open your game, then tap \u271C on the floating buttons.\n2. Drag the MOVE circle onto the game's joystick, and the LOOK circle onto an empty spot that turns the camera.\n3. Put circle 1 on what you want clicked and press \u25B6.\n4. WALK: flick the gold stick and let go. You keep walking that way. Tap its middle to stand still.\n5. LOOK: swipe on SWIPE TO LOOK and let go. The camera moves the same way.\n\nWhy not the game's own joystick? Android drops your finger whenever an auto clicker taps. If you do touch the game, the clicking waits for the time set above, then carries on.", 15, GREY, false));
 
         LinearLayout how = card("How to use it");
         how.addView(text("\u25B6  start      \u25A0  stop\n+  add a target      \u2212  remove one\n\u271C  Game Mode      \u2261  drag to move the buttons\n\nDrag the gold circles onto what you want tapped. With more than one, it taps them in order: 1, 2, 3...\n\nVolume Down stops it right away. So does locking your phone.\n\nSome games don't allow auto clickers and can ban accounts, so check the rules first.", 15, GREY, false));
@@ -138,6 +151,13 @@ public class MainActivity extends Activity {
         else if (ms < 1000) rate.setText("About " + Math.round(1000f / ms) + " taps per second");
         else if (ms < 60_000) rate.setText(String.format("One tap every %.4s seconds", ms / 1000f));
         else rate.setText(String.format("One tap every %.4s minutes. Your screen stays on while it runs.", ms / 60_000f));
+        if (prefs.swipe() && ms < 1000) rate.setText("Swipes need at least 0.7 seconds each. For videos, try 5 seconds or more.");
+        for (int i = 0; i < 2; i++) {
+            boolean on = prefs.swipe() == (i == 1);
+            actions[i].setBackground(shape(on ? GOLD : DARK));
+            actions[i].setTextColor(on ? 0xFF000000 : GOLD);
+            actions[i].setSelected(on);
+        }
         for (int i = 0; i < 3; i++) {
             boolean on = prefs.unit() == i;
             units[i].setBackground(shape(on ? GOLD : DARK));

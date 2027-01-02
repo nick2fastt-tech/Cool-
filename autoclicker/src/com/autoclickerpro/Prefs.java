@@ -30,8 +30,12 @@ final class Prefs {
     int maxTaps() { return p.getInt("max", 0); }
 
     /** How long to wait after your own finger touches the screen. */
-    int touchPause() { return p.getInt("pause", 500); }
+    int touchPause() { return p.getInt("pause", 1500); }
     void touchPause(long v) { p.edit().putInt("pause", clamp(v, 50, 10_000)).apply(); }
+
+    /** Swipe up instead of tapping, to scroll a feed. */
+    boolean swipe() { return p.getBoolean("swipe", false); }
+    void swipe(boolean v) { p.edit().putBoolean("swipe", v).apply(); }
 
     void hold(long v) { p.edit().putInt("hold", clamp(v, MIN_HOLD, MAX_HOLD)).apply(); }
     void maxTaps(long v) { p.edit().putInt("max", clamp(v, 0, 100_000_000)).apply(); }
