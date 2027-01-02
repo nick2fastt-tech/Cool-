@@ -35,7 +35,9 @@ export class Traffic {
   /** in front of the camera? nobody appears before your eyes */
   seen(q) { const c = this.G.camera, f = c.getWorldDirection(V3()), x = q.x - c.position.x, z = q.z - c.position.z; return (x * f.x + z * f.z) / (Math.hypot(x, z) || 1) > .1; }
   /** same clock the traffic-light heads use */
-  red(ux) { if (this.lamp) return this.lamp === 'red'; const t = (this.G.time + (Math.abs(ux) > .7 ? 22 : 0)) % 44; return t > 18.5; }
+  red(ux) { if (this.lamp) return this.lamp === 'red'; const t = (this.G.time + (this.pr || 0) + (Math.abs(ux) > .7 ? 22 : 0)) % 44; return t > 18.5; }
+  /** a bus that somebody waits for: the lights turn early. first they are red for everybody, then it has green */
+  clear(ux) { if (this.lamp) return; const t = (this.G.time + (this.pr || 0) + (Math.abs(ux) > .7 ? 22 : 0)) % 44; if (t > 18.5 && t < 40.5) this.G.sigp.value = this.pr = ((this.pr || 0) + 40.5 - t) % 44; }
   // ------------------------------------------------------------ driving
   /** a car as something in the way: long ones are a row of discs */
   disc(o, see) { const f = Math.cos(o.ry), k = -Math.sin(o.ry), r = o.wid * .5 * o.s, n = Math.max(2, Math.ceil(o.len / 3)), L = Math.max(.3, o.len * .5 * o.s - r); for (let i = 0; i < n; i++) { const a = -L + 2 * L * i / (n - 1); see(o.x + f * a, o.z + k * a, r, o.y); } }
