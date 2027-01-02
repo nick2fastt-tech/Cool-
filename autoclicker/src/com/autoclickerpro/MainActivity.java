@@ -70,11 +70,11 @@ public class MainActivity extends Activity {
         onEdit(every, s -> { prefs.speed(s, prefs.unit()); refresh(); });
         speed.addView(every);
         LinearLayout pick = new LinearLayout(this);
-        String[] names = {"Milliseconds", "Seconds", "Minutes"};
+        String[] names = {"Millisec", "Seconds", "Minutes"};
         for (int i = 0; i < 3; i++) {
             final int u = i;
             units[i] = button(names[i], DARK, v -> { prefs.speed(every.getText().toString(), u); refresh(); });
-            units[i].setTextSize(13);
+            units[i].setTextSize(12);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
             lp.setMargins(dp(3), dp(4), dp(3), dp(4));
             pick.addView(units[i], lp);
@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
         speed.addView(row);
         number(speed, "How long each tap is held (ms)", prefs.hold(), prefs::hold);
         number(speed, "Stop after this many taps (0 = never)", prefs.maxTaps(), prefs::maxTaps);
+        number(speed, "Pause when I touch the screen (ms)", prefs.touchPause(), prefs::touchPause);
 
         LinearLayout test = card("Try it here");
         TextView pad = button("TAP AREA", DARK, null);
@@ -109,15 +110,19 @@ public class MainActivity extends Activity {
         test.addView(pad);
         test.addView(button("RESET", DARK, v -> { tries = 0; pad.setText("TAP AREA"); }));
 
+        LinearLayout game = card("Game Mode (Roblox and others)");
+        game.addView(text("Move and look around while it keeps clicking.\n\n1. Open your game, then tap \u271C on the floating buttons.\n2. Drag the MOVE circle onto the game's joystick, and the LOOK circle onto an empty spot that turns the camera.\n3. Put circle 1 on what you want clicked and press \u25B6.\n4. Tap an arrow once to keep walking that way. Tap \u25CF to stand still. Tap \u21BA or \u21BB to turn.\n\nUse these arrows instead of the game's own joystick: Android drops your finger whenever an auto clicker taps.", 15, GREY, false));
+
         LinearLayout how = card("How to use it");
-        how.addView(text("\u25B6  start      \u25A0  stop\n+  add a target      \u2212  remove one\n\u2261  drag to move the buttons\n\nDrag the gold circles onto what you want tapped. With more than one, it taps them in order: 1, 2, 3...\n\nVolume Down stops it right away. So does locking your phone.\n\nSome games don't allow auto clickers and can ban accounts, so check the rules first.", 15, GREY, false));
+        how.addView(text("\u25B6  start      \u25A0  stop\n+  add a target      \u2212  remove one\n\u271C  Game Mode      \u2261  drag to move the buttons\n\nDrag the gold circles onto what you want tapped. With more than one, it taps them in order: 1, 2, 3...\n\nVolume Down stops it right away. So does locking your phone.\n\nSome games don't allow auto clickers and can ban accounts, so check the rules first.", 15, GREY, false));
 
         ScrollView sv = new ScrollView(this);
         sv.addView(page);
         setContentView(sv);
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() { super.onResume(); ClickService.onChange = this::refresh; refresh(); }
+    @Override protected void onDestroy() { ClickService.onChange = null; super.onDestroy(); }
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); refresh(); }
 
     private void refresh() {
@@ -127,6 +132,7 @@ public class MainActivity extends Activity {
         setup.setVisibility(s == null ? View.VISIBLE : View.GONE);
         floating.setVisibility(s == null ? View.GONE : View.VISIBLE);
         floating.setText(s != null && s.isShowing() ? "HIDE FLOATING BUTTONS" : "SHOW FLOATING BUTTONS");
+        page.setPadding(dp(18), dp(22), dp(s != null && s.isShowing() ? 84 : 18), dp(30));      // leave room for the floating buttons
         int ms = prefs.interval();
         if (ms < ClickService.MIN_GAP) rate.setText("Top speed: as fast as your phone can keep up, up to about 60 taps per second. Lag Guard stops it from slowing your phone down.");
         else if (ms < 1000) rate.setText("About " + Math.round(1000f / ms) + " taps per second");
