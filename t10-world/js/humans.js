@@ -154,6 +154,12 @@ export class Humans {
   /** blended geometry of one part for one body */
   /** the skin that is hidden by the hair */
   scalp(t) { const M = this.meta.parts, e = t.hair && M[t.hair + '_' + t.sex]; return e && e.cap !== undefined ? new Uint8Array(this.b, e.cap, Math.ceil(M['skin_' + t.sex].np / 8)) : null; }
+  /** short thick hair lies right on the head: how far the skin under it has to go down (0 at the hairline), so that it never shows through */
+  low(t) {
+    const M = this.meta.parts, h = t.hair && M[t.hair + '_' + t.sex], e = h && (h.shell ? h : h.base && M[h.base + '_' + t.sex]); if (!e?.shell || e.cut === undefined) return null; if (e.low_) return e.low_; const sk = M['skin_' + t.sex], b = this.b, A = new Int16Array(b, e.p, e.n * 3), C = new Uint8Array(b, e.cut, e.n), P = new Int16Array(b, sk.p, sk.np * 3), o = new Float32Array(sk.np), G = new Map(), K = (x, y, z) => x * 1e6 + y * 1e3 + z, q = 40; let lo = 1e9;
+    for (let i = 0; i < e.n; i++) { lo = Math.min(lo, A[i * 3 + 1]); const k = K(Math.round(A[i * 3] / q), Math.round(A[i * 3 + 1] / q), Math.round(A[i * 3 + 2] / q)); G.has(k) ? G.get(k).push(i) : G.set(k, [i]); }
+    for (let i = 0; i < sk.np; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (y < lo - 40) continue; const u = Math.round(x / q), v = Math.round(y / q), w = Math.round(z / q); let d = 900, j = -1; for (let a = -1; a < 2; a++) for (let c = -1; c < 2; c++) for (let f = -1; f < 2; f++) for (const s of G.get(K(u + a, v + c, w + f)) || []) { const r = (A[s * 3] - x) ** 2 + (A[s * 3 + 1] - y) ** 2 + (A[s * 3 + 2] - z) ** 2; if (r < d) { d = r; j = s; } } if (j >= 0) o[i] = .0055 * Math.min(1, Math.max(0, 1 - (C[j] - 20) / 120)); } return e.low_ = o;
+  }
   /** only the left (1) or the right (-1) side of a list of skin points */
   half(m, sex, side) { const e = this.meta.parts['skin_' + sex], k = sex + side, src = new Int16Array(this.b, e.p, e.np * 3); let h = (this.hv ||= {})[k]; if (!h) { h = this.hv[k] = new Uint8Array(m.length); for (let i = 0; i < e.np; i++) if (src[i * 3] * side > 0) h[i >> 3] |= 1 << (i & 7); } const o = new Uint8Array(m.length); for (let i = 0; i < o.length; i++) o[i] = m[i] & h[i]; return o; }
   part(name, t, m, hide, under) {
